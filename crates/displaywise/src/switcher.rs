@@ -7,6 +7,8 @@
 
 #[cfg(windows)]
 mod controller;
+#[cfg(all(test, windows))]
+mod e2e;
 
 use displaywise_platform::targets::TileLayout;
 use std::sync::mpsc::Sender;

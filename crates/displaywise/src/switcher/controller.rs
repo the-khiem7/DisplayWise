@@ -16,9 +16,9 @@ use displaywise_platform::{DragEvent, Platform, WindowId};
 /// Fully transparent colour of the overlay (0x00BBGGRR).
 const COLOR_KEY: u32 = 0x00ff_00ff;
 /// Fill of an idle tile.
-const COLOR_TILE: u32 = 0x0060_4830;
+pub(super) const COLOR_TILE: u32 = 0x0060_4830;
 /// Fill of the target under the cursor (accent blue).
-const COLOR_HOT: u32 = 0x00ed_802f;
+pub(super) const COLOR_HOT: u32 = 0x00ed_802f;
 /// Overall overlay opacity.
 const OVERLAY_ALPHA: u8 = 150;
 
