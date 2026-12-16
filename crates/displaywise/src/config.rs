@@ -1,5 +1,7 @@
 //! User configuration stored as TOML.
 
+use crate::switcher::SwitcherSettings;
+use displaywise_platform::targets::TileLayout;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
@@ -39,6 +41,41 @@ impl Default for Hotkeys {
     }
 }
 
+/// Window switcher: the overlay shown while a window is dragged.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SwitcherConfig {
+    /// Show the overlay while a window is dragged.
+    pub enabled: bool,
+    /// Offer left, right, top and bottom halves.
+    pub halves: bool,
+    /// Offer the four quarters.
+    pub quarters: bool,
+}
+
+impl Default for SwitcherConfig {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            halves: true,
+            quarters: true,
+        }
+    }
+}
+
+impl SwitcherConfig {
+    /// The settings the switcher thread works with.
+    pub fn settings(&self) -> SwitcherSettings {
+        SwitcherSettings {
+            enabled: self.enabled,
+            layout: TileLayout {
+                halves: self.halves,
+                quarters: self.quarters,
+            },
+        }
+    }
+}
+
 /// Application configuration.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -47,6 +84,8 @@ pub struct Config {
     pub version: u32,
     /// Global hotkeys.
     pub hotkeys: Hotkeys,
+    /// Window switcher.
+    pub switcher: SwitcherConfig,
 }
 
 impl Default for Config {
@@ -54,6 +93,7 @@ impl Default for Config {
         Self {
             version: CONFIG_VERSION,
             hotkeys: Hotkeys::default(),
+            switcher: SwitcherConfig::default(),
         }
     }
 }
@@ -97,8 +137,41 @@ mod tests {
         let path = dir.path().join("nested").join("config.toml");
         let mut config = Config::default();
         config.hotkeys.lock_cursor = "Ctrl+Shift+K".to_owned();
+        config.switcher.enabled = false;
+        config.switcher.halves = false;
+        config.switcher.quarters = false;
         config.save_to(&path).unwrap();
-        assert_eq!(Config::load_from(&path).unwrap(), config);
+        let loaded = Config::load_from(&path).unwrap();
+        assert_eq!(loaded, config);
+        assert!(!loaded.switcher.enabled && !loaded.switcher.halves && !loaded.switcher.quarters);
+    }
+
+    #[test]
+    fn switcher_defaults_are_on() {
+        let s = Config::default().switcher;
+        assert!(s.enabled && s.halves && s.quarters);
+        let settings = s.settings();
+        assert!(settings.enabled && settings.layout.halves && settings.layout.quarters);
+    }
+
+    #[test]
+    fn old_file_without_switcher_section_keeps_defaults() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("config.toml");
+        std::fs::write(&path, "version = 1\n[hotkeys]\nlock_cursor = \"F9\"\n").unwrap();
+        assert_eq!(
+            Config::load_from(&path).unwrap().switcher,
+            SwitcherConfig::default()
+        );
+    }
+
+    #[test]
+    fn switcher_section_maps_to_settings() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("config.toml");
+        std::fs::write(&path, "[switcher]\nquarters = false\n").unwrap();
+        let s = Config::load_from(&path).unwrap().switcher.settings();
+        assert!(s.enabled && s.layout.halves && !s.layout.quarters);
     }
 
     #[test]

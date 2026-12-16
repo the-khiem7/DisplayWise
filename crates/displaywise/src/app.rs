@@ -1,6 +1,7 @@
 //! Tray icon and settings window.
 
 use crate::config::Config;
+use crate::switcher::SwitcherHandle;
 use displaywise_platform::Platform;
 use eframe::egui;
 use std::path::PathBuf;
@@ -34,6 +35,7 @@ pub struct DisplayWiseApp {
     config: Config,
     autostart: bool,
     status: String,
+    switcher: SwitcherHandle,
     quitting: Arc<AtomicBool>,
     _tray: TrayIcon,
 }
@@ -45,6 +47,7 @@ impl DisplayWiseApp {
         platform: Box<dyn Platform>,
         config_path: Option<PathBuf>,
         config: Config,
+        switcher: SwitcherHandle,
     ) -> Result<Self, Box<dyn std::error::Error + Send + Sync>> {
         let settings_item = MenuItem::new("Settings", true, None);
         let quit_item = MenuItem::new("Quit", true, None);
@@ -83,9 +86,20 @@ impl DisplayWiseApp {
             config,
             autostart,
             status,
+            switcher,
             quitting,
             _tray: tray,
         })
+    }
+
+    fn save_config(&mut self) {
+        let Some(path) = &self.config_path else {
+            return;
+        };
+        match self.config.save_to(path) {
+            Ok(()) => self.status.clear(),
+            Err(e) => self.status = format!("Could not save settings: {e}"),
+        }
     }
 
     fn draw_settings(&mut self, ui: &mut egui::Ui) {
@@ -102,6 +116,25 @@ impl DisplayWiseApp {
                     self.status = format!("Could not change autostart: {e}");
                 }
             }
+        }
+
+        ui.add_space(8.0);
+        ui.heading("Window switcher");
+        let before = self.config.switcher.clone();
+        ui.checkbox(
+            &mut self.config.switcher.enabled,
+            "Show tiles while dragging a window",
+        );
+        ui.add_enabled_ui(self.config.switcher.enabled, |ui| {
+            ui.checkbox(
+                &mut self.config.switcher.halves,
+                "Halves (left, right, top, bottom)",
+            );
+            ui.checkbox(&mut self.config.switcher.quarters, "Quarters (corners)");
+        });
+        if self.config.switcher != before {
+            self.switcher.apply(self.config.switcher.settings());
+            self.save_config();
         }
 
         ui.add_space(8.0);

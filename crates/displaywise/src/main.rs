@@ -6,7 +6,7 @@ mod switcher;
 
 use config::Config;
 use eframe::egui;
-use switcher::{SwitcherHandle, SwitcherSettings};
+use switcher::SwitcherHandle;
 
 fn main() -> eframe::Result {
     let platform = displaywise_platform::current();
@@ -30,15 +30,12 @@ fn main() -> eframe::Result {
         }
     }
 
-    let _switcher = SwitcherHandle::spawn(SwitcherSettings {
-        enabled: true,
-        layout: Default::default(),
-    });
+    let switcher = SwitcherHandle::spawn(config.switcher.settings());
 
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("DisplayWise Settings")
-            .with_inner_size([440.0, 240.0])
+            .with_inner_size([440.0, 380.0])
             .with_visible(false),
         ..Default::default()
     };
@@ -46,7 +43,8 @@ fn main() -> eframe::Result {
         "DisplayWise",
         options,
         Box::new(move |cc| {
-            let app = app::DisplayWiseApp::new(&cc.egui_ctx, platform, config_path, config)?;
+            let app =
+                app::DisplayWiseApp::new(&cc.egui_ctx, platform, config_path, config, switcher)?;
             Ok(Box::new(app))
         }),
     )
