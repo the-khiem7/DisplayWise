@@ -21,7 +21,7 @@ code_ref: "eda4012"
 | Phase 6 | Brand, README and landing | planned |
 | Phase 7 | MVP v0.1 release candidate | planned |
 
-Execution: one orchestrator for this repository runs the phases with Kiro workers; every step ends with a commit-composer commit. Nothing is pushed or published without the owner's go.
+Execution: phases run in order and every step ends with its own commit. Nothing is pushed or published without an explicit go.
 
 ## Phase 1: Project scaffold
 
