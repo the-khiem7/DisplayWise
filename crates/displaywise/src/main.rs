@@ -1,1 +1,46 @@
-fn main() {}
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod app;
+mod config;
+
+use config::Config;
+use eframe::egui;
+
+fn main() -> eframe::Result {
+    let platform = displaywise_platform::current();
+    if let Err(e) = platform.init_process() {
+        eprintln!("DPI awareness not set: {e}");
+    }
+
+    let config_path = Config::default_path();
+    let config = match &config_path {
+        Some(path) => Config::load_from(path).unwrap_or_else(|e| {
+            eprintln!("{e}; using defaults");
+            Config::default()
+        }),
+        None => Config::default(),
+    };
+    if let Some(path) = &config_path {
+        if !path.exists() {
+            if let Err(e) = config.save_to(path) {
+                eprintln!("{e}");
+            }
+        }
+    }
+
+    let options = eframe::NativeOptions {
+        viewport: egui::ViewportBuilder::default()
+            .with_title("DisplayWise Settings")
+            .with_inner_size([440.0, 240.0])
+            .with_visible(false),
+        ..Default::default()
+    };
+    eframe::run_native(
+        "DisplayWise",
+        options,
+        Box::new(move |cc| {
+            let app = app::DisplayWiseApp::new(&cc.egui_ctx, platform, config_path, config)?;
+            Ok(Box::new(app))
+        }),
+    )
+}
