@@ -34,6 +34,10 @@ impl Platform for StubPlatform {
         Err(PlatformError::Unsupported)
     }
 
+    fn is_maximized(&self, _window: WindowId) -> Result<bool> {
+        Err(PlatformError::Unsupported)
+    }
+
     fn place_window(&self, _window: WindowId, _target: PxRect) -> Result<()> {
         Err(PlatformError::Unsupported)
     }

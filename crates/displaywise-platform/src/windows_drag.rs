@@ -184,6 +184,18 @@ pub fn window_rect(id: WindowId) -> Result<PxRect> {
     Ok(rect_of(r))
 }
 
+/// Tells whether a window is maximized.
+pub fn is_maximized(id: WindowId) -> Result<bool> {
+    let h = hwnd(id);
+    // SAFETY: read-only queries on a handle.
+    unsafe {
+        if !IsWindow(Some(h)).as_bool() {
+            return Err(PlatformError::Os("the window no longer exists".into()));
+        }
+        Ok(IsZoomed(h).as_bool())
+    }
+}
+
 /// Visible frame bounds (without the invisible border), when the system reports them.
 pub fn visible_frame(id: WindowId) -> Option<PxRect> {
     let mut r = RECT::default();

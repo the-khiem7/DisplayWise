@@ -27,7 +27,13 @@ enum Phase {
     /// No drag, or a drag that is not a plain move.
     Idle,
     /// A move/size loop started; the overlay waits for proof that it is a move.
-    Pending { window: WindowId, start: PxRect },
+    /// `maximized`: the window was maximized at the start, so the system may
+    /// restore it to its normal size once the drag begins.
+    Pending {
+        window: WindowId,
+        start: PxRect,
+        maximized: bool,
+    },
     /// A move is under way and the overlays are up.
     Active(Session),
 }
@@ -105,6 +111,7 @@ impl Controller {
                 Ok(start) => Phase::Pending {
                     window: event.window,
                     start,
+                    maximized: self.platform.is_maximized(event.window).unwrap_or(false),
                 },
                 Err(_) => Phase::Idle,
             };
@@ -138,13 +145,34 @@ impl Controller {
     pub fn tick(&mut self) {
         match std::mem::replace(&mut self.phase, Phase::Idle) {
             Phase::Idle => {}
-            Phase::Pending { window, start } => {
+            Phase::Pending {
+                window,
+                start,
+                maximized,
+            } => {
                 self.phase = match self.platform.window_rect(window) {
+                    // Dragging a maximized window restores it first: a new
+                    // size that is not a resize. Wait for the next move.
+                    Ok(now)
+                        if maximized
+                            && size_of(now) != size_of(start)
+                            && !self.platform.is_maximized(window).unwrap_or(true) =>
+                    {
+                        Phase::Pending {
+                            window,
+                            start: now,
+                            maximized: false,
+                        }
+                    }
                     Ok(now) if size_of(now) != size_of(start) => Phase::Idle,
                     Ok(now) if (now.left, now.top) != (start.left, start.top) => {
                         self.begin_session(window, now)
                     }
-                    Ok(_) => Phase::Pending { window, start },
+                    Ok(_) => Phase::Pending {
+                        window,
+                        start,
+                        maximized,
+                    },
                     Err(_) => Phase::Idle,
                 };
             }
@@ -273,6 +301,7 @@ mod tests {
     struct World {
         cursor: (i32, i32),
         rect: Option<PxRect>,
+        maximized: bool,
         placed: Vec<(WindowId, PxRect)>,
     }
 
@@ -306,6 +335,9 @@ mod tests {
                 .unwrap()
                 .rect
                 .ok_or(PlatformError::Unsupported)
+        }
+        fn is_maximized(&self, _: WindowId) -> Result<bool> {
+            Ok(self.world.lock().unwrap().maximized)
         }
         fn place_window(&self, w: WindowId, t: PxRect) -> Result<()> {
             self.world.lock().unwrap().placed.push((w, t));
@@ -400,6 +432,38 @@ mod tests {
         c.on_drag(end(5));
         assert!(!c.is_busy());
         assert_eq!(c.overlay_count(), 0);
+        assert_eq!(
+            world.lock().unwrap().placed,
+            vec![(5, PxRect::from_size(500, 100, 500, 300))]
+        );
+    }
+
+    #[test]
+    fn dragging_a_maximized_window_restores_it_and_still_shows_overlays() {
+        let (mut c, world) = setup(two_displays(), on());
+        {
+            let mut w = world.lock().unwrap();
+            w.rect = Some(PxRect::from_size(-8, 92, 1016, 616));
+            w.maximized = true;
+        }
+        c.on_drag(start(5));
+        c.tick();
+        // The system restores the window under the cursor: new size and place.
+        {
+            let mut w = world.lock().unwrap();
+            w.rect = Some(PxRect::from_size(300, 92, 200, 150));
+            w.maximized = false;
+        }
+        c.tick();
+        assert!(c.is_busy(), "a restore is not a resize");
+        assert!(!c.is_active(), "waits for the first move after the restore");
+        move_window(&world, 20);
+        c.tick();
+        assert!(c.is_active());
+        assert_eq!(c.overlay_count(), 2);
+        world.lock().unwrap().cursor = (990, 110);
+        c.tick();
+        c.on_drag(end(5));
         assert_eq!(
             world.lock().unwrap().placed,
             vec![(5, PxRect::from_size(500, 100, 500, 300))]

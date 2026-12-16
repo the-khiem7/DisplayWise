@@ -191,6 +191,10 @@ impl Platform for WindowsPlatform {
         windows_drag::window_rect(window)
     }
 
+    fn is_maximized(&self, window: WindowId) -> Result<bool> {
+        windows_drag::is_maximized(window)
+    }
+
     fn place_window(&self, window: WindowId, target: PxRect) -> Result<()> {
         windows_drag::place_window(window, target)
     }
