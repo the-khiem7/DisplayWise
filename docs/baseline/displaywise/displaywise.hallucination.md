@@ -4,7 +4,7 @@ pack: "displaywise"
 document: "hallucination"
 status: "active"
 updated: "2026-12-17"
-code_ref: "eda4012"
+code_ref: "b684fa3"
 ---
 
 # DisplayWise - Decisions and open questions
@@ -71,7 +71,7 @@ code_ref: "eda4012"
 - Decision: the overlay is a native Win32 layered window (option b of the former open question DW-Q1), drawn without egui; egui stays for the panel and settings. Settled by a spike on 2026-12-17; reusable code is `displaywise-platform::overlay` and `displaywise-platform::geometry`. The owner confirms by approving this pack.
 - Why: on Windows 11 build 10.0.22631 (one 1920x1080 display at 114 percent scale, glow renderer, eframe 0.38.1), an eframe viewport with passthrough stayed click-through and topmost but rendered its empty area opaque black, carried WS_EX_APPWINDOW without WS_EX_NOACTIVATE or WS_EX_TOOLWINDOW, and could not make only tiles hittable. The native window passed every probe: rect equal to the monitor rect, 90/255 alpha tint over the desktop, HTTRANSPARENT when idle, foreground unchanged, no taskbar entry, above normal windows, and a 55 microsecond switch to tile hits [agent]. Evidence: `docs/spikes/overlay-approach.md`.
 - Rejected: option (a), eframe viewport with Win32 extended styles - failed transparency and per-tile hit testing on the test machine [agent].
-- Not covered: secondary and mixed-DPI displays (single display only) and the wgpu renderer for egui; mixed-DPI stays in the Phase 2 manual test.
+- Not covered: secondary and mixed-DPI displays (single display only) and the wgpu renderer for egui; mixed-DPI stays open in Phase 2; the end-to-end drag test (`docs/spikes/switcher-e2e.md`) confirmed the overlay and placement on one display only.
 
 ## Open questions
 

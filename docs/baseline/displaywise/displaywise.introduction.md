@@ -4,7 +4,7 @@ pack: "displaywise"
 document: "introduction"
 status: "active"
 updated: "2026-12-17"
-code_ref: "eda4012"
+code_ref: "b684fa3"
 ---
 
 # DisplayWise - Introduction
@@ -53,5 +53,5 @@ Planned after MVP (v0.2): swap apps between two displays, synced brightness acro
 
 ## Current truth
 
-- Phase 1 (scaffold) is done: tray icon, settings window, TOML config, autostart. Phase 2 (Window Switcher) is implemented: drag detection, per-display overlay with tiles, placement on drop, and settings to turn it off or limit the tiles; its manual runs on real displays are pending.
+- Phase 1 (scaffold) is done: tray icon, settings window, TOML config, autostart. Phase 2 (Window Switcher) is implemented: drag detection, per-display overlay with tiles, placement on drop, and settings to turn it off or limit the tiles; an end-to-end drag test with real mouse input passes on one display, and the run on two displays with mixed scale is pending.
 - Branding, README and landing page are not started; they are produced in the execution flow (`displaywise.roadmap.md` Phase 6).
