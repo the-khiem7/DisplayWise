@@ -4,7 +4,7 @@ pack: "displaywise"
 document: "roadmap"
 status: "active"
 updated: "2026-12-17"
-code_ref: "f0b8ee5"
+code_ref: "8cd4658"
 ---
 
 # DisplayWise - Roadmap
@@ -13,7 +13,7 @@ code_ref: "f0b8ee5"
 
 | Phase | Name | Status |
 |---|---|---|
-| Phase 1 | Project scaffold | planned |
+| Phase 1 | Project scaffold | done |
 | Phase 2 | Window Switcher overlay | planned |
 | Phase 3 | App Groups | planned |
 | Phase 4 | Quick Panel | planned |
@@ -29,6 +29,7 @@ Execution: one orchestrator for this repository runs the phases with Kiro worker
 - Work: Cargo workspace (app crate `displaywise`, `platform` module/crate with a Windows implementation behind a trait per DW-D1), eframe app with tray icon and empty settings window, TOML config load/save, autostart toggle, AGPL-3.0 LICENSE file, `.gitignore`, CI workflow running `cargo fmt --check`, `cargo clippy` and `cargo test` on Windows.
 - Acceptance: app starts to tray on Windows, settings window opens, config round-trips, CI green.
 - Verify: run the built binary on a two-display setup and record what was observed.
+- Status note: format, lint, tests and build pass locally and the CI workflow is in place. The two-display run is pending the owner's go; CI has not run because the repository has no remote yet.
 
 ## Phase 2: Window Switcher overlay
 
@@ -84,4 +85,4 @@ Execution: one orchestrator for this repository runs the phases with Kiro worker
 
 ## Next action
 
-Start Phase 1 (project scaffold).
+Start Phase 2 (Window Switcher overlay), after the owner's go on the two-display run of Phase 1.
