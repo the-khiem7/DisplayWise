@@ -859,6 +859,37 @@ impl Rig {
         }
         best.map(|(_, r)| r)
     }
+    /// Before a drop: moves the cursor, inside `zone`, to the nearest point
+    /// with no foreign window under it, so no other software's drop target
+    /// sits under the release. Returns false when no such point was found.
+    fn settle_in(&self, zone: PxRect) -> bool {
+        thread::sleep(Duration::from_millis(150));
+        for _ in 0..4 {
+            let here = cursor();
+            if owned(window_at(here.0, here.1)) {
+                return true;
+            }
+            let mut best: Option<(i32, (i32, i32))> = None;
+            for y in (zone.top + 16..zone.bottom - 16).step_by(16) {
+                for x in (zone.left + 16..zone.right - 16).step_by(16) {
+                    if owned(window_at(x, y)) {
+                        let d = (x - here.0).abs() + (y - here.1).abs();
+                        if best.is_none_or(|(b, _)| d < b) {
+                            best = Some((d, (x, y)));
+                        }
+                    }
+                }
+            }
+            let Some((_, p)) = best else {
+                return false;
+            };
+            self.leg(p, 30, &mut || {});
+            thread::sleep(Duration::from_millis(150));
+        }
+        let here = cursor();
+        owned(window_at(here.0, here.1))
+    }
+
     /// One straight leg. Returns false, before sending anything, when the next
     /// step would land on a foreign window.
     fn leg(&self, to: (i32, i32), max_step: i32, each: &mut impl FnMut()) -> bool {
@@ -1134,6 +1165,7 @@ impl Rig {
             (pos, neg)
         };
         self.path_into(dest_zone, 60, || {});
+        let drop_clear = self.settle_in(dest_zone);
         let hot_dest = wait_until(800, || self.hot_at(to, center(target)) == Some(true));
         let hot_old_gone = if other_target.contains(center(target).0, center(target).1) {
             true
@@ -1165,7 +1197,7 @@ impl Rig {
             &label,
             ok,
             format!(
-                "start {}{} grab {},{} | overlays {overlays_during}/{} up {up} | hot waypoint {hot_way}/{hot_way_neg} hot target {hot_dest} previous cleared {hot_old_gone} | before release {} | expected {} got {} placed {placed} zoomed {still_zoomed} | {idle_detail} | click reaches window {clicks}",
+                "start {}{} grab {},{} | overlays {overlays_during}/{} up {up} | hot waypoint {hot_way}/{hot_way_neg} hot target {hot_dest} previous cleared {hot_old_gone} | before release {} | expected {} got {} placed {placed} zoomed {still_zoomed} drop point clear {drop_clear} | {idle_detail} | click reaches window {clicks}",
                 rect_str(start_frame),
                 if was_zoomed { " (maximized)" } else { "" },
                 grab.0,
@@ -1377,7 +1409,6 @@ fn e2e_displays_report() {
     let rig = Rig::new();
     describe_environment();
     describe_displays(&rig);
-    std::env::set_var("DW_E2E_VERBOSE", "1");
     for r in foreign_topmost_all(true) {
         println!("E2E foreign always-on-top window: {}", rect_str(r));
     }
