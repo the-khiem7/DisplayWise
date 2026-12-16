@@ -5,6 +5,10 @@
 
 use std::path::Path;
 
+pub mod geometry;
+
+#[cfg(windows)]
+pub mod overlay;
 #[cfg(windows)]
 mod windows_impl;
 #[cfg(windows)]
