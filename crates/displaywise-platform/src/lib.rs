@@ -95,7 +95,7 @@ pub trait Platform: Send + Sync {
     /// Rectangle of a window, including its invisible border.
     fn window_rect(&self, window: WindowId) -> Result<PxRect>;
     /// Restores the window when maximized and places it so its visible frame
-    /// equals 	arget (physical pixels).
+    /// equals `target` (physical pixels).
     fn place_window(&self, window: WindowId, target: PxRect) -> Result<()>;
 }
 
