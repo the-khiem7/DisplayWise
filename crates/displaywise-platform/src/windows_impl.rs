@@ -1,7 +1,9 @@
+use crate::geometry::PxRect;
 use crate::{
-    autostart_command, autostart_matches, DisplayInfo, Platform, PlatformError, Result,
-    AUTOSTART_NAME,
+    autostart_command, autostart_matches, windows_drag, DisplayInfo, DragEvent, DragWatch,
+    Platform, PlatformError, Result, WindowId, AUTOSTART_NAME,
 };
+use std::sync::mpsc::Receiver;
 use windows::core::{w, PCWSTR};
 use windows::Win32::Foundation::{ERROR_FILE_NOT_FOUND, ERROR_SUCCESS, LPARAM, RECT, TRUE};
 use windows::Win32::Graphics::Gdi::{
@@ -12,7 +14,8 @@ use windows::Win32::System::Registry::{
     HKEY_CURRENT_USER, KEY_QUERY_VALUE, KEY_SET_VALUE, REG_SZ,
 };
 use windows::Win32::UI::HiDpi::{
-    SetProcessDpiAwarenessContext, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2,
+    GetDpiForMonitor, SetProcessDpiAwarenessContext, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2,
+    MDT_EFFECTIVE_DPI,
 };
 use windows::Win32::UI::WindowsAndMessaging::MONITORINFOF_PRIMARY;
 
@@ -73,6 +76,15 @@ impl Platform for WindowsPlatform {
                     .iter()
                     .position(|c| *c == 0)
                     .unwrap_or(info.szDevice.len());
+                let work = info.monitorInfo.rcWork;
+                let (mut dpi_x, mut dpi_y) = (0u32, 0u32);
+                // SAFETY: both out pointers are valid for the call.
+                let dpi = match unsafe {
+                    GetDpiForMonitor(monitor, MDT_EFFECTIVE_DPI, &mut dpi_x, &mut dpi_y)
+                } {
+                    Ok(()) if dpi_x > 0 => dpi_x,
+                    _ => 96,
+                };
                 list.push(DisplayInfo {
                     name: String::from_utf16_lossy(&info.szDevice[..len]),
                     x: r.left,
@@ -80,6 +92,13 @@ impl Platform for WindowsPlatform {
                     width: (r.right - r.left).max(0) as u32,
                     height: (r.bottom - r.top).max(0) as u32,
                     primary: info.monitorInfo.dwFlags & MONITORINFOF_PRIMARY != 0,
+                    work: PxRect {
+                        left: work.left,
+                        top: work.top,
+                        right: work.right,
+                        bottom: work.bottom,
+                    },
+                    dpi,
                 });
             }
             TRUE
@@ -158,5 +177,21 @@ impl Platform for WindowsPlatform {
         } else {
             Err(os_error("writing the autostart entry", status.0))
         }
+    }
+
+    fn watch_window_drags(&self) -> Result<(DragWatch, Receiver<DragEvent>)> {
+        windows_drag::watch_drags()
+    }
+
+    fn cursor_position(&self) -> Result<(i32, i32)> {
+        windows_drag::cursor_position()
+    }
+
+    fn window_rect(&self, window: WindowId) -> Result<PxRect> {
+        windows_drag::window_rect(window)
+    }
+
+    fn place_window(&self, window: WindowId, target: PxRect) -> Result<()> {
+        windows_drag::place_window(window, target)
     }
 }

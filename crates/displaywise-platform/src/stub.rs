@@ -1,4 +1,6 @@
-use crate::{DisplayInfo, Platform, PlatformError, Result};
+use crate::geometry::PxRect;
+use crate::{DisplayInfo, DragEvent, DragWatch, Platform, PlatformError, Result, WindowId};
+use std::sync::mpsc::Receiver;
 
 /// Placeholder for systems without a real implementation yet.
 pub struct StubPlatform;
@@ -17,6 +19,22 @@ impl Platform for StubPlatform {
     }
 
     fn set_autostart(&self, _enabled: bool) -> Result<()> {
+        Err(PlatformError::Unsupported)
+    }
+
+    fn watch_window_drags(&self) -> Result<(DragWatch, Receiver<DragEvent>)> {
+        Err(PlatformError::Unsupported)
+    }
+
+    fn cursor_position(&self) -> Result<(i32, i32)> {
+        Err(PlatformError::Unsupported)
+    }
+
+    fn window_rect(&self, _window: WindowId) -> Result<PxRect> {
+        Err(PlatformError::Unsupported)
+    }
+
+    fn place_window(&self, _window: WindowId, _target: PxRect) -> Result<()> {
         Err(PlatformError::Unsupported)
     }
 }

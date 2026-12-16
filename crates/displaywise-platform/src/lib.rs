@@ -4,12 +4,19 @@
 //! real implementation; other systems get a stub so the workspace still builds.
 
 use std::path::Path;
+use std::sync::mpsc::Receiver;
 
+pub use drag::{DragEvent, DragWatch, WindowId};
+use geometry::PxRect;
+
+pub mod drag;
 pub mod geometry;
 pub mod targets;
 
 #[cfg(windows)]
 pub mod overlay;
+#[cfg(windows)]
+mod windows_drag;
 #[cfg(windows)]
 mod windows_impl;
 #[cfg(windows)]
@@ -52,6 +59,21 @@ pub struct DisplayInfo {
     pub height: u32,
     /// True for the primary display.
     pub primary: bool,
+    /// Display minus taskbar and docked bars.
+    pub work: PxRect,
+    /// Effective DPI of the display (96 is 100 percent).
+    pub dpi: u32,
+}
+
+impl DisplayInfo {
+    /// The display as the switcher target model sees it.
+    pub fn area(&self) -> targets::MonitorArea {
+        targets::MonitorArea {
+            monitor: PxRect::from_size(self.x, self.y, self.width, self.height),
+            work: self.work,
+            dpi: self.dpi,
+        }
+    }
 }
 
 /// Operating system services used by the application.
@@ -65,6 +87,16 @@ pub trait Platform: Send + Sync {
     fn autostart_enabled(&self) -> Result<bool>;
     /// Turns start with the user session on or off.
     fn set_autostart(&self, enabled: bool) -> Result<()>;
+    /// Starts reporting the start and end of window move/size loops for normal
+    /// top-level windows. Dropping the returned handle stops the watcher.
+    fn watch_window_drags(&self) -> Result<(DragWatch, Receiver<DragEvent>)>;
+    /// Cursor position in physical pixels of the virtual desktop. A read only.
+    fn cursor_position(&self) -> Result<(i32, i32)>;
+    /// Rectangle of a window, including its invisible border.
+    fn window_rect(&self, window: WindowId) -> Result<PxRect>;
+    /// Restores the window when maximized and places it so its visible frame
+    /// equals 	arget (physical pixels).
+    fn place_window(&self, window: WindowId, target: PxRect) -> Result<()>;
 }
 
 /// Returns the implementation for the operating system this build targets.
