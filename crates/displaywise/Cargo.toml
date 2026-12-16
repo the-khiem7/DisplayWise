@@ -1,0 +1,19 @@
+[package]
+name = "displaywise"
+description = "Multi-display companion for the desktop"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+dirs = "7.0.0"
+displaywise-platform = { path = "../displaywise-platform" }
+eframe = "0.38.1"
+serde = { version = "1.0.230", features = ["derive"] }
+thiserror = "2.0.21"
+toml = "1.2.3"
+tray-icon = "0.28.0"
+
+[dev-dependencies]
+tempfile = "3.27.0"
