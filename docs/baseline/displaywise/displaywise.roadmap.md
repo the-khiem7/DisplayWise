@@ -34,9 +34,10 @@ Execution: one orchestrator for this repository runs the phases with Kiro worker
 ## Phase 2: Window Switcher overlay
 
 - Depends on: Phase 1
-- Work: settle DW-Q1 (overlay approach) with a spike; detect window drag start/end via SetWinEventHook; show per-display overlay tiles (full, halves, quarters); move and size the window with SetWindowPos on drop; correct DPI handling per display.
+- Work: overlay approach settled by spike (DW-D8: native layered window, module `displaywise-platform::overlay`); detect window drag start/end via SetWinEventHook; show per-display overlay tiles (full, halves, quarters); move and size the window with SetWindowPos on drop; correct DPI handling per display.
 - Acceptance: dragging any normal window shows the overlay on all displays; dropping places it on the chosen target; idle overlay never blocks clicks.
 - Verify: manual test on mixed-DPI displays.
+- Status note: the overlay spike is done (DW-D8). Remaining: drag detection, tile drawing, drop placement and the mixed-DPI run.
 
 ## Phase 3: App Groups
 
@@ -79,7 +80,7 @@ Execution: one orchestrator for this repository runs the phases with Kiro worker
 
 | Risk | Mitigation |
 |---|---|
-| egui overlay cannot do click-through or stay on top | DW-Q1 option (b), native layered window |
+| egui overlay cannot be transparent or per-tile hittable | Resolved: native layered window (DW-D8) |
 | Drag detection misses some windows (elevated or UWP) | Document limits; optional run-as-admin |
 | Mixed DPI breaks placement math | Per-monitor DPI awareness v2 from Phase 1 |
 

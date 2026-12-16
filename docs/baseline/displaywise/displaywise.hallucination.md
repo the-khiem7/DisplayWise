@@ -17,10 +17,10 @@ code_ref: "f0b8ee5"
 | DW-D2 | Touch gestures release slot | closed | - |
 | DW-D3 | License | closed | - |
 | DW-D4 | Product name | closed | - |
-| DW-D5 | UI and system stack | closed | DW-Q1 |
+| DW-D5 | UI and system stack | closed | DW-D8 |
 | DW-D6 | Product identity and references to other products | closed | DW-D4 |
 | DW-D7 | MVP v0.1 feature scope | closed | DW-D2 |
-| DW-Q1 | How to build the drag overlay window | open | DW-D5 |
+| DW-D8 | Drag overlay window approach (was DW-Q1) | closed | DW-D5 |
 
 ## Closed decisions
 
@@ -66,10 +66,13 @@ code_ref: "f0b8ee5"
 - Decision: MVP v0.1 = Window Switcher overlay, App Groups (no group limit), Quick Panel, cursor lock and shake-to-locate, tray + settings + autostart. v0.2 = app swap between displays, synced brightness, touch gestures, per-display wallpaper. Vendor-hardware features are out of scope. Decided by the owner by approving the business analysis brief, 2026-12-17.
 - Why: covers the daily multi-display pain points with APIs available on any Windows PC [agent].
 
+### DW-D8: Build the drag overlay as a native layered window
+
+- Decision: the overlay is a native Win32 layered window (option b of the former open question DW-Q1), drawn without egui; egui stays for the panel and settings. Settled by a spike on 2026-12-17; reusable code is `displaywise-platform::overlay` and `displaywise-platform::geometry`. The owner confirms by approving this pack.
+- Why: on Windows 11 build 10.0.22631 (one 1920x1080 display at 114 percent scale, glow renderer, eframe 0.38.1), an eframe viewport with passthrough stayed click-through and topmost but rendered its empty area opaque black, carried WS_EX_APPWINDOW without WS_EX_NOACTIVATE or WS_EX_TOOLWINDOW, and could not make only tiles hittable. The native window passed every probe: rect equal to the monitor rect, 90/255 alpha tint over the desktop, HTTRANSPARENT when idle, foreground unchanged, no taskbar entry, above normal windows, and a 55 microsecond switch to tile hits [agent]. Evidence: `docs/spikes/overlay-approach.md`.
+- Rejected: option (a), eframe viewport with Win32 extended styles - failed transparency and per-tile hit testing on the test machine [agent].
+- Not covered: secondary and mixed-DPI displays (single display only) and the wgpu renderer for egui; mixed-DPI stays in the Phase 2 manual test.
+
 ## Open questions
 
-### DW-Q1: How should the drag overlay window be built?
-
-- Context: the overlay must be transparent, always on top, span the target display and let clicks pass through when idle. egui/eframe is weak here (emilk/egui issue 1677, discussion 4446).
-- Options: (a) eframe viewport plus Win32 extended styles (WS_EX_LAYERED, WS_EX_TRANSPARENT, WS_EX_TOPMOST, WS_EX_NOACTIVATE) set through the window handle; (b) a native Win32 layered window drawn directly, with egui used only for panel and settings.
-- Recommendation: spike (a) first in Phase 2; switch to (b) if click-through or z-order is unreliable. To be settled by the orchestrator with evidence from the spike, confirmed by the owner.
+None.
