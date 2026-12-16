@@ -6,6 +6,7 @@
 use std::path::Path;
 
 pub mod geometry;
+pub mod targets;
 
 #[cfg(windows)]
 pub mod overlay;
