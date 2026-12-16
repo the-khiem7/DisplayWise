@@ -4,7 +4,7 @@ pack: "displaywise"
 document: "roadmap"
 status: "active"
 updated: "2026-12-17"
-code_ref: "8cd4658"
+code_ref: "eda4012"
 ---
 
 # DisplayWise - Roadmap
@@ -14,7 +14,7 @@ code_ref: "8cd4658"
 | Phase | Name | Status |
 |---|---|---|
 | Phase 1 | Project scaffold | done |
-| Phase 2 | Window Switcher overlay | planned |
+| Phase 2 | Window Switcher overlay | implemented, manual run pending |
 | Phase 3 | App Groups | planned |
 | Phase 4 | Quick Panel | planned |
 | Phase 5 | Cursor tools | planned |
@@ -37,7 +37,22 @@ Execution: one orchestrator for this repository runs the phases with Kiro worker
 - Work: overlay approach settled by spike (DW-D8: native layered window, module `displaywise-platform::overlay`); detect window drag start/end via SetWinEventHook; show per-display overlay tiles (full, halves, quarters); move and size the window with SetWindowPos on drop; correct DPI handling per display.
 - Acceptance: dragging any normal window shows the overlay on all displays; dropping places it on the chosen target; idle overlay never blocks clicks.
 - Verify: manual test on mixed-DPI displays.
-- Status note: the overlay spike is done (DW-D8). Remaining: drag detection, tile drawing, drop placement and the mixed-DPI run.
+- Status note: implemented and covered by unit and own-window tests; the manual runs below are pending, so the phase is not closed. Drag detection (WinEvent hook, `displaywise-platform::drag`), the target model (`displaywise-platform::targets`), the overlay controller (`displaywise::switcher`) and the settings (enabled, halves, quarters) are in place.
+- Manual tests pending (need real input or more than one display; none was run by the build checks):
+  - a real mouse drag of a normal window shows the overlay on all displays and the drop places it;
+  - a two-display run, including a display placed left of or above the primary one;
+  - a mixed-scale run (for example 100 percent next to 150 percent) with a drop that crosses displays;
+  - idle overlay never blocks clicks (overlays exist only during a drag, so a click after the drop must reach the window below);
+  - dropping a maximized window, a window with a thick invisible border, and a drop outside every tile (window stays where it was dropped);
+  - a resize from any edge shows no overlay and places nothing.
+- Technical notes:
+  - Drag detection: `SetWinEventHook` for `EVENT_SYSTEM_MOVESIZESTART` and `EVENT_SYSTEM_MOVESIZEEND` on a thread with a message loop, out of context. Ignored: tool windows, child windows, invisible and cloaked windows, shell windows (desktop, taskbar) and the overlay class. An end event is reported only for the window whose start was reported.
+  - Move or resize: the same events cover both. The controller records the window rectangle at the start and shows the overlays only after the rectangle moved with the same size; a changed size means a resize and ends the session. The overlay therefore appears one polling step (16 ms) after the move begins.
+  - Tiles: each display work area (display minus taskbar) is cut into a 3x3 grid of hit zones. Corners select quarters, edge middles select halves, the centre selects the full work area. With quarters off a corner falls back to the left or right half (or full when halves are off too); with halves off an edge zone falls back to full. The taskbar strip hits no tile, so a drop there leaves the window where it was dropped.
+  - Drawing: one layered window per display in physical pixels. A colour key makes the gaps and the area outside the tiles fully transparent; the tiles are blended at one overall opacity. The hot tile shows its target rectangle. While a drag is active the window is interactive over the tile zones only (`WM_NCHITTEST`), and it exists only during a drag, so it cannot block clicks when idle. Gaps scale with the display DPI.
+  - Cursor: the position is read with `GetCursorPos` every 16 ms during a drag and once more at the drop; no input is sent.
+  - Placement: all coordinates are physical pixels of the virtual desktop under per-monitor DPI awareness v2, so negative coordinates (display left of or above the primary) need no conversion. The window is restored if maximized, then `SetWindowPos` is applied twice with the invisible frame border removed using `DWMWA_EXTENDED_FRAME_BOUNDS`; the second pass corrects the size when moving to a display with another scale makes the system resize the window.
+  - Limits: windows of elevated processes cannot be seen from a normal process and are not tracked unless the app runs elevated; the platform layer has no stub for the overlay on other systems.
 
 ## Phase 3: App Groups
 
@@ -86,4 +101,4 @@ Execution: one orchestrator for this repository runs the phases with Kiro worker
 
 ## Next action
 
-Start Phase 2 (Window Switcher overlay), after the owner's go on the two-display run of Phase 1.
+Run the Phase 2 manual tests (real drag, two displays, mixed scale) together with the pending Phase 1 two-display run, then close Phase 2 and start Phase 3 (App Groups).
