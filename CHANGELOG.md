@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Drag detection for normal top-level windows, placement that restores maximized windows and ignores invisible window borders, and per-display work area and DPI in the display list.
 - Settings to turn the switcher off and to turn halves and quarters on or off.
 
+### Fixed
+
+- Window switcher: dragging a maximized window now shows the overlay and places the window; before, the restore at the start of the drag was taken for a resize.
+
 ## [0.0.1]
 
 ### Added
