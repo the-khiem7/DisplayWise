@@ -2,9 +2,11 @@
 
 mod app;
 mod config;
+mod switcher;
 
 use config::Config;
 use eframe::egui;
+use switcher::{SwitcherHandle, SwitcherSettings};
 
 fn main() -> eframe::Result {
     let platform = displaywise_platform::current();
@@ -27,6 +29,11 @@ fn main() -> eframe::Result {
             }
         }
     }
+
+    let _switcher = SwitcherHandle::spawn(SwitcherSettings {
+        enabled: true,
+        layout: Default::default(),
+    });
 
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
