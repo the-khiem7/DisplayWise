@@ -179,6 +179,7 @@ fn run(
         match commands.recv_timeout(wait) {
             Ok(Command::Stop) | Err(RecvTimeoutError::Disconnected) => break,
             Ok(Command::Toggle) => engine.toggle(),
+            Ok(Command::Input(LockInput::DisplayChange)) => engine.display_changed(),
             Ok(Command::Input(input)) => engine.input(input),
             Ok(Command::Apply(settings)) => {
                 engine.apply_settings(settings);

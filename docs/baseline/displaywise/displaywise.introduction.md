@@ -4,7 +4,7 @@ pack: "displaywise"
 document: "introduction"
 status: "active"
 updated: "2026-12-17"
-code_ref: "c59ff02"
+code_ref: "509d8ed"
 ---
 
 # DisplayWise - Introduction
@@ -64,7 +64,7 @@ Apps that run as administrator, and packaged apps shown through the application 
 
 - Phase 1 (scaffold) is done: tray icon, settings window, TOML config, autostart. Phase 2 (Window Switcher) is implemented: drag detection, per-display overlay with tiles, placement on drop, and settings to turn it off or limit the tiles; an end-to-end drag test with real mouse input passes on one display. The runs on two displays (overlay on every display, display left of or above the primary, mixed scale, drop outside every tile) wait for a two-display machine.
 - Phase 3 (App Groups) is done: open windows can be saved as a named group (executable, arguments, display, rectangle, normal or maximized), and a group starts its apps again and places each window, from the settings window or from the tray menu. An end-to-end test with its own test windows passes on one display; the two-display cases wait for a two-display machine (`docs/spikes/app-groups-e2e.md`).
-- Phase 4 (Quick Panel) is done; Phase 5 (Cursor tools) is implemented: lock the cursor to its display and a ring that shows where the cursor is after a shake. The ring runs end to end on one display; the lock is covered by unit tests and its real-cursor cases wait for a yes (`docs/spikes/cursor-tools-e2e.md`).
+- Phase 4 (Quick Panel) is done; Phase 5 (Cursor tools) is done: lock the cursor to its display and a ring that shows where the cursor is after a shake. Both run end to end on one display (`docs/spikes/cursor-tools-e2e.md`); the second display, the real lock screen and display change, the real hotkey press and the tray tooltip stay on the waiting list.
 - Branding, README and landing page are not started; they are produced in the execution flow (`displaywise.roadmap.md` Phase 6).
 
 ## Using the quick panel

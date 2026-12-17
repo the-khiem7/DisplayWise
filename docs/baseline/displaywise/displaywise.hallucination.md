@@ -4,7 +4,7 @@ pack: "displaywise"
 document: "hallucination"
 status: "active"
 updated: "2026-12-17"
-code_ref: "c59ff02"
+code_ref: "509d8ed"
 ---
 
 # DisplayWise - Decisions and open questions
@@ -115,9 +115,9 @@ code_ref: "c59ff02"
   - Shake: the cursor is read with `GetCursorPos` every 16 ms; no hook and no input is sent. The pure detector counts direction reversals per axis inside a 600 ms window with a minimum swing in logical pixels, rejects circular movement (both axes swing alike and are out of step), and waits 1.5 s after a detection. `[cursor] shake_enabled` (default on) and `shake_sensitivity` (1 to 10, default 5) are the settings.
   - Highlight: a layered, click-through, top-most, no-activate window with a colour key around the cursor, cut at the edges of the cursor's display, which draws a ring that shrinks from 90 to 18 logical pixels and fades over 600 ms and is then destroyed.
   - Configuration: `[cursor]` with `lock_enabled`, `shake_enabled`, `shake_sensitivity`; layout version 4, older files load with these defaults.
-- Why: a clip to the work area would shut the cursor out of the taskbar of its own display, which people use all the time [agent]. Looking the display up by name survives a changed display list, where an index or a stored rectangle would not [agent]. The clip belongs to the whole desktop session and outlives a window, so a guard, a panic hook and an exit release are needed, and only the clip this process set may be removed [agent]. Polling at 16 ms needs no hook and no input injection, and the reversal count with a swing measured in logical pixels works the same on displays of any scale [agent]. The end-to-end run on one display showed one ring for a real shake and none for slow movement, a line, a circle and a still cursor [agent].
+- Why: a clip to the work area would shut the cursor out of the taskbar of its own display, which people use all the time [agent]. Looking the display up by name survives a changed display list, where an index or a stored rectangle would not [agent]. The clip belongs to the whole desktop session and outlives a window, so a guard, a panic hook and an exit release are needed, and only the clip this process set may be removed [agent]. Polling at 16 ms needs no hook and no input injection, and the reversal count with a swing measured in logical pixels works the same on displays of any scale [agent]. The end-to-end runs on one display showed one ring for a real shake and none for slow movement, a line, a circle and a still cursor, and showed the real clip holding the cursor inside a display rectangle and being released on every path [agent].
 - Rejected: clipping to the work area - cuts off the taskbar [agent]. A low level mouse hook for shake detection - needs a hook and raises the risk of input delay [agent]. Following the cursor to another display with the lock on - not asked for; the lock stays on the display it started on [agent].
-- Not covered: the real clip against the real cursor (the five lock cases wait for a yes), a second display, the real session lock screen and a real display configuration change, the real hotkey press, and the tray tooltip refresh while the settings window is hidden.
+- Not covered: a second display, the real session lock screen and a real display configuration change, the real hotkey press, and the tray tooltip refresh while the settings window is hidden.
 
 ## Open questions
 

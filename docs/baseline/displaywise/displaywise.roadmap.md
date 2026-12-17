@@ -4,7 +4,7 @@ pack: "displaywise"
 document: "roadmap"
 status: "active"
 updated: "2026-12-17"
-code_ref: "c59ff02"
+code_ref: "509d8ed"
 ---
 
 # DisplayWise - Roadmap
@@ -17,7 +17,7 @@ code_ref: "c59ff02"
 | Phase 2 | Window Switcher overlay | done |
 | Phase 3 | App Groups | done |
 | Phase 4 | Quick Panel | done |
-| Phase 5 | Cursor tools | implemented, checks pending |
+| Phase 5 | Cursor tools | done |
 | Phase 6 | Brand, README and landing | planned |
 | Phase 7 | MVP v0.1 release candidate | planned |
 
@@ -105,13 +105,13 @@ Execution: phases run in order and every step ends with its own commit. Nothing 
 - Depends on: Phase 1
 - Work: lock cursor to the current display (ClipCursor) via hotkey and panel toggle, auto-release on lock/unlock of the session; shake-to-locate highlight.
 - Acceptance: cursor cannot leave the locked display; shaking shows the highlight on the cursor's display.
-- Status note: implemented and covered by unit tests; the shake and highlight acceptance passed on one display; the lock acceptance is not yet run against the real cursor (below), so the phase is not closed. Pieces: the lock state machine and clip rectangle (`displaywise-platform::cursor_lock`), the clip calls and guards (`windows_cursor`), the window that reports the hotkey, session and display changes (`cursor_host`), the shake detector and ring geometry (`shake`), the ring window (`highlight`), the engine and thread (`displaywise::cursor`), a `[cursor]` section in the configuration file (layout version 4), a `Cursor tools` section in the settings window, a `Cursor lock` button on the quick panel and a check item with a tooltip in the tray menu. The decisions are recorded as DW-D12. End-to-end tests are in `crates/displaywise/src/cursor/e2e.rs` (ignored by default; results in `docs/spikes/cursor-tools-e2e.md`).
+- Status note: implemented and covered by unit tests and by end-to-end tests on one display; both acceptance items passed, so the phase is closed and the items under "Waiting" stay on the waiting list. Pieces: the lock state machine and clip rectangle (`displaywise-platform::cursor_lock`), the clip calls and guards (`windows_cursor`), the window that reports the hotkey, session and display changes (`cursor_host`), the shake detector and ring geometry (`shake`), the ring window (`highlight`), the engine and thread (`displaywise::cursor`), a `[cursor]` section in the configuration file (layout version 4), a `Cursor tools` section in the settings window, a `Cursor lock` button on the quick panel and a check item with a tooltip in the tray menu. The decisions are recorded as DW-D12. End-to-end tests are in `crates/displaywise/src/cursor/e2e.rs` (ignored by default; results in `docs/spikes/cursor-tools-e2e.md`).
 - Verified on 2026-12-17 (Windows 11 build 10.0.22631, one display 1920x1080 at 114 percent):
   - the ring window is layered, click-through, top-most, no-activate, has no taskbar entry, is centred on the cursor and stays inside its display; across 37 screen copies taken while it was up, the pixels outside the ring never changed, the ring was seen sweeping inwards over 89 pixel positions, and the picture was identical after the window went away;
   - a real shake of the cursor (6 swings per second, 500 px wide, inside a window of the test) showed exactly one ring; slow back and forth, a straight line, a circle of three turns per second and a still cursor showed none; with shake off none appeared.
-- Not run, waiting for a yes to clip the real cursor: the five lock cases of the end-to-end test (toggle and release; session lock and unlock inputs; display change and a removed display; settings turning the lock off; end of the tool, drop guard and panic hook). They are written and skip themselves unless `DISPLAYWISE_E2E_LOCK=yes` is set; the plan for them (what moves, what is clipped, the five release paths and the final `GetClipCursor` readback) is in `docs/spikes/cursor-tools-e2e.md`.
+- Lock verified on 2026-12-17 against the real cursor (same display), two full runs, 5 cases passed each: with the primary display cut to its left half in the display list and a test window covering exactly that half, the lock set the clip to that rectangle (`GetClipCursor` read back equal), three attempts to move the cursor outside (right of the half, bottom right and top right corner of the desktop) always ended inside the half; the second toggle, a session lock input, a session unlock input, a display change that removes the display, turning the lock off in the settings, ending the tool while locked, the drop guard and a panic hook each released the clip; after every case `GetClipCursor` equalled the virtual desktop (0,0 1920x1080) and no window or process was left. The first run found a defect (an injected display change did not refresh the display list, so the lock stayed after its display went away) that was fixed before the two full runs.
 - Waiting for other conditions (pure-logic tests cover the arithmetic):
-  - a second display (lock to the display under the cursor, lock on a display left of or above the primary, the ring on a display of another scale);
+  - a second display (lock to the display under the cursor with more than one display, lock on a display left of or above the primary, the ring on a display of another scale);
   - the real session lock and unlock (the Windows lock screen) and a real change of the display configuration, which the tests only inject as inputs;
   - the real global hotkey press;
   - the tray tooltip and check mark while the settings window is hidden (the tray is refreshed from the window's logic step; not looked at in a real run).
@@ -151,4 +151,4 @@ Execution: phases run in order and every step ends with its own commit. Nothing 
 
 ## Next action
 
-Phase 4 verification waiting list: touch input, the real show desktop call, the real projection mode change, the real screen recording app, real global hotkey presses and a second display. Phase 5 (Cursor tools) is implemented; its lock cases wait for a yes to clip the real cursor, then Phase 6 (brand, README and landing) follows. The two-display checks of Phases 1, 2, 3 and 4 stay on the waiting list until a two-display machine is available.
+Phase 4 verification waiting list: touch input, the real show desktop call, the real projection mode change, the real screen recording app, real global hotkey presses and a second display. Phase 5 (Cursor tools) is done; Phase 6 (brand, README and landing) follows. The two-display checks of Phases 1, 2, 3 and 4 stay on the waiting list until a two-display machine is available.
