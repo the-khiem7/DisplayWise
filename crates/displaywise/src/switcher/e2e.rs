@@ -5,7 +5,8 @@
 //!
 //! Each test creates its own top-level windows, drags them by the title bar
 //! with simulated mouse input and runs the real switcher (WinEvent hook,
-//! controller thread, overlays) against them. The harness never touches a
+//! controller thread, drag panel and badges) against them. The only key sent
+//! is one Escape, posted to the harness window that is in its move loop. The harness never touches a
 //! window it did not create. Safety rules, enforced before every injected
 //! input:
 //! - the window under the destination point belongs to this process;
@@ -16,11 +17,12 @@
 //!
 //! Any violation stops injecting, releases a held button and ends the process.
 
-use super::controller::{COLOR_HOT, COLOR_TILE};
 use super::{SwitcherHandle, SwitcherSettings};
 use displaywise_platform::drag::OVERLAY_CLASS;
 use displaywise_platform::geometry::{scale_percent, PxRect};
-use displaywise_platform::targets::TileLayout;
+use displaywise_platform::overlay::apps_use_light_theme;
+use displaywise_platform::panel_render::{shadow_margin, Theme};
+use displaywise_platform::switcher_panel as model;
 use displaywise_platform::DisplayInfo;
 use std::cell::Cell;
 use std::ffi::c_void;
@@ -32,28 +34,24 @@ use std::time::{Duration, Instant};
 use windows::core::{w, BOOL};
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_EXTENDED_FRAME_BOUNDS};
-use windows::Win32::Graphics::Gdi::{
-    ClientToScreen, CreateCompatibleBitmap, CreateCompatibleDC, DeleteDC, DeleteObject, GetPixel,
-    GetWindowDC, ReleaseDC, SelectObject,
-};
-use windows::Win32::Storage::Xps::{PrintWindow, PRINT_WINDOW_FLAGS};
+use windows::Win32::Graphics::Gdi::{ClientToScreen, GetDC, GetPixel, ReleaseDC};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Threading::{GetCurrentProcessId, GetCurrentThreadId};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     SendInput, INPUT, INPUT_0, INPUT_MOUSE, MOUSEEVENTF_ABSOLUTE, MOUSEEVENTF_LEFTDOWN,
-    MOUSEEVENTF_LEFTUP, MOUSEEVENTF_MOVE, MOUSEEVENTF_VIRTUALDESK, MOUSEINPUT,
+    MOUSEEVENTF_LEFTUP, MOUSEEVENTF_MOVE, MOUSEEVENTF_VIRTUALDESK, MOUSEINPUT, VK_ESCAPE,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, EnumWindows, GetClassNameW,
     GetClientRect, GetCursorPos, GetForegroundWindow, GetGUIThreadInfo, GetMessageW,
-    GetSystemMetrics, GetWindowLongPtrW, GetWindowRect, GetWindowThreadProcessId, IsWindowVisible,
-    IsZoomed, PostThreadMessageW, RegisterClassExW, SendMessageW, SetCursorPos, ShowWindow,
-    TranslateMessage, WindowFromPoint, GUITHREADINFO, GUI_INMOVESIZE, GWL_EXSTYLE, HTBOTTOM,
-    HTBOTTOMRIGHT, HTCAPTION, HTLEFT, HTRIGHT, HTTOP, MSG, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN,
-    SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN, SW_MAXIMIZE, SW_SHOW, WM_LBUTTONDOWN, WM_NCHITTEST,
-    WM_QUIT, WNDCLASSEXW, WS_CAPTION, WS_EX_CLIENTEDGE, WS_EX_DLGMODALFRAME, WS_EX_NOACTIVATE,
-    WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_EX_WINDOWEDGE, WS_OVERLAPPEDWINDOW,
-    WS_POPUP, WS_SYSMENU, WS_THICKFRAME,
+    GetSystemMetrics, GetWindowLongPtrW, GetWindowRect, GetWindowTextW, GetWindowThreadProcessId,
+    IsWindowVisible, IsZoomed, PostMessageW, PostThreadMessageW, RegisterClassExW, SendMessageW,
+    SetCursorPos, ShowWindow, TranslateMessage, WindowFromPoint, GUITHREADINFO, GUI_INMOVESIZE,
+    GWL_EXSTYLE, HTBOTTOM, HTBOTTOMRIGHT, HTCAPTION, HTLEFT, HTRIGHT, HTTOP, MSG,
+    SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN, SW_MAXIMIZE,
+    SW_SHOW, WM_KEYDOWN, WM_KEYUP, WM_LBUTTONDOWN, WM_NCHITTEST, WM_QUIT, WNDCLASSEXW, WS_CAPTION,
+    WS_EX_CLIENTEDGE, WS_EX_DLGMODALFRAME, WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_EX_WINDOWEDGE,
+    WS_OVERLAPPEDWINDOW, WS_SYSMENU, WS_THICKFRAME,
 };
 
 /// Hard limit of one case.
@@ -234,8 +232,6 @@ enum Kind {
     Normal,
     /// Caption plus thick frame with extra edge styles.
     Thick,
-    /// Plain popup used as a surface under the cursor.
-    Backdrop,
 }
 
 /// A window of this harness on its own message-loop thread.
@@ -271,11 +267,6 @@ impl Win {
                         WS_EX_TOPMOST | WS_EX_WINDOWEDGE | WS_EX_CLIENTEDGE | WS_EX_DLGMODALFRAME,
                         WS_CAPTION | WS_SYSMENU | WS_THICKFRAME,
                         w!("DisplayWise e2e thick window"),
-                    ),
-                    Kind::Backdrop => (
-                        WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
-                        WS_POPUP,
-                        w!("DisplayWise e2e backdrop"),
                     ),
                 };
                 let h = CreateWindowExW(
@@ -390,7 +381,7 @@ impl Drop for Win {
     }
 }
 
-// ---- overlays ------------------------------------------------------------
+// ---- panel windows -------------------------------------------------------
 
 struct Found {
     visible_only: bool,
@@ -409,7 +400,7 @@ unsafe extern "system" fn collect(h: HWND, data: LPARAM) -> BOOL {
     BOOL(1)
 }
 
-/// Overlay windows of this process (`visible_only` skips hidden ones).
+/// Switcher windows of this process (`visible_only` skips hidden ones).
 fn overlays(visible_only: bool) -> Vec<(HWND, PxRect)> {
     let mut found = Found {
         visible_only,
@@ -422,33 +413,49 @@ fn overlays(visible_only: bool) -> Vec<(HWND, PxRect)> {
     found.list
 }
 
-/// Reads the pixels an overlay would paint at `points` (screen pixels).
-fn overlay_pixels(overlay: HWND, area: PxRect, points: &[(i32, i32)]) -> Vec<u32> {
-    // SAFETY: prints our own window into a memory bitmap and reads it back.
+fn title_of(h: HWND) -> String {
+    let mut text = [0u16; 128];
+    // SAFETY: buffer and its length match.
+    let n = unsafe { GetWindowTextW(h, &mut text) }.max(0) as usize;
+    String::from_utf16_lossy(&text[..n])
+}
+
+/// Visible switcher windows with a given title.
+fn titled(title: &str) -> Vec<(HWND, PxRect)> {
+    overlays(true)
+        .into_iter()
+        .filter(|(h, _)| title_of(*h) == title)
+        .collect()
+}
+
+fn panel_windows() -> Vec<(HWND, PxRect)> {
+    titled("DisplayWise panel")
+}
+
+fn badge_windows() -> Vec<(HWND, PxRect)> {
+    titled("DisplayWise badge")
+}
+
+/// Colour on the screen at a point (the composed desktop, layered windows included).
+fn screen_rgb(x: i32, y: i32) -> (i32, i32, i32) {
+    // SAFETY: reads one pixel of the screen.
     unsafe {
-        let dc = GetWindowDC(Some(overlay));
-        let mem = CreateCompatibleDC(Some(dc));
-        let bmp = CreateCompatibleBitmap(dc, area.width(), area.height());
-        let old = SelectObject(mem, bmp.into());
-        let printed = PrintWindow(overlay, mem, PRINT_WINDOW_FLAGS(0)).as_bool();
-        let pixels = points
-            .iter()
-            .map(|&(x, y)| {
-                if printed {
-                    GetPixel(mem, x - area.left, y - area.top).0
-                } else {
-                    u32::MAX
-                }
-            })
-            .collect();
-        SelectObject(mem, old);
-        let _ = DeleteObject(bmp.into());
-        let _ = DeleteDC(mem);
-        ReleaseDC(Some(overlay), dc);
-        pixels
+        let dc = GetDC(None);
+        let c = GetPixel(dc, x, y).0;
+        ReleaseDC(None, dc);
+        (
+            (c & 255) as i32,
+            ((c >> 8) & 255) as i32,
+            ((c >> 16) & 255) as i32,
+        )
     }
 }
 
+fn close_to(p: (i32, i32, i32), c: displaywise_platform::raster::Color, tol: i32) -> bool {
+    (p.0 - c.r as i32).abs() <= tol
+        && (p.1 - c.g as i32).abs() <= tol
+        && (p.2 - c.b as i32).abs() <= tol
+}
 struct Hazards(Vec<PxRect>, bool);
 
 unsafe extern "system" fn collect_hazards(h: HWND, data: LPARAM) -> BOOL {
@@ -495,59 +502,6 @@ fn foreign_topmost() -> Vec<PxRect> {
     foreign_topmost_all(false)
 }
 
-// ---- geometry oracle -----------------------------------------------------
-
-/// (column, row, name) of the 3x3 hit zones.
-const CELLS: [(u32, u32, &str); 9] = [
-    (0, 0, "top-left"),
-    (1, 0, "top"),
-    (2, 0, "top-right"),
-    (0, 1, "left"),
-    (1, 1, "full"),
-    (2, 1, "right"),
-    (0, 2, "bottom-left"),
-    (1, 2, "bottom"),
-    (2, 2, "bottom-right"),
-];
-
-/// Expected placement for a zone, from plain arithmetic on the work area.
-fn expected(work: PxRect, col: u32, row: u32) -> PxRect {
-    let span = |i: u32| match i {
-        0 => (0, 1),
-        1 => (0, 2),
-        _ => (1, 2),
-    };
-    let (x0, x1) = span(col);
-    let (y0, y1) = span(row);
-    let (w, h) = (work.width(), work.height());
-    PxRect {
-        left: work.left + w * x0 / 2,
-        right: work.left + w * x1 / 2,
-        top: work.top + h * y0 / 2,
-        bottom: work.top + h * y1 / 2,
-    }
-}
-
-/// Rectangle of a hit zone (cell of the 3x3 grid).
-fn zone_rect(work: PxRect, col: u32, row: u32) -> PxRect {
-    let edge = |o: i32, t: i32, i: i32| o + t * i / 3;
-    let (c, r) = (col as i32, row as i32);
-    PxRect {
-        left: edge(work.left, work.width(), c),
-        right: edge(work.left, work.width(), c + 1),
-        top: edge(work.top, work.height(), r),
-        bottom: edge(work.top, work.height(), r + 1),
-    }
-}
-
-/// Centre of a hit zone (cell of the 3x3 grid).
-fn zone_center(work: PxRect, col: u32, row: u32) -> (i32, i32) {
-    (
-        work.left + work.width() * (2 * col as i32 + 1) / 6,
-        work.top + work.height() * (2 * row as i32 + 1) / 6,
-    )
-}
-
 fn center(r: PxRect) -> (i32, i32) {
     ((r.left + r.right) / 2, (r.top + r.bottom) / 2)
 }
@@ -573,10 +527,7 @@ impl Rig {
         let platform = displaywise_platform::current();
         let _ = platform.init_process();
         let displays = platform.displays().expect("display list");
-        let switcher = SwitcherHandle::spawn(SwitcherSettings {
-            enabled: true,
-            layout: TileLayout::default(),
-        });
+        let switcher = SwitcherHandle::spawn(SwitcherSettings { enabled: true });
         thread::sleep(Duration::from_millis(400));
         Rig {
             displays,
@@ -859,37 +810,6 @@ impl Rig {
         }
         best.map(|(_, r)| r)
     }
-    /// Before a drop: moves the cursor, inside `zone`, to the nearest point
-    /// with no foreign window under it, so no other software's drop target
-    /// sits under the release. Returns false when no such point was found.
-    fn settle_in(&self, zone: PxRect) -> bool {
-        thread::sleep(Duration::from_millis(150));
-        for _ in 0..4 {
-            let here = cursor();
-            if owned(window_at(here.0, here.1)) {
-                return true;
-            }
-            let mut best: Option<(i32, (i32, i32))> = None;
-            for y in (zone.top + 16..zone.bottom - 16).step_by(16) {
-                for x in (zone.left + 16..zone.right - 16).step_by(16) {
-                    if owned(window_at(x, y)) {
-                        let d = (x - here.0).abs() + (y - here.1).abs();
-                        if best.is_none_or(|(b, _)| d < b) {
-                            best = Some((d, (x, y)));
-                        }
-                    }
-                }
-            }
-            let Some((_, p)) = best else {
-                return false;
-            };
-            self.leg(p, 30, &mut || {});
-            thread::sleep(Duration::from_millis(150));
-        }
-        let here = cursor();
-        owned(window_at(here.0, here.1))
-    }
-
     /// One straight leg. Returns false, before sending anything, when the next
     /// step would land on a foreign window.
     fn leg(&self, to: (i32, i32), max_step: i32, each: &mut impl FnMut()) -> bool {
@@ -1021,44 +941,6 @@ impl Rig {
         self.abort("no start position free of foreign always-on-top windows")
     }
 
-    fn overlay_of(&self, d: usize) -> Option<(HWND, PxRect)> {
-        let m = self.monitor(d);
-        overlays(true).into_iter().find(|(_, r)| *r == m)
-    }
-
-    /// True when the overlay of display `d` shows the hot colour at `p`.
-    fn hot_at(&self, d: usize, p: (i32, i32)) -> Option<bool> {
-        let (h, area) = self.overlay_of(d)?;
-        Some(overlay_pixels(h, area, &[p])[0] == COLOR_HOT)
-    }
-
-    fn every_display_has_one_overlay(&self) -> bool {
-        let list = overlays(true);
-        list.len() == self.displays.len()
-            && (0..self.displays.len()).all(|d| list.iter().any(|(_, r)| *r == self.monitor(d)))
-    }
-
-    /// Overlays gone and no overlay under any zone centre of any display.
-    fn idle_clean(&self) -> (bool, String) {
-        let gone = wait_until(1500, || overlays(false).is_empty());
-        let mut under = 0;
-        for d in &self.displays {
-            for (c, r, _) in CELLS {
-                let (x, y) = zone_center(d.work, c, r);
-                if class_of(window_at(x, y)) == OVERLAY_CLASS {
-                    under += 1;
-                }
-            }
-        }
-        (
-            gone && under == 0,
-            format!(
-                "overlay windows left {}, overlay under {under} probes",
-                !gone as u32
-            ),
-        )
-    }
-
     fn record(&self, name: &str, ok: bool, detail: String) {
         println!(
             "E2E | {} | {name} | {detail}",
@@ -1080,42 +962,49 @@ impl Rig {
         assert!(failed.is_empty(), "failed cases: {failed:?}");
     }
 
-    /// Verifies a click reaches the test window (nothing blocks it).
-    fn click_through(&self, win: &Win) -> bool {
-        let before = CLICKS.load(Ordering::SeqCst);
-        let (c, ox, oy) = client_origin(win.h());
-        let (x, y) = self.free_point(
-            PxRect::from_size(ox, oy, c.width() as u32, c.height() as u32),
-            true,
-        );
-
-        self.click(x, y);
-        wait_until(500, || CLICKS.load(Ordering::SeqCst) > before)
-    }
-
     // ---- cases -----------------------------------------------------------
 
-    /// Drag a window from display `from` onto zone `cell` of display `to`.
-    fn tile_case(&self, kind: Kind, from: usize, to: usize, cell: usize, maximized: bool) {
+    fn theme(&self) -> Theme {
+        Theme::for_mode(apps_use_light_theme())
+    }
+
+    fn work_of(&self, d: usize) -> PxRect {
+        self.display_of(d).work
+    }
+
+    /// Expected rectangle of a region inside a work area, from plain arithmetic.
+    fn expected(work: PxRect, r: &Reg) -> PxRect {
+        let (w, h) = (work.width(), work.height());
+        PxRect {
+            left: work.left + w * r.cols.0 / 2,
+            right: work.left + w * r.cols.1 / 2,
+            top: work.top + h * r.rows.0 / 2,
+            bottom: work.top + h * r.rows.1 / 2,
+        }
+    }
+
+    /// Screen point of the middle of a region cell, from the panel window
+    /// rectangle the system reports and the logical sizes of the layout.
+    fn cell_point(&self, surface: PxRect, dpi: u32, r: &Reg) -> (i32, i32) {
+        let px = |v: f32| displaywise_platform::geometry::logical_to_physical(v, dpi);
+        let m = shadow_margin(dpi);
+        let card_left = surface.left + m;
+        let card_top = surface.bottom - m - px(model::LAYOUT_PAD_Y * 2.0 + model::BOX_H);
+        let box_left =
+            card_left + px(model::LAYOUT_PAD_X) + r.boxed * (px(model::BOX_W) + px(model::GAP));
+        let box_top = card_top + px(model::LAYOUT_PAD_Y);
+        (
+            box_left + px(model::BOX_W) * r.at.0 / 4,
+            box_top + px(model::BOX_H) * r.at.1 / 4,
+        )
+    }
+
+    /// Starts a drag of a new window: press on the title bar, move a little so
+    /// the move is real, wait until the panel is up and the window stands still.
+    fn begin(&self, label: &str, kind: Kind, d: usize, maximized: bool) -> Option<Drag> {
         arm();
         self.refresh_hazards();
-        let (col, row, name) = CELLS[cell];
-        let label = format!(
-            "{}{} display {from}->{to} {name}",
-            match kind {
-                Kind::Thick => "thick-frame ",
-                _ => "",
-            },
-            if maximized { "maximized " } else { "" }
-        );
-        let work = self.display_of(to).work;
-        let target = expected(work, col, row);
-        let dest_zone = zone_rect(work, col, row);
-        let other = CELLS[(cell + 3) % 9];
-        let other_target = expected(work, other.0, other.1);
-        let way_zone = zone_rect(work, other.0, other.1);
-
-        let win = Win::open(kind, self.start_rect(from));
+        let win = Win::open(kind, self.start_rect(d));
         thread::sleep(Duration::from_millis(250));
         self.activate(&win);
         if maximized {
@@ -1123,9 +1012,9 @@ impl Rig {
             thread::sleep(Duration::from_millis(400));
         }
         let Some(grab) = win.grab_caption() else {
-            self.record(&label, false, "no title bar point found".into());
+            self.record(label, false, "no title bar point found".into());
             self.need_fg.set(false);
-            return;
+            return None;
         };
         let start_frame = win.visible();
         let was_zoomed = win.zoomed();
@@ -1133,16 +1022,14 @@ impl Rig {
         thread::sleep(Duration::from_millis(60));
         self.press_grab(&win);
         thread::sleep(Duration::from_millis(60));
-
-        // Small steps first: the cursor stays on the title bar until the overlays are up.
         let c0 = cursor();
-        self.path((c0.0 + 18, c0.1 + 6), 6, || {});
-        if !wait_until(500, || {
+        self.path((c0.0 + 10, c0.1 + 4), 3, || {});
+        if !wait_until(600, || {
             win.visible() != start_frame || win.zoomed() != was_zoomed
         }) {
             self.release();
             self.record(
-                &label,
+                label,
                 false,
                 format!(
                     "the window did not follow the cursor (grab {},{})",
@@ -1150,46 +1037,93 @@ impl Rig {
                 ),
             );
             self.need_fg.set(false);
-            return;
+            return None;
         }
-        let up = wait_until(1000, || self.every_display_has_one_overlay());
-        self.path_into(way_zone, 60, || {});
-        let (hot_way, hot_way_neg) = {
-            let pos = wait_until(800, || self.hot_at(to, center(other_target)) == Some(true));
-            let probe = center(target);
-            let neg = if other_target.contains(probe.0, probe.1) {
-                true
-            } else {
-                self.hot_at(to, probe) == Some(false)
-            };
-            (pos, neg)
-        };
-        self.path_into(dest_zone, 60, || {});
-        let drop_clear = self.settle_in(dest_zone);
-        let hot_dest = wait_until(800, || self.hot_at(to, center(target)) == Some(true));
-        let hot_old_gone = if other_target.contains(center(target).0, center(target).1) {
-            true
-        } else {
-            // The previous zone no longer shows the hot colour.
-            self.hot_at(to, center(other_target)) != Some(true)
-                || target.contains(center(other_target).0, center(other_target).1)
-        };
-        let overlays_during = overlays(true).len();
-        let before_release = win.visible();
-        self.release();
+        let up = wait_until(1000, || panel_windows().len() == 1);
+        thread::sleep(Duration::from_millis(150));
+        Some(Drag {
+            win,
+            start_frame,
+            was_zoomed,
+            up,
+        })
+    }
 
+    /// Drag a window onto one region of the layout row and drop it there.
+    fn region_case(&self, kind: Kind, d: usize, r: &Reg, maximized: bool) {
+        let label = format!(
+            "{}{}display {d} region {}",
+            if kind == Kind::Thick {
+                "thick-frame "
+            } else {
+                ""
+            },
+            if maximized { "maximized " } else { "" },
+            r.name
+        );
+        let Some(drag) = self.begin(&label, kind, d, maximized) else {
+            return;
+        };
+        let win = &drag.win;
+        let work = self.work_of(d);
+        let dpi = self.display_of(d).dpi;
+        let target = Self::expected(work, r);
+        let theme = self.theme();
+        let panels = panel_windows();
+        let surface = panels.first().map(|(_, r)| *r).unwrap_or(work);
+        let badges = badge_windows().len();
+        // The panel sits at the top edge of the window and is centred on it.
+        let m = shadow_margin(dpi);
+        let card_top = surface.top + m;
+        let card_left = surface.left + m;
+        let card_right = surface.right - m;
+        let frame_now = win.visible();
+        let want_top = (frame_now.top
+            - displaywise_platform::geometry::logical_to_physical(model::OVERLAP, dpi))
+        .max(work.top);
+        let anchored = (card_top - want_top).abs() <= 2 || card_top == work.top;
+        let centred = ((card_left + card_right) / 2 - (frame_now.left + frame_now.right) / 2).abs()
+            <= 3
+            || card_left == work.left
+            || card_right == work.right;
+        let inside = card_left >= work.left && card_right <= work.right && card_top >= work.top;
+        // No focus taken: the foreground window is still the dragged one.
+        // SAFETY: a read.
+        let fg_ok = unsafe { GetForegroundWindow() } == win.h();
+        let point = self.cell_point(surface, dpi, r);
+        let mut hot_before = None;
+        self.path(point, 40, || {});
+        let hot = wait_until(900, || {
+            close_to(screen_rgb(point.0, point.1), theme.accent, 36)
+        });
+        // The other cells stay idle: probe a cell of another box.
+        let other = &REGS[(REGS.iter().position(|x| x.name == r.name).unwrap() + 3) % 8];
+        let other_point = self.cell_point(surface, dpi, other);
+        if other.boxed != r.boxed {
+            hot_before = Some(!close_to(
+                screen_rgb(other_point.0, other_point.1),
+                theme.accent,
+                36,
+            ));
+        }
+        thread::sleep(Duration::from_millis(100));
+        let before_release = win.visible();
+        let foreign_under = !owned(window_at(point.0, point.1));
+        self.release();
         let placed = wait_until(2500, || near(win.visible(), target, 1));
         let after = win.visible();
         let (idle_ok, idle_detail) = self.idle_clean();
-        let clicks = self.click_through(&win);
+        let clicks = self.click_through(win);
         let still_zoomed = win.zoomed();
-
-        let ok = placed
-            && up
-            && hot_way
-            && hot_way_neg
-            && hot_dest
-            && hot_old_gone
+        let ok = drag.up
+            && badges == 0
+            && anchored
+            && centred
+            && inside
+            && fg_ok
+            && hot
+            && hot_before.unwrap_or(true)
+            && placed
             && idle_ok
             && clicks
             && !still_zoomed;
@@ -1197,12 +1131,10 @@ impl Rig {
             &label,
             ok,
             format!(
-                "start {}{} grab {},{} | overlays {overlays_during}/{} up {up} | hot waypoint {hot_way}/{hot_way_neg} hot target {hot_dest} previous cleared {hot_old_gone} | before release {} | expected {} got {} placed {placed} zoomed {still_zoomed} drop point clear {drop_clear} | {idle_detail} | click reaches window {clicks}",
-                rect_str(start_frame),
-                if was_zoomed { " (maximized)" } else { "" },
-                grab.0,
-                grab.1,
-                self.displays.len(),
+                "start {}{} | panel up {} badges {badges} anchored {anchored} centred {centred} inside {inside} foreground kept {fg_ok} | cell hot {hot} other idle {hot_before:?} | before release {} expected {} got {} placed {placed} zoomed {still_zoomed} foreign window under the drop point {foreign_under} | {idle_detail} | click reaches window {clicks}",
+                rect_str(drag.start_frame),
+                if drag.was_zoomed { " (maximized)" } else { "" },
+                drag.up,
                 rect_str(before_release),
                 rect_str(target),
                 rect_str(after),
@@ -1211,86 +1143,129 @@ impl Rig {
         self.need_fg.set(false);
     }
 
-    /// Drop on a strip outside every work area (taskbar): the window stays.
+    /// A drop away from the panel leaves the window where it was dropped.
     fn outside_case(&self, d: usize) {
-        arm();
-        self.refresh_hazards();
-        let label = format!("drop outside every tile display {d}");
-        let (m, wk) = (self.monitor(d), self.display_of(d).work);
-        let strip = if m.bottom > wk.bottom {
-            PxRect {
-                top: wk.bottom,
-                ..m
-            }
-        } else if m.top < wk.top {
-            PxRect {
-                bottom: wk.top,
-                ..m
-            }
-        } else if m.right > wk.right {
-            PxRect {
-                left: wk.right,
-                ..m
-            }
-        } else if m.left < wk.left {
-            PxRect {
-                right: wk.left,
-                ..m
-            }
-        } else {
-            self.record(
-                &label,
-                true,
-                "SKIPPED: no taskbar strip on this display".into(),
-            );
+        let label = format!("drop outside the panel display {d}");
+        let Some(drag) = self.begin(&label, Kind::Normal, d, false) else {
             return;
         };
-        let spot = center(strip);
-        let backdrop = Win::open(Kind::Backdrop, strip);
-        let win = Win::open(Kind::Normal, self.start_rect(d));
-        thread::sleep(Duration::from_millis(250));
-        self.activate(&win);
-        let Some(grab) = win.grab_caption() else {
-            self.record(&label, false, "no title bar point found".into());
-            self.need_fg.set(false);
-            return;
-        };
-        self.teleport(grab.0, grab.1);
-        thread::sleep(Duration::from_millis(60));
-        self.press_grab(&win);
-        thread::sleep(Duration::from_millis(60));
-        let c0 = cursor();
-        self.path((c0.0 + 18, c0.1 + 6), 6, || {});
-        let up = wait_until(1000, || self.every_display_has_one_overlay());
-        self.path(spot, 60, || {});
+        let win = &drag.win;
+        let c = cursor();
+        let work = self.work_of(d);
+        // Away from the panel (which stays in place) and from the work area edges.
+        let to = (
+            (c.0 - 260).max(work.left + 40),
+            (c.1 + 140).min(work.bottom - 60),
+        );
+        self.path(to, 30, || {});
         thread::sleep(Duration::from_millis(150));
-        let work = self.display_of(d).work;
-        let mut hot_any = false;
-        for (c, r, _) in CELLS {
-            let t = expected(work, c, r);
-            hot_any |= self.hot_at(d, center(t)) == Some(true);
-        }
-        let before_release = win.visible();
+        let panel_here = panel_windows().first().is_some_and(|(_, r)| {
+            let m = shadow_margin(self.display_of(d).dpi);
+            r.left + m <= to.0 && to.0 < r.right - m && r.top + m <= to.1 && to.1 < r.bottom - m
+        });
+        let before = win.visible();
         self.release();
         thread::sleep(Duration::from_millis(700));
         let after = win.visible();
-        let stayed = near(before_release, after, 1);
+        let stayed = near(before, after, 1);
         let (idle_ok, idle_detail) = self.idle_clean();
-        drop(backdrop);
-        let clicks = self.click_through(&win);
+        let clicks = self.click_through(win);
         self.record(
             &label,
-            up && !hot_any && stayed && idle_ok && clicks,
+            drag.up && !panel_here && stayed && idle_ok && clicks,
             format!(
-                "overlays up {up} | any tile hot {hot_any} | before release {} after {} stayed {stayed} | {idle_detail} | click reaches window {clicks}",
-                rect_str(before_release),
+                "panel up {} | cursor on the panel {panel_here} | before release {} after {} stayed {stayed} | {idle_detail} | click reaches window {clicks}",
+                drag.up,
+                rect_str(before),
                 rect_str(after)
             ),
         );
         self.need_fg.set(false);
     }
 
-    /// Resize from one edge: no overlay ever, nothing placed.
+    /// Escape during the move puts the window back and places nothing, even over a region.
+    fn escape_case(&self, d: usize) {
+        let label = format!("escape cancels display {d}");
+        let Some(drag) = self.begin(&label, Kind::Normal, d, false) else {
+            return;
+        };
+        let win = &drag.win;
+        let dpi = self.display_of(d).dpi;
+        let panels = panel_windows();
+        let surface = panels.first().map(|(_, r)| *r).unwrap_or_default_rect();
+        let r = &REGS[4];
+        let point = self.cell_point(surface, dpi, r);
+        self.path(point, 40, || {});
+        thread::sleep(Duration::from_millis(200));
+        // Posted to the harness window: the move loop handles it.
+        // SAFETY: posts a key message to our own window.
+        unsafe {
+            let _ = PostMessageW(
+                Some(win.h()),
+                WM_KEYDOWN,
+                WPARAM(VK_ESCAPE.0 as usize),
+                LPARAM(0),
+            );
+            let _ = PostMessageW(
+                Some(win.h()),
+                WM_KEYUP,
+                WPARAM(VK_ESCAPE.0 as usize),
+                LPARAM(0),
+            );
+        }
+        let ended = wait_until(1500, || !self.in_move_loop());
+        let mut note = String::new();
+        if !ended {
+            // The loop did not take the posted key: send one Escape, only while
+            // the foreground window is the harness window.
+            // SAFETY: a read.
+            if owned(unsafe { GetForegroundWindow() }) {
+                send_escape();
+                note = " (key sent)".to_owned();
+            }
+        }
+        let ended = ended || wait_until(1500, || !self.in_move_loop());
+        self.release();
+        thread::sleep(Duration::from_millis(600));
+        let after = win.visible();
+        let back = near(after, drag.start_frame, 1);
+        let (idle_ok, idle_detail) = self.idle_clean();
+        let clicks = self.click_through(win);
+        self.record(
+            &label,
+            drag.up && ended && back && idle_ok && clicks,
+            format!(
+                "panel up {} | loop ended {ended}{note} | start {} final {} back {back} | {idle_detail} | click reaches window {clicks}",
+                drag.up,
+                rect_str(drag.start_frame),
+                rect_str(after)
+            ),
+        );
+        self.need_fg.set(false);
+    }
+
+    /// Verifies a click reaches the test window (nothing blocks it).
+    fn click_through(&self, win: &Win) -> bool {
+        let before = CLICKS.load(Ordering::SeqCst);
+        let (c, ox, oy) = client_origin(win.h());
+        let (x, y) = self.free_point(
+            PxRect::from_size(ox, oy, c.width() as u32, c.height() as u32),
+            true,
+        );
+        self.click(x, y);
+        wait_until(500, || CLICKS.load(Ordering::SeqCst) > before)
+    }
+
+    /// Windows gone after a drag, and none left under the old panel cells.
+    fn idle_clean(&self) -> (bool, String) {
+        let gone = wait_until(1500, || overlays(false).is_empty());
+        (
+            gone,
+            format!("switcher windows left {}", overlays(false).len()),
+        )
+    }
+
+    /// Resize from one edge: no panel ever, nothing placed.
     fn resize_case(&self, d: usize, edge: u32, edge_name: &str, delta: (i32, i32)) {
         arm();
         self.refresh_hazards();
@@ -1322,16 +1297,14 @@ impl Rig {
         let resized = (before_release.width() - start.width()).abs() > 20
             || (before_release.height() - start.height()).abs() > 20;
         let unplaced = near(before_release, after, 1);
-        let any_tile = (0..9).any(|i| {
-            let (c, r, _) = CELLS[i];
-            near(after, expected(self.display_of(d).work, c, r), 1)
-        });
+        let work = self.work_of(d);
+        let any_region = REGS.iter().any(|r| near(after, Self::expected(work, r), 1));
         let (idle_ok, idle_detail) = self.idle_clean();
         self.record(
             &label,
-            seen == 0 && resized && unplaced && !any_tile && idle_ok,
+            seen == 0 && resized && unplaced && !any_region && idle_ok,
             format!(
-                "overlay windows seen {seen} | start {} dragged {} final {} resized {resized} unplaced {unplaced} equals a tile {any_tile} | {idle_detail}",
+                "switcher windows seen {seen} | start {} dragged {} final {} resized {resized} unplaced {unplaced} equals a region {any_region} | {idle_detail}",
                 rect_str(start),
                 rect_str(before_release),
                 rect_str(after)
@@ -1368,14 +1341,190 @@ impl Rig {
             &label,
             seen_down == 0 && seen_after == 0 && unmoved,
             format!(
-                "overlays while held {seen_down}, after {seen_after} | start {} final {} unmoved {unmoved}",
+                "switcher windows while held {seen_down}, after {seen_after} | start {} final {} unmoved {unmoved}",
                 rect_str(start),
                 rect_str(after)
             ),
         );
         self.need_fg.set(false);
     }
+
+    /// With two or more displays: hover each display button, check the badge
+    /// of that display lights and a region drop goes to that display.
+    fn display_button_case(&self, from: usize, to: usize) {
+        let label = format!("display button {from}->{to} then right half");
+        let Some(drag) = self.begin(&label, Kind::Normal, from, false) else {
+            return;
+        };
+        let win = &drag.win;
+        let dpi = self.display_of(from).dpi;
+        let theme = self.theme();
+        let panels = panel_windows();
+        let surface = panels.first().map(|(_, r)| *r).unwrap_or_default_rect();
+        let m = shadow_margin(dpi);
+        let px = |v: f32| displaywise_platform::geometry::logical_to_physical(v, dpi);
+        let n = self.displays.len() as i32;
+        let card_w =
+            px(model::DISPLAY_PAD) * 2 + n * px(model::BUTTON_W) + (n - 1) * px(model::GAP);
+        let cx = (surface.left + surface.right) / 2;
+        let card_left = cx - card_w / 2;
+        let card_top = surface.top + m;
+        // Buttons are in the order of the display numbers, which is the order of the list here.
+        let bx = card_left
+            + px(model::DISPLAY_PAD)
+            + to as i32 * (px(model::BUTTON_W) + px(model::GAP))
+            + px(model::BUTTON_W) / 2;
+        let by = card_top + px(model::DISPLAY_PAD) + px(model::BUTTON_H) / 2;
+        self.path((bx, by), 40, || {});
+        let badges = badge_windows();
+        let lit = wait_until(900, || {
+            badge_windows().iter().any(|(_, r)| {
+                let want = self.monitor(to);
+                r.left >= want.left
+                    && r.right <= want.right
+                    && r.top >= want.top
+                    && r.bottom <= want.bottom
+                    && close_to(
+                        screen_rgb(r.left + 12 * dpi as i32 / 96, r.top + 12 * dpi as i32 / 96),
+                        theme.accent,
+                        40,
+                    )
+            })
+        });
+        let r = &REGS[5];
+        let point = self.cell_point(surface, dpi, r);
+        self.path(point, 40, || {});
+        thread::sleep(Duration::from_millis(150));
+        let target = Self::expected(self.work_of(to), r);
+        self.release();
+        let placed = wait_until(2500, || near(win.visible(), target, 2));
+        let (idle_ok, idle_detail) = self.idle_clean();
+        self.record(
+            &label,
+            drag.up && badges.len() == self.displays.len() && lit && placed && idle_ok,
+            format!(
+                "badges {} lit {lit} | expected {} got {} placed {placed} | {idle_detail}",
+                badges.len(),
+                rect_str(target),
+                rect_str(win.visible())
+            ),
+        );
+        self.need_fg.set(false);
+    }
 }
+
+trait OrEmpty {
+    fn unwrap_or_default_rect(self) -> PxRect;
+}
+
+impl OrEmpty for Option<PxRect> {
+    fn unwrap_or_default_rect(self) -> PxRect {
+        self.unwrap_or(PxRect::from_size(0, 0, 1, 1))
+    }
+}
+
+/// One Escape key press and release, sent to the foreground window.
+fn send_escape() {
+    use windows::Win32::UI::Input::KeyboardAndMouse::{
+        INPUT_KEYBOARD, KEYBDINPUT, KEYBD_EVENT_FLAGS, KEYEVENTF_KEYUP,
+    };
+    let key = |flags: KEYBD_EVENT_FLAGS| INPUT {
+        r#type: INPUT_KEYBOARD,
+        Anonymous: INPUT_0 {
+            ki: KEYBDINPUT {
+                wVk: VK_ESCAPE,
+                wScan: 0,
+                dwFlags: flags,
+                time: 0,
+                dwExtraInfo: 0,
+            },
+        },
+    };
+    let inputs = [key(KEYBD_EVENT_FLAGS(0)), key(KEYEVENTF_KEYUP)];
+    // SAFETY: two fully initialised input records and their size.
+    unsafe { SendInput(&inputs, std::mem::size_of::<INPUT>() as i32) };
+}
+
+/// A drag in progress.
+struct Drag {
+    win: Win,
+    start_frame: PxRect,
+    was_zoomed: bool,
+    up: bool,
+}
+
+/// One of the eight regions: where its cell is inside the layout row and what
+/// part of the work area it stands for, as plain numbers.
+struct Reg {
+    name: &'static str,
+    /// Index of the layout box (0 quarters, 1 left and right, 2 top and bottom).
+    boxed: i32,
+    /// Middle of the cell inside its box, in quarters of width and height.
+    at: (i32, i32),
+    /// Columns (halves of the width) the region covers.
+    cols: (i32, i32),
+    /// Rows (halves of the height) the region covers.
+    rows: (i32, i32),
+}
+
+const REGS: [Reg; 8] = [
+    Reg {
+        name: "top-left",
+        boxed: 0,
+        at: (1, 1),
+        cols: (0, 1),
+        rows: (0, 1),
+    },
+    Reg {
+        name: "top-right",
+        boxed: 0,
+        at: (3, 1),
+        cols: (1, 2),
+        rows: (0, 1),
+    },
+    Reg {
+        name: "bottom-left",
+        boxed: 0,
+        at: (1, 3),
+        cols: (0, 1),
+        rows: (1, 2),
+    },
+    Reg {
+        name: "bottom-right",
+        boxed: 0,
+        at: (3, 3),
+        cols: (1, 2),
+        rows: (1, 2),
+    },
+    Reg {
+        name: "left",
+        boxed: 1,
+        at: (1, 2),
+        cols: (0, 1),
+        rows: (0, 2),
+    },
+    Reg {
+        name: "right",
+        boxed: 1,
+        at: (3, 2),
+        cols: (1, 2),
+        rows: (0, 2),
+    },
+    Reg {
+        name: "top",
+        boxed: 2,
+        at: (2, 1),
+        cols: (0, 2),
+        rows: (0, 1),
+    },
+    Reg {
+        name: "bottom",
+        boxed: 2,
+        at: (2, 3),
+        cols: (0, 2),
+        rows: (1, 2),
+    },
+];
 
 fn describe_environment() {
     let ver = std::process::Command::new("cmd")
@@ -1416,14 +1565,12 @@ fn e2e_displays_report() {
 
 #[test]
 #[ignore = "drives the real desktop with simulated mouse input"]
-fn e2e_tiles_on_every_display() {
+fn e2e_regions_on_every_display() {
     let rig = Rig::new();
     describe_displays(&rig);
-    let n = rig.displays.len();
-    for to in 0..n {
-        let from = (to + 1) % n;
-        for cell in 0..CELLS.len() {
-            rig.tile_case(Kind::Normal, from, to, cell, false);
+    for d in 0..rig.displays.len() {
+        for r in &REGS {
+            rig.region_case(Kind::Normal, d, r, false);
         }
     }
     rig.finish();
@@ -1433,8 +1580,8 @@ fn e2e_tiles_on_every_display() {
 #[ignore = "drives the real desktop with simulated mouse input"]
 fn e2e_thick_frame_window() {
     let rig = Rig::new();
-    for cell in 0..CELLS.len() {
-        rig.tile_case(Kind::Thick, 0, 0, cell, false);
+    for r in &REGS {
+        rig.region_case(Kind::Thick, 0, r, false);
     }
     rig.finish();
 }
@@ -1443,20 +1590,18 @@ fn e2e_thick_frame_window() {
 #[ignore = "drives the real desktop with simulated mouse input"]
 fn e2e_maximized_window() {
     let rig = Rig::new();
-    let n = rig.displays.len();
-    for to in 0..n {
-        rig.tile_case(Kind::Normal, to, to, 3, true);
-        rig.tile_case(Kind::Normal, to, (to + 1) % n, 8, true);
-    }
+    rig.region_case(Kind::Normal, 0, &REGS[4], true);
+    rig.region_case(Kind::Normal, 0, &REGS[3], true);
     rig.finish();
 }
 
 #[test]
 #[ignore = "drives the real desktop with simulated mouse input"]
-fn e2e_drop_outside_tiles() {
+fn e2e_drop_outside_and_escape() {
     let rig = Rig::new();
     for d in 0..rig.displays.len() {
         rig.outside_case(d);
+        rig.escape_case(d);
     }
     rig.finish();
 }
@@ -1474,5 +1619,105 @@ fn e2e_resize_and_click() {
     rig.finish();
 }
 
-// Keep the idle-tile colour referenced so a colour change is noticed here.
-const _: () = assert!(COLOR_TILE != COLOR_HOT);
+/// Needs two displays; skipped with a note on a machine with one.
+#[test]
+#[ignore = "drives the real desktop with simulated mouse input"]
+fn e2e_display_buttons() {
+    let rig = Rig::new();
+    let n = rig.displays.len();
+    if n < 2 {
+        println!("E2E | SKIPPED | display buttons | only one display is connected");
+        return;
+    }
+    for to in 0..n {
+        rig.display_button_case((to + 1) % n, to);
+    }
+    rig.finish();
+}
+
+/// One display: the drawing path on the real desktop, without a drag. The badge
+/// is drawn on a surface and read back from the composed screen, lit and idle.
+#[test]
+#[ignore = "drives the real desktop with simulated mouse input"]
+fn e2e_badge_and_panel_draw_on_the_display() {
+    use displaywise_platform::overlay::{draw_badge, draw_panel, pump_messages, Surface};
+    use displaywise_platform::panel_render::{badge_surface, PanelView};
+    let rig = Rig::new();
+    let d = &rig.displays[0];
+    let theme = rig.theme();
+    let area = d.panel_area(0);
+    let badge = model::badge_rect(&area);
+    let s = Surface::new("DisplayWise badge").expect("surface");
+    for (lit, want) in [(false, theme.badge_text), (true, theme.accent)] {
+        draw_badge(&s, badge, 1, lit, d.dpi, &theme).expect("draw");
+        // Move the surface to its place: set_image positions it.
+        s.show();
+        pump_messages();
+        thread::sleep(Duration::from_millis(250));
+        let surface = badge_surface(badge, d.dpi);
+        let seen = overlays(true);
+        let found = seen.iter().any(|(_, r)| *r == surface);
+        // A point of the badge body away from the numeral: its top left inside corner.
+        let m = displaywise_platform::panel_render::badge_margin(d.dpi);
+        let p = screen_rgb(
+            surface.left + m + 10 * d.dpi as i32 / 96,
+            surface.top + m + 10 * d.dpi as i32 / 96,
+        );
+        let ok = if lit {
+            close_to(p, want, 30)
+        } else {
+            // The idle badge is the light card colour (or the dark one) blended with the desktop.
+            let light = theme.badge_text.r < 128;
+            if light {
+                p.0 > 150
+            } else {
+                p.0 < 100
+            }
+        };
+        rig.record(
+            if lit { "badge lit" } else { "badge idle" },
+            found && ok,
+            format!("window at the badge rectangle {found}, colour {p:?} as expected {ok}"),
+        );
+    }
+    drop(s);
+    let g = model::panel_geometry(
+        &[area],
+        PxRect::from_size(d.work.left + 300, d.work.top + 300, 600, 400),
+    )
+    .unwrap();
+    let p = Surface::new("DisplayWise panel").expect("surface");
+    draw_panel(
+        &p,
+        &g,
+        &PanelView {
+            numbers: vec![1],
+            target: 0,
+            hot: Some(model::Hit::Region(model::Region::Right)),
+        },
+        &theme,
+    )
+    .expect("draw");
+    p.show();
+    pump_messages();
+    thread::sleep(Duration::from_millis(250));
+    let cell = g.region_cell(model::Region::Right);
+    let hot = screen_rgb(
+        cell.left + cell.width() / 2 + 3,
+        (cell.top + cell.bottom) / 2,
+    );
+    let idle_cell = g.region_cell(model::Region::Left);
+    let idle = screen_rgb(
+        idle_cell.left + idle_cell.width() / 2 - 3,
+        (idle_cell.top + idle_cell.bottom) / 2,
+    );
+    rig.record(
+        "panel draws the hot region",
+        close_to(hot, theme.accent, 36) && !close_to(idle, theme.accent, 36),
+        format!("hot {hot:?} idle {idle:?}"),
+    );
+    drop(p);
+    let (idle_ok, detail) = rig.idle_clean();
+    rig.record("surfaces removed", idle_ok, detail);
+    rig.finish();
+}
