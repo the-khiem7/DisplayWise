@@ -4,7 +4,7 @@ pack: "displaywise"
 document: "roadmap"
 status: "active"
 updated: "2026-12-17"
-code_ref: "509d8ed"
+code_ref: "32aaae8"
 ---
 
 # DisplayWise - Roadmap
@@ -18,7 +18,7 @@ code_ref: "509d8ed"
 | Phase 3 | App Groups | done |
 | Phase 4 | Quick Panel | done |
 | Phase 5 | Cursor tools | done |
-| Phase 6 | Brand, README and landing | planned |
+| Phase 6 | Brand, README and landing | built, awaiting review |
 | Phase 7 | MVP v0.1 release candidate | planned |
 
 Execution: phases run in order and every step ends with its own commit. Nothing is pushed or published without an explicit go.
@@ -127,6 +127,7 @@ Execution: phases run in order and every step ends with its own commit. Nothing 
 - Depends on: Phase 2
 - Work: brand signature, README with illustrations (light and dark), landing page when it fits, using the frontdoor stack. Original identity only (DW-D6).
 - Acceptance: README and assets reviewed by the owner.
+- Status note: built and awaiting the owner's review. The signature is recorded as DW-D13; the sources are in ssets/source/, the light and dark images in ssets/, the README is rewritten, the landing page is docs/index.html (it makes no network request; checked in a headless browser, speed and accessibility scores not run) and the tray icon is drawn in code from the mark. Open: the executable has no icon resource, the images were not seen on a hosting site or a phone, the tray icon was not seen on a real taskbar, and nothing is published (no Pages setting, no push).
 
 ## Phase 7: MVP v0.1 release candidate
 
@@ -151,4 +152,4 @@ Execution: phases run in order and every step ends with its own commit. Nothing 
 
 ## Next action
 
-Phase 4 verification waiting list: touch input, the real show desktop call, the real projection mode change, the real screen recording app, real global hotkey presses and a second display. Phase 5 (Cursor tools) is done; Phase 6 (brand, README and landing) follows. The two-display checks of Phases 1, 2, 3 and 4 stay on the waiting list until a two-display machine is available.
+Phase 4 verification waiting list: touch input, the real show desktop call, the real projection mode change, the real screen recording app, real global hotkey presses and a second display. Phase 5 (Cursor tools) is done; Phase 6 (brand, README and landing) is built and awaits the owner's review. The two-display checks of Phases 1, 2, 3 and 4 stay on the waiting list until a two-display machine is available.

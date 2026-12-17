@@ -4,7 +4,7 @@ pack: "displaywise"
 document: "hallucination"
 status: "active"
 updated: "2026-12-17"
-code_ref: "509d8ed"
+code_ref: "32aaae8"
 ---
 
 # DisplayWise - Decisions and open questions
@@ -25,6 +25,7 @@ code_ref: "509d8ed"
 | DW-D10 | Quick panel window approach and docking | closed | DW-D5, DW-D8 |
 | DW-D11 | How each quick panel action is carried out | closed | DW-D10 |
 | DW-D12 | Cursor lock rectangle, release paths and shake detection | closed | DW-D11 |
+| DW-D13 | Brand signature, assets and tray icon | closed | DW-D6 |
 
 ## Closed decisions
 
@@ -118,6 +119,20 @@ code_ref: "509d8ed"
 - Why: a clip to the work area would shut the cursor out of the taskbar of its own display, which people use all the time [agent]. Looking the display up by name survives a changed display list, where an index or a stored rectangle would not [agent]. The clip belongs to the whole desktop session and outlives a window, so a guard, a panic hook and an exit release are needed, and only the clip this process set may be removed [agent]. Polling at 16 ms needs no hook and no input injection, and the reversal count with a swing measured in logical pixels works the same on displays of any scale [agent]. The end-to-end runs on one display showed one ring for a real shake and none for slow movement, a line, a circle and a still cursor, and showed the real clip holding the cursor inside a display rectangle and being released on every path [agent].
 - Rejected: clipping to the work area - cuts off the taskbar [agent]. A low level mouse hook for shake detection - needs a hook and raises the risk of input delay [agent]. Following the cursor to another display with the lock on - not asked for; the lock stays on the display it started on [agent].
 - Not covered: a second display, the real session lock screen and a real display configuration change, the real hotkey press, and the tray tooltip refresh while the settings window is hidden.
+
+### DW-D13: Draft brand signature of drafting-paper plates, tiles with a cut corner and one ring
+
+- Decision: settled while building Phase 6 on 2026-12-17; the owner's review of the images is still open, so the look is a working draft until then.
+  - Concept: a desk of several displays, each cut by the 3x3 grid the switcher uses; windows snap into tiles and one ring finds the cursor.
+  - Shapes: square display bezels with a 3 px outline, flat tiles with one cut corner, hairline grid, a single curved form (the ring).
+  - Type: a condensed system sans for words and a system monospace for keys and labels; nothing is loaded from a network and no font file is shipped.
+  - Palette: drafting paper (light) or graphite (dark), viridian for placed windows, one vermilion kept for the cursor and its ring.
+  - Mark: a bezel, a viridian tile on the left half, a ring on the right half, a stand. The tray icon draws the mark in code on a graphite rounded plate (`mark_rgba` in `app.rs`), so no icon file or build step is added.
+  - Files: sources and the render command in `assets/source/readme.html`; light and dark WebP pairs and the social preview in `assets/` (about 0.5 MB in all); the landing page `docs/index.html` with its own copies of the images it uses in `docs/assets/`, so it works when a hosting setting publishes only `docs/`.
+  - Rendering: a headless browser through the frontdoor harness, local only.
+- Why: the subject is placement on a grid, so the drawings are layout plates, which no other product of this kind needs to look like [agent]. Drawing the icon in code keeps the build unchanged [agent]. Copying the images into `docs/assets/` costs about 0.5 MB and avoids broken images on a hosted page [agent].
+- Rejected: a blue gradient with rounded cards (the common look, and not specific to this project) [agent]. A hand-cut paper collage (does not suit a precise grid tool) [agent]. A night-desk scene with glowing screens (needs soft light and shadows that do not render small) [agent]. An ICO resource for the executable (needs a build step or a new tool; kept as an open item) [agent]. Directions were not shown on a design board: the task asked for one pick and a list of the others [agent].
+- Not covered: the owner's review, the images on a hosting site and on a phone, the tray icon on a real taskbar, the executable's own icon, and the landing page scores for speed and accessibility.
 
 ## Open questions
 

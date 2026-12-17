@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Brand mark, light and dark illustrations, a social preview and a single-file landing page (docs/index.html).
+- Tray icon drawn from the brand mark.
+- README rewritten with pictures, hotkeys and stated limits.
+
 - Window switcher: while a window is dragged, an overlay on every display offers full, half and quarter tiles; dropping on a tile places the window there, dropping elsewhere leaves it.
 - Drag detection for normal top-level windows, placement that restores maximized windows and ignores invisible window borders, and per-display work area and DPI in the display list.
 - Settings to turn the switcher off and to turn halves and quarters on or off.
@@ -29,6 +33,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.0.1]
 
 ### Added
+
+- Brand mark, light and dark illustrations, a social preview and a single-file landing page (docs/index.html).
+- Tray icon drawn from the brand mark.
+- README rewritten with pictures, hotkeys and stated limits.
 
 - Cargo workspace with the `displaywise` application and the `displaywise-platform` crate.
 - Platform trait for display listing and autostart, with a Windows implementation and a stub for other systems.

@@ -4,7 +4,7 @@ pack: "displaywise"
 document: "introduction"
 status: "active"
 updated: "2026-12-17"
-code_ref: "509d8ed"
+code_ref: "32aaae8"
 ---
 
 # DisplayWise - Introduction
