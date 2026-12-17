@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0-rc.5] - 2026-12-17
+
+### Added
+
+- Window switcher: a light preview on the display shows where the window will go while the cursor is over a layout box, and the whole display while it is over a display button.
+- With one display the panel also shows the display button and the number badge.
+
+### Changed
+
+- The drag panel opens under the cursor (48 points below it, or above it near the bottom of the display) instead of at the top edge of the window, and stays there.
+- The panel appears only after the window has moved 4 pixels.
+- A drop on a display button moves the window to that display and maximizes it.
+- The panel is about 1.3 times larger.
+- README, pictures and landing page show the new panel; the README limits note that device software can show its own drag helper at the same time.
+
 ## [0.1.0-rc.4] - 2026-12-17
 
 ### Added

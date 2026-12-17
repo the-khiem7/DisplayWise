@@ -7,7 +7,7 @@
 
 DisplayWise is a small Windows tray app for people who work with more than one display. It places windows in a layout as you drag them. It reopens a set of apps in one click. It keeps everyday actions in a small panel, and it helps you find the cursor.
 
-This is release candidate 0.1.0-rc.4. Download the single executable and its SHA-256 file from the [Releases](https://github.com/the-khiem7/DisplayWise/releases) page, or build it from source.
+This is release candidate 0.1.0-rc.5. Download the single executable and its SHA-256 file from the [Releases](https://github.com/the-khiem7/DisplayWise/releases) page, or build it from source.
 
 **Jump to:** [Features](#features) · [How it works](#how-it-works) · [Build](#build-and-run) · [Configuration](#configuration) · [Hotkeys](#hotkeys) · [Limits](#limits-and-unverified-items) · [License](#license)
 
@@ -104,7 +104,7 @@ The binary is `target/release/displaywise.exe`. Start it and look for the tray i
 
 ## Run the release candidate
 
-The release candidate is one file, `DisplayWise-0.1.0-rc.4-windows-x64.exe`. It needs nothing next to it and has no installer.
+The release candidate is one file, `DisplayWise-0.1.0-rc.5-windows-x64.exe`. It needs nothing next to it and has no installer.
 
 - Start: run the file. No window opens at start. Look for the DisplayWise icon in the notification area of the taskbar (it may be under the hidden icons arrow) and open `Settings` from its menu.
 - Settings file: `config.toml` in the `DisplayWise` folder of your roaming application data. It is created at the first start. Delete it to return to the defaults.
