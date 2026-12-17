@@ -380,7 +380,7 @@ mod tests {
         let m = text_mask("8", 40);
         assert!(m.width > 8 && m.height > 20, "{}x{}", m.width, m.height);
         assert!(m.data.iter().any(|c| *c > 200));
-        assert!(m.data.iter().any(|c| *c == 0));
+        assert!(m.data.contains(&0));
         let wide = text_mask("88", 40);
         assert!(wide.width > m.width);
         assert_eq!(text_mask("", 40).width, 0);

@@ -607,7 +607,7 @@ mod tests {
 
     #[test]
     fn display_left_of_and_above_the_primary_use_negative_coordinates() {
-        let a = vec![
+        let a = [
             area(1, 0, 0, 1920, 1080, 96),
             area(2, -1600, 0, 1600, 900, 96),
             area(3, 0, -1080, 1920, 1080, 96),
@@ -753,7 +753,7 @@ mod tests {
 
     #[test]
     fn a_window_larger_than_the_target_work_area_is_shrunk_to_fit() {
-        let a = vec![
+        let a = [
             area(1, 0, 0, 2560, 1440, 96),
             area(2, 2560, 0, 1280, 720, 96),
         ];
@@ -780,7 +780,7 @@ mod tests {
 
     #[test]
     fn moves_between_displays_with_negative_origin_keep_relative_position() {
-        let a = vec![
+        let a = [
             area(1, 0, 0, 1920, 1080, 96),
             area(2, -1920, -1080, 1920, 1080, 96),
         ];
@@ -799,7 +799,7 @@ mod tests {
 
     #[test]
     fn move_uses_the_work_area_not_the_taskbar() {
-        let mut a = vec![
+        let mut a = [
             area(1, 0, 0, 1920, 1080, 96),
             area(2, 1920, 0, 1920, 1080, 96),
         ];
