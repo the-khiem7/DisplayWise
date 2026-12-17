@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0-rc.4] - 2026-12-17
+
+### Added
+
+- Settings window: a note under the window switcher option about the snap layouts bar that Windows can show during any window drag, and a button that opens the Windows multitasking settings. DisplayWise never changes that Windows setting.
+
+### Changed
+
+- The drag panel keeps at least 16 points (scaled by the display DPI) between its top and the top of the work area.
+- README limits explain how to turn the Windows snap layouts bar off.
+
 ## [0.1.0-rc.3] - 2026-12-17
 
 ### Changed
