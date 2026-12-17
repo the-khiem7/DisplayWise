@@ -7,11 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0-rc.1] - 2026-12-17
+
 ### Added
 
 - Brand mark, light and dark illustrations, a social preview and a single-file landing page (docs/index.html).
 - Tray icon drawn in code from the split-screen mark.
 - README rewritten with pictures, hotkeys and stated limits.
+
+- Quick panel: a small panel docked on a display of your choice with show desktop, microphone mute, screenshot, screen recording, the four display modes, app groups and the cursor lock; opened from the tray, a hotkey (default `Ctrl+Alt+P`) or the settings window. Configuration file layout version 3 with a `[panel]` section.
 
 - Window switcher: while a window is dragged, an overlay on every display offers full, half and quarter tiles; dropping on a tile places the window there, dropping elsewhere leaves it.
 - Drag detection for normal top-level windows, placement that restores maximized windows and ignores invisible window borders, and per-display work area and DPI in the display list.
@@ -33,10 +37,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.0.1]
 
 ### Added
-
-- Brand mark, light and dark illustrations, a social preview and a single-file landing page (docs/index.html).
-- Tray icon drawn in code from the split-screen mark.
-- README rewritten with pictures, hotkeys and stated limits.
 
 - Cargo workspace with the `displaywise` application and the `displaywise-platform` crate.
 - Platform trait for display listing and autostart, with a Windows implementation and a stub for other systems.
