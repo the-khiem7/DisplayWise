@@ -4,7 +4,7 @@ pack: "displaywise"
 document: "roadmap"
 status: "active"
 updated: "2026-12-17"
-code_ref: "fcffab3"
+code_ref: "254a517"
 ---
 
 # DisplayWise - Roadmap
@@ -14,13 +14,13 @@ code_ref: "fcffab3"
 | Phase | Name | Status |
 |---|---|---|
 | Phase 1 | Project scaffold | done |
-| Phase 2 | Window Switcher overlay | done, interaction superseded by Phase 8 |
+| Phase 2 | Window Switcher overlay | done; the tile overlay is superseded by Phase 8 |
 | Phase 3 | App Groups | done |
 | Phase 4 | Quick Panel | done |
 | Phase 5 | Cursor tools | done |
 | Phase 6 | Brand, README and landing | built, awaiting review |
 | Phase 7 | MVP v0.1 release candidate | ready for publish decision |
-| Phase 8 | Window Switcher rework: small panel | planned, waits for sketch approval |
+| Phase 8 | Window Switcher rework: drag panel | done on one display; two-display items verified by unit tests only |
 
 Execution: phases run in order and every step ends with its own commit. Nothing is pushed or published without an explicit go.
 
@@ -185,15 +185,20 @@ Publish later (steps only, none executed):
 3. Tag the release commit, for example `v0.1.0-rc.2`.
 4. Create a release for the tag, mark it as a pre-release, attach the executable and the `.sha256` file, and paste the changelog section.
 5. Check the downloaded file against the hash.
-## Phase 8: Window Switcher rework (small panel)
+## Phase 8: Window Switcher rework (drag panel)
 
 - Depends on: Phase 2
-- Work: (1) a sketch of the panel is shown for approval from the introduction section "Window Switcher interaction" and DW-Q2 is settled; (2) only after the sketch is approved, replace the 3x3 grid overlay by the small panel next to the cursor (buttons per display, layout thumbnails), keeping drag detection and placement; (3) update the settings that limited the tiles; (4) extend the end-to-end drag test for the panel.
-- Acceptance: dragging a window shows the panel next to the cursor on the display where the cursor is; dropping on a display button sends the window there; dropping on a layout thumbnail places it in that layout on the chosen display; the panel never exists when no drag is active and never blocks clicks.
-- Verify: end-to-end drag test with real mouse input, and a two-display run when a two-display machine is available.
-- Order (DW-D16): first the layout boxes on a single display (sketch, approval, build, test); the per-display buttons are a later step of this phase.
-- Source: DW-D14 (the interaction), DW-D15 (sketch before code) and DW-D16 (layout boxes first).
-
+- Work: replace the 3x3 grid overlay by the drag panel of the approved sketch (introduction, "Window Switcher interaction"; decisions in DW-D17, which closes DW-Q2): a layout row of three boxes (eight regions), a card of display buttons with two or more displays, a number badge on every display, attached to the top edge of the dragged window. Keep drag detection and placement. Remove the halves and quarters settings (configuration layout version 5). Extend the end-to-end drag test for the panel.
+- Acceptance: dragging a window shows the panel at its top edge on the display that holds it; dropping on a layout region places the window in that layout on the target display; dropping on a display button sends the window there; the panel never exists when no drag is active, never takes focus and never blocks clicks.
+- Verify: end-to-end drag test with real mouse input on one display (`docs/spikes/switcher-panel-e2e.md`); two-display behaviour through unit tests of the model, and a two-display run when a two-display machine is available.
+- Status: done on one display. All acceptance items that can be seen on one display pass in two full end-to-end runs (30 cases passed, 0 failed, 1 skipped): the panel appears only after the window moved (not on a click or a resize), keeps the dragged window in the foreground, sits at the top edge inside the work area, lights the region under the cursor, places the window on each of the 8 regions within 1 px (normal, thick-frame and maximized windows), leaves the window after a drop away from the panel, cancels on Esc, and leaves no window behind. Verified by unit tests only, not seen on a real second display: the display buttons and the move to another display (size kept by DPI ratio, relative position kept, shrunk to fit), the badge on every display and its lit state, a display left of or above the primary one (negative coordinates), mixed scales (100 and 150 percent), a window partly off screen, a window larger than the target work area, duplicate mode as one display. Not verified at all: touch and pen, the display numbers against the identify overlay, and a drag across displays of different scale.
+- Source: DW-D14 (the interaction), DW-D15 (sketch before code), DW-D16 (layout boxes first, then the buttons in the same build) and DW-D17 (details).
+- Technical notes:
+  - Model (`displaywise-platform::switcher_panel`, pure): panel geometry from the visible frame of the window and the display list, hit test of eight regions and the display buttons, target display, move to display, badge rectangle, display number from the device name. Sizes are logical points scaled by the DPI of the display that holds the window (box 64 by 40, button 68 by 40, 8 point gaps, layout card overlaps the window by 6 points).
+  - Drawing (`displaywise-platform::raster`, `panel_render`, `overlay`): a software canvas with anti-aliased rounded shapes and shadows, shown with `UpdateLayeredWindow` in a click-through, no-activate, top-most tool window (one for the panel, one per badge); the numerals come from a GDI text mask in the system font. Light or dark follows `AppsUseLightTheme`.
+  - Controller (`displaywise::switcher::controller`): a drag is pending until the window position changes with the same size (a size change is a resize; a first size change of a maximized window is its restore). The panel and the badges are built once at that moment. The cursor is polled every 16 ms to light the region, the button and the badge; the drop is evaluated from the cursor position at the end of the move loop. A move that ends with the window at the rectangle it started from (Esc) places nothing.
+  - Removed: the tile model (`targets`), the tile grid overlay window and the hit-test grid helper. Kept: drag detection, `place_window` with the visible-frame correction.
+  - Limits: the system move loop owns the mouse, so the panel is never clicked, only hovered by the polled cursor; touch dragging of a title bar is not covered; the panel does not follow the window.
 ## Bug list from the rc.2 trial
 
 Set aside on 2026-12-18: no separate bug list is collected now; work focuses on the core feature, the layout boxes of the Window Switcher (Phase 8, DW-D16).
@@ -215,4 +220,4 @@ Set aside on 2026-12-18: no separate bug list is collected now; work focuses on 
 
 ## Next action
 
-Phase 4 verification waiting list: touch input, the real show desktop call, the real projection mode change, the real screen recording app, real global hotkey presses and a second display. Phase 5 (Cursor tools) is done; Phase 6 (brand, README and landing) is built and awaits the review. Phase 7 is ready for the publish decision. The two-display checks of Phases 1, 2, 3 and 4 stay on the waiting list until a two-display machine is available.
+Phase 4 verification waiting list: touch input, the real show desktop call, the real projection mode change, the real screen recording app, real global hotkey presses and a second display. Phase 5 (Cursor tools) is done; Phase 6 (brand, README and landing) is built and awaits the review. Phase 7 is ready for the publish decision. Phase 8 (drag panel) is done on one display; its two-display items are covered by unit tests only. The two-display checks of Phases 1, 2, 3 and 4 stay on the waiting list until a two-display machine is available.

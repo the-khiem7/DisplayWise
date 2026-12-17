@@ -1,3 +1,5 @@
+> Superseded: the full-screen tile overlay described here was replaced by the drag panel. See switcher-panel-e2e.md. The text below is kept as the record of the earlier design.
+
 # Window switcher end-to-end drag test
 
 Question: with real mouse input, does dragging a normal window show the overlay on every display, does the drop place the window on the chosen target, and does the switcher stay out of the way when idle?

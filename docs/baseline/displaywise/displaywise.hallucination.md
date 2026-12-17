@@ -4,7 +4,7 @@ pack: "displaywise"
 document: "hallucination"
 status: "active"
 updated: "2026-12-17"
-code_ref: "fcffab3"
+code_ref: "254a517"
 ---
 
 # DisplayWise - Decisions and open questions
@@ -29,7 +29,7 @@ code_ref: "fcffab3"
 | DW-D14 | Window Switcher interaction: small panel next to the cursor | closed | DW-D7, DW-D8, DW-Q2 |
 | DW-D15 | Lesson: interaction specs need a sketch approved before code | closed | DW-D14 |
 | DW-D16 | Window Switcher: layout boxes are the core; the panel works with one and two displays | closed | DW-D14, DW-Q2 |
-| DW-Q2 | Window Switcher panel details left open | open | DW-D14, DW-D16 |
+| DW-D17 | Window Switcher panel details | closed | DW-D14, DW-D16, DW-Q2 |
 
 ## Closed decisions
 
@@ -158,12 +158,32 @@ code_ref: "fcffab3"
 - Answers DW-Q2 part (5) for now: with one display, the panel shows the layout boxes only.
 - Update 2026-12-18: the display buttons are needed now, not later; the panel must work with two displays from the first build. Shape: a top part with one button per display (1, 2) and below it a row of layout boxes (quarters, left and right halves, top and bottom halves). While a window is dragged, every display shows a large number badge in its lower-left corner, the same number as on its button. The panel is attached to the top edge of the dragged window, not placed at a fixed offset from the cursor. There is no full-screen tile. With one display the panel shows only the layout row and no badge.
 
+### DW-D17: Window Switcher panel details
+
+- Closes DW-Q2. Its six questions are answered by (a) to (j) below: the display that holds the window is used by a layout, there is no full-screen region, a drop on a display button keeps size and relative position, the box set is three boxes with eight regions, one display shows the layout row only, and the panel is attached to the top edge of the window.
+- Decision: the drag panel is built as follows. Decided on 2026-12-18 on the approved sketch [user].
+  - (a) The layout row has three boxes drawn as small screens with regions: box 1 four regions (top-left, top-right, bottom-left, bottom-right), box 2 left and right halves, box 3 top and bottom halves. Eight drop positions, no full-screen region. The region under the cursor is filled with the accent before the drop.
+  - (b) The target display of the layout row is the display that holds the dragged window when the move starts, and its button is lit. Hovering another display button makes that display the target (its button and its badge light up). A drop on a layout region places the window in that layout on the target display.
+  - (c) A drop on a display button moves the window to that display, keeps its size (shrunk to fit the work area when larger), keeps its relative position and does not maximize.
+  - (d) The panel is attached to the top edge of the dragged window and centred on it: the display-buttons card sits above the window top, a short stem, then the layout card overlapping the title bar. It is placed once when the move starts and stays fixed. With no room above, the whole panel moves down; when it would leave the display sideways it is shifted inside; it is always inside the work area of the display that holds the window.
+  - (e) A large number badge in a rounded card at the lower left of the work area of every display, scaled by the DPI of that display, shown only during a drag. The number is the display number Windows uses. The badge of the target display is lit.
+  - (f) Duplicate mode counts as one display.
+  - (g) With one display only the layout row is shown, with no display buttons and no badge.
+  - (h) The panel appears only when the window really moves (not on a click, not on a resize) and disappears at the drop, on Esc, or when the move ends without a change of position. It takes no focus and lets every click through; it exists only during a drag. A drop outside the panel leaves the window where it was dropped.
+  - (i) No preview outline of the target position on the display.
+  - (j) White card, soft shadow, rounded corners, teal accent (`#0a7f70` light, `#2dd4bf` dark), the Windows app mode (`AppsUseLightTheme`), system font. Buttons and boxes are at least 40 points high and 56 points wide, scaled by DPI. The numeral of an idle badge is dark on a light translucent card (light) or light on a dark one (dark); the lit badge is the accent with its contrast text.
+- Details settled while building [agent]:
+  - The target display set by hovering a display button stays the target until another button is hovered, so the cursor can travel on to a layout region.
+  - Size on another display: "keeps its size" means the same size as seen by the person, so the pixel size is scaled by the ratio of the two display DPI values (200 by 150 pixels at 144 DPI becomes 133 by 100 at 96 DPI), then shrunk to fit. The relative position is the position in the source work area as a fraction, applied to the target work area, then clamped inside it.
+  - Display number: the digits at the end of the display device name (`\\.\DISPLAY2` is display 2), which is the numbering of the display settings and the identify overlay on a normal setup. When a name has no number, the position in the list plus one is used. The displays are listed in number order. Not checked against the identify overlay on a machine with two displays.
+  - The system move loop holds the mouse, so the panel never receives a click. What is under the cursor is read from the cursor position every 16 ms and once more at the drop. Esc ends the loop with the window back at its start rectangle; a drop whose window rectangle equals the rectangle at the start of the loop is treated as cancelled and places nothing.
+  - The panel is built from the visible frame of the window (not the invisible border) on the first poll that shows a move, so a move of a few pixels between the press and that poll can shift it by that much. A window that was maximized is restored by the system first; the panel is built from the restored frame.
+  - Drawing: one layered window with per-pixel alpha for the panel and one for each badge, drawn with a small software canvas (anti-aliased rounded shapes, soft shadow) and the system font for the numerals; this keeps DW-D8 (native layered windows, no egui).
+  - The settings `halves` and `quarters` no longer apply: the three boxes are always present. Old configuration files still load and the two keys are ignored and dropped on the next save (layout version 5).
+- Why: these were chosen on the approved sketch (`sketch with one and two displays`) so the layout row works first and the display buttons and badges extend it [user]. The details above follow from the polled-cursor design and from keeping the window the same size to the eye [agent].
+- What breaks if ignored: the panel would fall back to a different interaction from the approved one, or the display numbers and the target display would disagree with what is shown.
+- Rejected: a full-screen tile (no full-screen region is wanted) [user]. A preview outline on the target display in this build [user]. Following the cursor or the window with the panel (it stays fixed after it is placed) [user]. Keeping the pixel size on another display (the window would look different) [agent].
+- Not covered: a real second display (buttons, badges, a display left of or above the primary one, mixed scales, a drag across displays), touch, and the display numbering against the identify overlay. The model of all of these is covered by unit tests (`displaywise-platform::switcher_panel`), and a two-display end-to-end case (`e2e_display_buttons`) is written and skipped on a one-display machine.
 ## Open questions
 
 None.
-
-### DW-Q2: Which details of the Window Switcher panel are still open?
-
-- Context: the reference picture shows the panel; the pack records only what was described in words (DW-D14).
-- Questions: (1) when a layout thumbnail is used and no display button was chosen, which display is used (the display of the cursor, or of the window before the drag)? (2) is there a full-screen thumbnail, or is full screen reached only through a display button? (3) what does a drop on a display button alone do: keep the size and centre it, keep the relative position, or fill the display? (4) is the exact thumbnail set 4 quarters + left/right + top/bottom, and in what order? (5) how does the panel behave with one display: still show the layout row with a single button? (6) which side of the cursor does it open on, and what happens near a display edge?
-- Recommendation: (1) display of the cursor; (2) no full-screen thumbnail, a drop on a display button maximizes nothing and keeps size; (3) keep size, keep the relative position on the new display; (4) as listed, quarters first; (5) show the single button for consistency; (6) below and right of the cursor, flip when it would leave the display. To be settled on the sketch review.
