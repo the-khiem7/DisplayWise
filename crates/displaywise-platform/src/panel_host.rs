@@ -381,11 +381,12 @@ unsafe fn run_command(state: *mut State, shared: &Shared, cmd: Cmd, hinstance: i
 /// # Safety
 /// `state` points at the state owned by the panel thread.
 unsafe fn destroy(state: *mut State, shared: &Shared) {
-    let hwnd = (*state).hwnd;
+    // forget the handle first: destroying an active window sends a
+    // deactivation, which must not be reported as a close by the user
+    let hwnd = std::mem::take(&mut (*state).hwnd);
     if !hwnd.is_invalid() {
         let _ = DestroyWindow(hwnd);
     }
-    (*state).hwnd = HWND::default();
     shared.hwnd.store(0, Ordering::SeqCst);
 }
 
@@ -428,7 +429,9 @@ unsafe fn close(state: &mut State, reason: CloseReason) {
     if state.hwnd.is_invalid() {
         return;
     }
-    let hwnd = state.hwnd;
+    // forget the handle first so the deactivation that destroying an active
+    // window causes is not reported as a second close
+    let hwnd = std::mem::take(&mut state.hwnd);
     let _ = state.events.send(PanelEvent::Closed(reason));
     let _ = DestroyWindow(hwnd);
 }

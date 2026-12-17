@@ -3,6 +3,7 @@
 use crate::config::Config;
 use crate::groups::runner::GroupRunner;
 use crate::groups_ui::GroupsPanel;
+use crate::panel::{other_hotkeys, PanelHandle, PanelSettings};
 use crate::switcher::SwitcherHandle;
 use displaywise_platform::Platform;
 use eframe::egui;
@@ -31,6 +32,26 @@ fn tray_icon_image() -> Icon {
     Icon::from_rgba(rgba, SIZE, SIZE).expect("icon buffer matches its size")
 }
 
+/// The groups as the panel lists them.
+fn group_list(config: &Config) -> Vec<(u64, String)> {
+    config
+        .groups
+        .iter()
+        .map(|g| (g.id, g.name.clone()))
+        .collect()
+}
+
+/// Text for a display in a list.
+fn display_label(d: &displaywise_platform::DisplayInfo) -> String {
+    format!(
+        "{} {}x{}{}",
+        d.name,
+        d.width,
+        d.height,
+        if d.primary { " (primary)" } else { "" }
+    )
+}
+
 /// Application state: the tray icon plus the settings window contents.
 pub struct DisplayWiseApp {
     platform: Arc<dyn Platform>,
@@ -40,6 +61,9 @@ pub struct DisplayWiseApp {
     status: String,
     switcher: SwitcherHandle,
     groups_panel: GroupsPanel,
+    panel: PanelHandle,
+    hotkey_text: String,
+    hotkey_error: String,
     group_menu: Submenu,
     group_items: Arc<Mutex<HashMap<MenuId, u64>>>,
     shown_groups: Vec<(u64, String)>,
@@ -56,11 +80,12 @@ impl DisplayWiseApp {
         config: Config,
         switcher: SwitcherHandle,
     ) -> Result<Self, Box<dyn std::error::Error + Send + Sync>> {
+        let panel_item = MenuItem::new("Quick panel", true, None);
         let settings_item = MenuItem::new("Settings", true, None);
         let quit_item = MenuItem::new("Quit", true, None);
         let menu = Menu::new();
         let group_menu = Submenu::new("Launch group", false);
-        menu.append_items(&[&group_menu, &settings_item, &quit_item])?;
+        menu.append_items(&[&panel_item, &group_menu, &settings_item, &quit_item])?;
 
         let tray = TrayIconBuilder::new()
             .with_menu(Box::new(menu))
@@ -71,11 +96,19 @@ impl DisplayWiseApp {
         let quitting = Arc::new(AtomicBool::new(false));
         let handler_ctx = ctx.clone();
         let handler_quitting = Arc::clone(&quitting);
+        let panel_id = panel_item.id().clone();
         let settings_id = settings_item.id().clone();
         let quit_id = quit_item.id().clone();
         let repaint_ctx = ctx.clone();
         let runner = GroupRunner::new(Arc::clone(&platform), move || repaint_ctx.request_repaint());
         runner.sync(&config.groups, config.app_groups.launch_timeout_secs);
+        let panel = PanelHandle::spawn(
+            Arc::clone(&platform),
+            runner.clone(),
+            PanelSettings::from_config(&config),
+            group_list(&config),
+        );
+        let handler_panel = panel.clone();
         let group_items: Arc<Mutex<HashMap<MenuId, u64>>> = Arc::default();
         let handler_items = Arc::clone(&group_items);
         let handler_runner = runner.clone();
@@ -88,6 +121,8 @@ impl DisplayWiseApp {
                 if let Err(e) = handler_runner.start(group_id) {
                     eprintln!("{e}");
                 }
+            } else if event.id == panel_id {
+                handler_panel.toggle();
             } else if event.id == settings_id {
                 handler_ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
                 handler_ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
@@ -103,6 +138,7 @@ impl DisplayWiseApp {
             Err(e) => (false, format!("Could not read autostart: {e}")),
         };
         let groups_panel = GroupsPanel::new(Arc::clone(&platform), runner);
+        let hotkey_text = config.hotkeys.quick_panel.clone();
         let mut app = Self {
             platform,
             config_path,
@@ -111,6 +147,9 @@ impl DisplayWiseApp {
             status,
             switcher,
             groups_panel,
+            panel,
+            hotkey_text,
+            hotkey_error: String::new(),
             group_menu,
             group_items,
             shown_groups: Vec::new(),
@@ -132,6 +171,8 @@ impl DisplayWiseApp {
         if wanted == self.shown_groups {
             return;
         }
+        self.panel
+            .apply(PanelSettings::from_config(&self.config), wanted.clone());
         for item in self.group_menu.items() {
             if let Some(entry) = item.as_menuitem() {
                 let _ = self.group_menu.remove(entry);
@@ -159,6 +200,86 @@ impl DisplayWiseApp {
             Ok(()) => self.status.clear(),
             Err(e) => self.status = format!("Could not save settings: {e}"),
         }
+    }
+
+    /// The quick panel section; true when a setting changed.
+    fn draw_panel_settings(&mut self, ui: &mut egui::Ui) -> bool {
+        let before = self.config.panel.clone();
+        let hotkey_before = self.config.hotkeys.quick_panel.clone();
+        ui.heading("Quick panel");
+        ui.checkbox(
+            &mut self.config.panel.enabled,
+            "Enable the panel (tray menu and hotkey)",
+        );
+        let displays = self.platform.displays().unwrap_or_default();
+        let shown = displays
+            .iter()
+            .find(|d| d.name == self.config.panel.display)
+            .map_or_else(
+                || {
+                    if self.config.panel.display.is_empty() {
+                        "Primary display".to_owned()
+                    } else {
+                        format!(
+                            "{} (not connected, using primary)",
+                            self.config.panel.display
+                        )
+                    }
+                },
+                display_label,
+            );
+        ui.add_enabled_ui(self.config.panel.enabled, |ui| {
+            egui::ComboBox::from_label("Dock on display")
+                .selected_text(shown)
+                .show_ui(ui, |ui| {
+                    ui.selectable_value(
+                        &mut self.config.panel.display,
+                        String::new(),
+                        "Primary display",
+                    );
+                    for d in &displays {
+                        ui.selectable_value(
+                            &mut self.config.panel.display,
+                            d.name.clone(),
+                            display_label(d),
+                        );
+                    }
+                });
+            ui.horizontal(|ui| {
+                ui.label("Hotkey");
+                if ui.text_edit_singleline(&mut self.hotkey_text).changed() {
+                    match displaywise_platform::hotkey::validate(
+                        &self.hotkey_text,
+                        &other_hotkeys(&self.config),
+                    ) {
+                        Ok(h) => {
+                            self.config.hotkeys.quick_panel = h.canonical();
+                            self.hotkey_error.clear();
+                        }
+                        Err(e) => self.hotkey_error = e,
+                    }
+                }
+            });
+            ui.horizontal(|ui| {
+                ui.label("Screenshot folder");
+                ui.add(
+                    egui::TextEdit::singleline(&mut self.config.panel.screenshot_dir)
+                        .hint_text("Pictures\\DisplayWise"),
+                );
+            });
+            if ui.button("Open the panel now").clicked() {
+                self.panel.open();
+            }
+        });
+        let hotkey_note = if self.hotkey_error.is_empty() {
+            self.panel.info().hotkey_status
+        } else {
+            self.hotkey_error.clone()
+        };
+        if !hotkey_note.is_empty() {
+            ui.colored_label(egui::Color32::LIGHT_RED, hotkey_note);
+        }
+        self.config.panel != before || self.config.hotkeys.quick_panel != hotkey_before
     }
 
     fn draw_settings(&mut self, ui: &mut egui::Ui) {
@@ -193,6 +314,15 @@ impl DisplayWiseApp {
         });
         if self.config.switcher != before {
             self.switcher.apply(self.config.switcher.settings());
+            self.save_config();
+        }
+
+        ui.add_space(8.0);
+        if self.draw_panel_settings(ui) {
+            self.panel.apply(
+                PanelSettings::from_config(&self.config),
+                group_list(&self.config),
+            );
             self.save_config();
         }
 

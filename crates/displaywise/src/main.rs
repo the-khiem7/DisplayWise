@@ -4,6 +4,7 @@ mod app;
 mod config;
 mod groups;
 mod groups_ui;
+mod panel;
 mod switcher;
 
 use config::Config;

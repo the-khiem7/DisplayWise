@@ -7,8 +7,8 @@ use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
 /// Current version of the configuration file layout.
-/// Version 2 added app groups.
-pub const CONFIG_VERSION: u32 = 2;
+/// Version 2 added app groups, version 3 the quick panel.
+pub const CONFIG_VERSION: u32 = 3;
 
 /// Errors from reading or writing the configuration.
 #[derive(Debug, thiserror::Error)]
@@ -32,6 +32,8 @@ pub struct Hotkeys {
     pub overlay_toggle: String,
     /// Locks or releases the cursor on the current display.
     pub lock_cursor: String,
+    /// Opens or closes the quick panel.
+    pub quick_panel: String,
 }
 
 impl Default for Hotkeys {
@@ -39,6 +41,7 @@ impl Default for Hotkeys {
         Self {
             overlay_toggle: "Ctrl+Alt+Space".to_owned(),
             lock_cursor: "Ctrl+Alt+L".to_owned(),
+            quick_panel: "Ctrl+Alt+P".to_owned(),
         }
     }
 }
@@ -94,6 +97,29 @@ impl Default for AppGroupsConfig {
     }
 }
 
+/// Quick panel: the small panel of everyday actions.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct PanelConfig {
+    /// Allow the panel to open from the tray menu and the hotkey.
+    pub enabled: bool,
+    /// Device name of the display the panel docks on; empty means the primary display.
+    /// A display that is not connected falls back to the primary display.
+    pub display: String,
+    /// Folder for screenshots; empty means the DisplayWise folder inside the pictures folder.
+    pub screenshot_dir: String,
+}
+
+impl Default for PanelConfig {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            display: String::new(),
+            screenshot_dir: String::new(),
+        }
+    }
+}
+
 /// Application configuration.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -106,6 +132,8 @@ pub struct Config {
     pub switcher: SwitcherConfig,
     /// Settings of app groups.
     pub app_groups: AppGroupsConfig,
+    /// The quick panel.
+    pub panel: PanelConfig,
     /// Saved app groups; there is no limit on their number.
     pub groups: Vec<Group>,
 }
@@ -117,6 +145,7 @@ impl Default for Config {
             hotkeys: Hotkeys::default(),
             switcher: SwitcherConfig::default(),
             app_groups: AppGroupsConfig::default(),
+            panel: PanelConfig::default(),
             groups: Vec::new(),
         }
     }
@@ -322,5 +351,45 @@ mod tests {
         assert!(e.args.is_empty() && e.dpi == 0);
         assert_eq!(e.show_state, crate::groups::ShowState::Normal);
         assert_eq!(e.rect, crate::groups::RelRect::default());
+    }
+
+    #[test]
+    fn panel_defaults_are_enabled_on_the_primary_display() {
+        let c = Config::default();
+        assert!(c.panel.enabled);
+        assert!(c.panel.display.is_empty() && c.panel.screenshot_dir.is_empty());
+        assert_eq!(c.hotkeys.quick_panel, "Ctrl+Alt+P");
+    }
+
+    #[test]
+    fn panel_settings_round_trip() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("config.toml");
+        let mut config = Config::default();
+        config.panel.enabled = false;
+        config.panel.display = "\\\\.\\DISPLAY2".to_owned();
+        config.panel.screenshot_dir = "D:\\Shots \"x\"".to_owned();
+        config.hotkeys.quick_panel = "Ctrl+Shift+F9".to_owned();
+        config.save_to(&path).unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(text.contains("[panel]") && text.contains("version = 3"));
+        assert_eq!(Config::load_from(&path).unwrap(), config);
+    }
+
+    #[test]
+    fn version_two_file_gets_the_panel_defaults() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("config.toml");
+        std::fs::write(
+            &path,
+            "version = 2\n[hotkeys]\nlock_cursor = \"F9\"\n[app_groups]\nlaunch_timeout_secs = 20\n",
+        )
+        .unwrap();
+        let loaded = Config::load_from(&path).unwrap();
+        assert_eq!(loaded.version, CONFIG_VERSION);
+        assert_eq!(loaded.panel, PanelConfig::default());
+        assert_eq!(loaded.hotkeys.quick_panel, "Ctrl+Alt+P");
+        assert_eq!(loaded.hotkeys.lock_cursor, "F9");
+        assert_eq!(loaded.app_groups.launch_timeout_secs, 20);
     }
 }

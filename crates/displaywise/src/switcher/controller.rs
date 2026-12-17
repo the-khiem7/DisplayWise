@@ -352,6 +352,28 @@ mod tests {
         fn launch(&self, _: &std::path::Path, _: &[String]) -> Result<u32> {
             Err(PlatformError::Unsupported)
         }
+        fn toggle_show_desktop(&self) -> Result<()> {
+            Err(PlatformError::Unsupported)
+        }
+        fn mic_muted(&self) -> Result<bool> {
+            Err(PlatformError::Unsupported)
+        }
+        fn set_mic_muted(&self, _: bool) -> Result<()> {
+            Err(PlatformError::Unsupported)
+        }
+        fn set_projection(&self, _: displaywise_platform::ProjectionMode) -> Result<()> {
+            Err(PlatformError::Unsupported)
+        }
+        fn screenshot(
+            &self,
+            _: displaywise_platform::geometry::PxRect,
+            _: &std::path::Path,
+        ) -> Result<std::path::PathBuf> {
+            Err(PlatformError::Unsupported)
+        }
+        fn open_screen_recorder(&self) -> Result<()> {
+            Err(PlatformError::Unsupported)
+        }
     }
 
     fn display(name: &str, x: i32, y: i32, w: u32, h: u32, dpi: u32) -> DisplayInfo {
