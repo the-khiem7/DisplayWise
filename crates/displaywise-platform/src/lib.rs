@@ -21,6 +21,7 @@ pub mod hotkey;
 pub mod panel_layout;
 pub mod projection;
 pub mod shake;
+pub mod switcher_panel;
 pub mod targets;
 
 #[cfg(windows)]
