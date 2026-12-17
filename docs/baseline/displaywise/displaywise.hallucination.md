@@ -28,7 +28,8 @@ code_ref: "fcffab3"
 | DW-D13 | Brand signature, assets and tray icon | closed | DW-D6 |
 | DW-D14 | Window Switcher interaction: small panel next to the cursor | closed | DW-D7, DW-D8, DW-Q2 |
 | DW-D15 | Lesson: interaction specs need a sketch approved before code | closed | DW-D14 |
-| DW-Q2 | Window Switcher panel details left open | open | DW-D14 |
+| DW-D16 | Window Switcher priority: layout boxes first, display buttons later | closed | DW-D14, DW-Q2 |
+| DW-Q2 | Window Switcher panel details left open | open | DW-D14, DW-D16 |
 
 ## Closed decisions
 
@@ -149,6 +150,13 @@ code_ref: "fcffab3"
 - Why it looked reasonable: the sentence was literally satisfied by a grid of tiles; nothing in the pack said how large the overlay was or where it appeared [agent].
 - Second cause: during Phase 2 a helper from another vendor showed exactly the intended small panel under the cursor and was treated as interference (see the Third-party helpers note in `displaywise.roadmap.md` Phase 2) instead of as a hint to the intended interaction [agent].
 - Fix: DW-D14 states the interaction with a sketch; from now on any feature with a visual interaction gets a sketch in the introduction and approval of that sketch before code. Behaviour seen in other software while testing is raised as a question, never filed as noise.
+### DW-D16: Build the layout boxes first; the per-display buttons come later
+
+- Decision: the core of the Window Switcher, and the main selling point of the product, is the row of layout boxes that appears while a window is dragged and snaps the window into a quarter or half of the display on drop. Phase 8 builds and ships the layout boxes first, working on a single display. The per-display buttons (send to display 1, 2, ...) are not needed now and follow later. Decided on 2026-12-18.
+- Why: snapping a dragged window into a layout is the daily pain point; moving between displays matters only with two or more displays [user].
+- What breaks if ignored: Phase 8 waits on multi-display work and a two-display machine before the core feature reaches the user.
+- Answers DW-Q2 part (5) for now: with one display, the panel shows the layout boxes only.
+
 ## Open questions
 
 None.

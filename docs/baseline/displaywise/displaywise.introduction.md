@@ -66,6 +66,7 @@ Sketch of the panel (not to scale; drawn near the cursor, never covering a whole
 - Position: next to the cursor and close to the dragged window, fully inside the display where the cursor is.
 - Lifetime: appears when a window move starts, disappears at the drop or when the move is cancelled; it never blocks clicks when idle.
 - Highlight: the button or thumbnail under the cursor is highlighted before the drop.
+- Priority (DW-D16): the layout boxes are the core feature and come first; they must work on a single display, where the panel shows only the layout row. The display buttons in the top row come later.
 - Open details (`displaywise.hallucination.md` DW-Q2): which display a layout uses when no display button was chosen, whether a full-screen thumbnail exists, and the exact thumbnail set.
 ## Constraints
 

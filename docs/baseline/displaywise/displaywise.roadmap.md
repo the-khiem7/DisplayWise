@@ -191,7 +191,8 @@ Publish later (steps only, none executed):
 - Work: (1) a sketch of the panel is shown for approval from the introduction section "Window Switcher interaction" and DW-Q2 is settled; (2) only after the sketch is approved, replace the 3x3 grid overlay by the small panel next to the cursor (buttons per display, layout thumbnails), keeping drag detection and placement; (3) update the settings that limited the tiles; (4) extend the end-to-end drag test for the panel.
 - Acceptance: dragging a window shows the panel next to the cursor on the display where the cursor is; dropping on a display button sends the window there; dropping on a layout thumbnail places it in that layout on the chosen display; the panel never exists when no drag is active and never blocks clicks.
 - Verify: end-to-end drag test with real mouse input, and a two-display run when a two-display machine is available.
-- Source: DW-D14 (the interaction) and DW-D15 (sketch before code).
+- Order (DW-D16): first the layout boxes on a single display (sketch, approval, build, test); the per-display buttons are a later step of this phase.
+- Source: DW-D14 (the interaction), DW-D15 (sketch before code) and DW-D16 (layout boxes first).
 
 ## Bug list from the rc.2 trial
 
