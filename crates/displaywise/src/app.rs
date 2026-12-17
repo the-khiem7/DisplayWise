@@ -16,24 +16,82 @@ use std::sync::{Arc, Mutex};
 use tray_icon::menu::{CheckMenuItem, Menu, MenuEvent, MenuId, MenuItem, Submenu};
 use tray_icon::{Icon, TrayIcon, TrayIconBuilder};
 
-/// Builds a simple round tray icon.
-fn tray_icon_image() -> Icon {
-    const SIZE: u32 = 32;
-    let mut rgba = Vec::with_capacity((SIZE * SIZE * 4) as usize);
-    let c = (SIZE as f32 - 1.0) / 2.0;
-    for y in 0..SIZE {
-        for x in 0..SIZE {
-            let d = ((x as f32 - c).powi(2) + (y as f32 - c).powi(2)).sqrt();
-            if d <= 14.0 {
-                rgba.extend_from_slice(&[0x2f, 0x80, 0xed, 0xff]);
-            } else {
+/// Colour of the brand mark at a point of its 64 by 64 drawing, on a graphite plate.
+/// The mark: a display bezel, a placed tile with one cut corner and the cursor ring.
+fn mark_sample(u: f32, v: f32) -> Option<[u8; 3]> {
+    const INK: [u8; 3] = [0xec, 0xe8, 0xdf];
+    const TILE: [u8; 3] = [0x3d, 0xb7, 0xa6];
+    const RING: [u8; 3] = [0xff, 0x6b, 0x4a];
+    const PLATE: [u8; 3] = [0x11, 0x17, 0x1a];
+    // Plate with rounded corners.
+    let (cx, cy) = ((u - 32.0).abs() - 22.0, (v - 32.0).abs() - 22.0);
+    let inside = cx.max(0.0).hypot(cy.max(0.0)) <= 10.0
+        || (cx <= 0.0 && cy <= 10.0)
+        || (cy <= 0.0 && cx <= 10.0);
+    if !(0.0..=64.0).contains(&u) || !(0.0..=64.0).contains(&v) || !inside {
+        return None;
+    }
+    // Scale the mark inside the plate.
+    let (u, v) = ((u - 32.0) / 0.88 + 32.0, (v - 32.0) / 0.88 + 32.0 + 1.0);
+    let d = ((u - 43.0).powi(2) + (v - 28.0).powi(2)).sqrt();
+    if d <= 2.0 || (5.0..=9.0).contains(&d) {
+        return Some(RING);
+    }
+    // The tile: a rectangle with the bottom right corner cut at 45 degrees.
+    if (10.0..=30.0).contains(&u) && (14.0..=42.0).contains(&v) && (u - 30.0) + (v - 42.0) <= -6.0 {
+        return Some(TILE);
+    }
+    let in_outer = (1.5..=62.5).contains(&u) && (5.5..=50.5).contains(&v);
+    let in_inner = (6.5..=57.5).contains(&u) && (10.5..=45.5).contains(&v);
+    if in_outer && !in_inner {
+        return Some(INK);
+    }
+    if (24.0..=40.0).contains(&u) && (52.0..=56.0).contains(&v) {
+        return Some(INK);
+    }
+    Some(PLATE)
+}
+
+/// The mark as RGBA pixels, drawn with 4 by 4 samples per pixel so the edges are smooth.
+fn mark_rgba(size: u32) -> Vec<u8> {
+    const N: u32 = 4;
+    let mut rgba = Vec::with_capacity((size * size * 4) as usize);
+    for y in 0..size {
+        for x in 0..size {
+            let (mut r, mut g, mut b, mut hits) = (0u32, 0u32, 0u32, 0u32);
+            for sy in 0..N {
+                for sx in 0..N {
+                    let u = (x as f32 + (sx as f32 + 0.5) / N as f32) * 64.0 / size as f32;
+                    let v = (y as f32 + (sy as f32 + 0.5) / N as f32) * 64.0 / size as f32;
+                    if let Some(c) = mark_sample(u, v) {
+                        r += c[0] as u32;
+                        g += c[1] as u32;
+                        b += c[2] as u32;
+                        hits += 1;
+                    }
+                }
+            }
+            if hits == 0 {
                 rgba.extend_from_slice(&[0, 0, 0, 0]);
+            } else {
+                let alpha = (hits * 255 / (N * N)) as u8;
+                rgba.extend_from_slice(&[
+                    (r / hits) as u8,
+                    (g / hits) as u8,
+                    (b / hits) as u8,
+                    alpha,
+                ]);
             }
         }
     }
-    Icon::from_rgba(rgba, SIZE, SIZE).expect("icon buffer matches its size")
+    rgba
 }
 
+/// Builds the tray icon from the brand mark.
+fn tray_icon_image() -> Icon {
+    const SIZE: u32 = 32;
+    Icon::from_rgba(mark_rgba(SIZE), SIZE, SIZE).expect("icon buffer matches its size")
+}
 /// The groups as the panel lists them.
 fn group_list(config: &Config) -> Vec<(u64, String)> {
     config
@@ -478,5 +536,26 @@ impl eframe::App for DisplayWiseApp {
 
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         egui::ScrollArea::vertical().show(ui, |ui| self.draw_settings(ui));
+    }
+}
+
+#[cfg(test)]
+mod mark_tests {
+    use super::mark_rgba;
+
+    #[test]
+    fn mark_has_transparent_corners_and_visible_tile_and_ring() {
+        let px = mark_rgba(32);
+        let at = |x: usize, y: usize| &px[(y * 32 + x) * 4..(y * 32 + x) * 4 + 4];
+        assert_eq!(at(0, 0)[3], 0, "outside the rounded plate");
+        assert_eq!(at(16, 16)[3], 255, "plate centre is opaque");
+        assert!(
+            px.chunks(4).any(|p| p[0] > 0xf0 && p[1] < 0x80),
+            "ring colour present"
+        );
+        assert!(
+            px.chunks(4).any(|p| p[0] < 0x50 && p[1] > 0xa0),
+            "tile colour present"
+        );
     }
 }
