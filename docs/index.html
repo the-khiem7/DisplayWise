@@ -3,131 +3,146 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>DisplayWise: a tray companion for more than one display</title>
-<meta name="description" content="DisplayWise is a small Windows tray application: drop windows on tiles, start app groups in one click, keep everyday actions in a quick panel, lock the cursor to a display and shake to find it.">
+<meta name="color-scheme" content="light dark">
+<title>DisplayWise: every window in place</title>
+<meta name="description" content="DisplayWise is a small Windows tray app for more than one display. Drop windows on tiles, start app groups in one click, keep everyday actions in a quick panel, lock the cursor to a display and shake to find it.">
 <meta property="og:title" content="DisplayWise">
-<meta property="og:description" content="A tray companion for people who work with more than one display.">
+<meta property="og:description" content="A quiet tray app for more than one display.">
 <meta property="og:image" content="assets/banner-social.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
 <style>
-:root{--paper:#f3f0e8;--screen:#e8e4d9;--ink:#1a2024;--muted:#505b5a;--tile:#17695f;--tile-ink:#fff;--ring:#d2381f;--faint:#c9c3b3;--line:#cfc9ba}
-:root[data-theme="dark"]{--paper:#11171a;--screen:#1a2327;--ink:#ece8df;--muted:#a3afad;--tile:#3db7a6;--tile-ink:#0d1316;--ring:#ff6b4a;--faint:#34434a;--line:#2c383c}
+:root{--bg:#fff;--surface:#fff;--soft:#f5f6f8;--text:#14161a;--muted:#5b6370;--line:#e4e7ec;--accent:#0a7f70;--accent-soft:rgba(10,127,112,.16);--on-accent:#fff;--desk1:#e9ecf1;--desk2:#d9dee7;--shadow:0 1px 2px rgba(20,22,26,.06),0 12px 32px rgba(20,22,26,.10)}
+@media (prefers-color-scheme:dark){:root{--bg:#0e1013;--surface:#1b1e23;--soft:#16181c;--text:#f3f4f6;--muted:#a0a7b2;--line:#2a2e35;--accent:#2dd4bf;--accent-soft:rgba(45,212,191,.2);--on-accent:#0e1013;--desk1:#22262e;--desk2:#15181d;--shadow:0 1px 2px rgba(0,0,0,.4),0 14px 36px rgba(0,0,0,.45)}}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
-body{margin:0;background:var(--paper);color:var(--ink);font-family:"Bahnschrift","Arial Narrow",system-ui,sans-serif;font-stretch:90%;font-size:19px;line-height:1.5;
- background-image:linear-gradient(var(--faint) 1px,transparent 1px),linear-gradient(90deg,var(--faint) 1px,transparent 1px);background-size:40px 40px;background-attachment:local}
-body::before{content:"";position:fixed;inset:0;background:var(--paper);opacity:.72;z-index:-1}
-.mono{font-family:"Consolas","Inconsolata",monospace;font-stretch:100%}
-a{color:var(--tile)}
-.wrap{max-width:1080px;margin:0 auto;padding:0 24px}
-header{display:flex;align-items:center;justify-content:space-between;padding:20px 0}
-.brand{display:flex;align-items:center;gap:12px;font-weight:700;font-size:24px}
-.brand svg{width:40px;height:40px}
-nav{display:flex;gap:20px;align-items:center;font-size:17px;letter-spacing:.06em;text-transform:uppercase}
+body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,sans-serif;font-size:19px;line-height:1.55;letter-spacing:-.005em}
+.wrap{max-width:1040px;margin:0 auto;padding:0 24px}
+header{display:flex;align-items:center;justify-content:space-between;padding:22px 0}
+.brand{display:flex;align-items:center;gap:12px;font-weight:650;font-size:21px;letter-spacing:-.02em}
+.brand svg{width:34px;height:34px}
+nav{display:flex;gap:26px;font-size:17px}
 nav a{color:var(--muted);text-decoration:none}
-nav a:hover{color:var(--ink)}
-button{font:inherit;color:inherit;cursor:pointer}
-#theme{background:none;border:2px solid var(--ink);padding:4px 12px;letter-spacing:.06em;text-transform:uppercase;font-size:15px}
-h1{font-size:clamp(44px,8vw,84px);line-height:1;margin:12px 0 16px;letter-spacing:-.01em}
-h2{font-size:38px;line-height:1.05;margin:0 0 12px}
-.lead{font-size:24px;color:var(--muted);max-width:30ch;margin:0 0 24px}
-.hero{display:grid;grid-template-columns:1fr 1.1fr;gap:40px;align-items:center;padding:24px 0 56px}
-.plate{font-size:15px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
-.cta{display:inline-block;background:var(--tile);color:var(--tile-ink);padding:10px 22px;text-decoration:none;font-weight:700;letter-spacing:.04em;text-transform:uppercase;font-size:17px}
-/* hero demo: a display with a 3x3 grid of drop zones */
-.demo{border:3px solid var(--ink);background:var(--screen);aspect-ratio:16/10;position:relative;overflow:hidden}
-.demo .zone{position:absolute;width:33.333%;height:33.333%;border:1px solid var(--faint);background:none;padding:0;cursor:pointer}
-.demo .zone:hover,.demo .zone:focus-visible{background:color-mix(in srgb,var(--tile) 22%,transparent);outline:2px dashed var(--tile);outline-offset:-3px}
-.win{position:absolute;background:var(--tile);color:var(--tile-ink);transition:all .35s cubic-bezier(.3,.8,.3,1);clip-path:polygon(0 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%);margin:6px;padding:10px 12px;font-size:15px;letter-spacing:.08em;text-transform:uppercase;pointer-events:none}
-.stand{width:60px;height:8px;background:var(--ink);margin:0 auto}
-.caption{margin-top:10px;font-size:15px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);text-align:center;min-height:1.5em}
-section{padding:40px 0;border-top:3px solid var(--ink)}
-.feat{display:grid;grid-template-columns:1fr 1.6fr;gap:32px;align-items:center;padding:24px 0}
-.feat p{color:var(--muted);margin:0}
-.feat img{width:100%;height:auto;display:block}
-.l{display:block}.d{display:none}
-:root[data-theme="dark"] .l{display:none}:root[data-theme="dark"] .d{display:block}
-table{border-collapse:collapse;width:100%;font-size:18px}
-th,td{text-align:left;border-bottom:1px solid var(--line);padding:8px 10px;vertical-align:top}
-th{font-size:15px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
-pre{background:var(--screen);border:2px solid var(--ink);padding:14px 16px;margin:0 0 12px;overflow:auto;font-size:17px}
-.copyrow{display:flex;gap:12px;align-items:flex-start}
-.copyrow pre{flex:1}
-.copy{background:var(--tile);color:var(--tile-ink);border:0;padding:10px 16px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;font-size:15px}
-ul{padding-left:22px;color:var(--muted)}
-footer{padding:32px 0 56px;color:var(--muted);font-size:16px}
-:focus-visible{outline:3px solid var(--ring);outline-offset:2px}
-@media (max-width:760px){.hero,.feat{grid-template-columns:1fr}nav a:not(#theme){display:none}body{font-size:18px}}
+nav a:hover{color:var(--text)}
+a{color:var(--accent)}
+.hero{text-align:center;padding:56px 0 24px}
+.hero svg{width:64px;height:64px}
+h1{font-size:clamp(42px,8vw,88px);line-height:1.02;letter-spacing:-.035em;margin:22px 0 16px;font-weight:720}
+.lead{font-size:clamp(20px,3vw,27px);color:var(--muted);margin:0 auto 30px;max-width:36ch;line-height:1.35}
+.btns{display:flex;gap:14px;justify-content:center;flex-wrap:wrap}
+.btn{display:inline-block;padding:13px 28px;border-radius:999px;background:var(--accent);color:var(--on-accent);font-weight:650;font-size:18px;text-decoration:none}
+.btn2{display:inline-block;padding:12px 26px;border-radius:999px;border:1.5px solid var(--line);color:var(--text);font-weight:600;font-size:18px;text-decoration:none;background:var(--surface)}
+.btn:focus-visible,.btn2:focus-visible,.zone:focus-visible,.copy:focus-visible,nav a:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.pills{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:28px}
+.pills span{padding:6px 16px;border-radius:999px;background:var(--soft);border:1px solid var(--line);font-size:16px}
+/* demo desktop */
+.demo-wrap{margin:44px auto 0;max-width:820px}
+.demo{position:relative;aspect-ratio:5/3;border-radius:22px;overflow:hidden;background:linear-gradient(160deg,var(--desk1),var(--desk2));box-shadow:var(--shadow);border:1px solid var(--line)}
+.demo .tb{position:absolute;left:0;right:0;bottom:0;height:9%;background:color-mix(in srgb,var(--surface) 70%,transparent);border-top:1px solid var(--line)}
+.zone{position:absolute;width:33.333%;height:30.3%;margin:0;border:0;background:none;cursor:pointer;padding:0}
+.zone:hover,.zone:focus-visible{background:var(--accent-soft)}
+.win{position:absolute;border-radius:14px;background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow);transition:all .38s cubic-bezier(.3,.8,.3,1);overflow:hidden;pointer-events:none}
+.win .bar{height:9%;min-height:22px;border-bottom:1px solid var(--line);display:flex;gap:6px;align-items:center;padding:0 12px}
+.win .bar i{width:8px;height:8px;border-radius:50%;background:var(--line)}
+.win .ln{height:8px;border-radius:4px;background:var(--line);margin:12px 14px 0}
+.win .blk{height:18%;border-radius:8px;background:var(--accent-soft);margin:14px 14px 0}
+.caption{margin-top:14px;font-size:17px;color:var(--muted);text-align:center;min-height:1.6em}
+section{padding:72px 0 8px}
+h2{font-size:clamp(30px,5vw,48px);line-height:1.05;letter-spacing:-.03em;margin:0 0 12px;text-align:center;font-weight:720}
+.sec-sub{color:var(--muted);text-align:center;max-width:36ch;margin:0 auto 28px;font-size:21px;line-height:1.4}
+figure{margin:0 0 56px}
+figure img{width:100%;height:auto;display:block;border-radius:22px}
+figcaption{max-width:56ch;margin:16px auto 0;text-align:center;color:var(--muted)}
+figcaption b{color:var(--text);font-weight:650}
+table{border-collapse:collapse;width:100%;max-width:640px;margin:0 auto}
+th,td{text-align:left;padding:12px 14px;border-bottom:1px solid var(--line)}
+th{color:var(--muted);font-weight:600;font-size:15px;letter-spacing:.06em;text-transform:uppercase}
+code,.mono{font-family:ui-monospace,Consolas,monospace;font-size:.92em}
+.build{max-width:640px;margin:0 auto}
+.copyrow{display:flex;gap:10px;align-items:stretch}
+pre{flex:1;margin:0;padding:14px 18px;border-radius:14px;background:var(--soft);border:1px solid var(--line);overflow:auto}
+.copy{border:0;border-radius:14px;background:var(--accent);color:var(--on-accent);font:inherit;font-weight:650;font-size:17px;padding:0 20px;cursor:pointer}
+ul.limits{max-width:640px;margin:0 auto;padding-left:22px;color:var(--muted)}
+ul.limits li{margin-bottom:8px}
+footer{padding:56px 0 64px;text-align:center;color:var(--muted);font-size:16px}
+@media (max-width:640px){nav a:not(:last-child){display:none}body{font-size:18px}.zone{height:30%}}
 @media (prefers-reduced-motion:reduce){.win{transition-duration:.01s}html{scroll-behavior:auto}}
 </style>
 </head>
 <body>
 <div class="wrap">
 <header>
-  <div class="brand">
-    <svg viewBox="0 0 64 64" role="img" aria-label="DisplayWise mark"><rect x="4" y="8" width="56" height="40" fill="none" stroke="var(--ink)" stroke-width="5"/><polygon points="10,14 30,14 30,36 24,42 10,42" fill="var(--tile)"/><circle cx="43" cy="28" r="7" fill="none" stroke="var(--ring)" stroke-width="4"/><circle cx="43" cy="28" r="2" fill="var(--ring)"/><rect x="24" y="52" width="16" height="4" fill="var(--ink)"/></svg>
-    DisplayWise
-  </div>
-  <nav><a href="#features">Features</a><a href="#build">Build</a><a href="#limits">Limits</a><button id="theme" type="button" aria-pressed="false">Dark</button></nav>
+  <div class="brand"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="16" fill="var(--accent)"/><rect x="13" y="13" width="17" height="38" rx="6" fill="var(--on-accent)"/><rect x="34" y="13" width="17" height="38" rx="6" fill="var(--on-accent)" opacity=".55"/></svg>DisplayWise</div>
+  <nav><a href="#features">Features</a><a href="#limits">Limits</a><a href="#build">Build</a></nav>
 </header>
 
 <main>
 <div class="hero">
-  <div>
-    <div class="plate mono">Windows tray application</div>
-    <h1>DisplayWise</h1>
-    <p class="lead">A tray companion for people who work with more than one display.</p>
-    <a class="cta" href="#build">Build it from source</a>
-  </div>
-  <div>
+  <h1>Every window<br>in place.</h1>
+  <p class="lead">A quiet tray app for more than one display.</p>
+  <div class="btns"><a class="btn" href="#build">Build from source</a><a class="btn2" href="#features">See features</a></div>
+  <div class="pills"><span>Window switcher</span><span>App groups</span><span>Quick panel</span><span>Cursor tools</span></div>
+  <div class="demo-wrap">
     <div class="demo" id="demo" role="group" aria-label="Demo: choose a drop zone to place the window">
-      <div class="win" id="win">Window</div>
+      <div class="win" id="win"><div class="bar"><i></i><i></i><i></i></div><div class="ln" style="width:55%"></div><div class="ln" style="width:80%"></div><div class="blk"></div></div>
+      <div class="tb"></div>
     </div>
-    <div class="stand"></div>
-    <div class="caption mono" id="cap" aria-live="polite">Pick a zone to drop the window</div>
+    <div class="caption" id="cap" aria-live="polite">Pick a zone to drop the window.</div>
   </div>
 </div>
 
 <section id="features">
-  <div class="plate mono">What it does</div>
-  <div class="feat"><div><h2>Window switcher</h2><p>Drag a window and every display shows full, half and quarter drop zones. Drop and it is placed.</p></div>
-    <div><img class="l" src="assets/scene-switcher.webp" alt="A window is dragged off one display; on the next display the left half is outlined as the drop target." width="1200" height="380" loading="lazy"><img class="d" src="assets/scene-switcher-dark.webp" alt="A window is dragged off one display; on the next display the left half is outlined as the drop target." width="1200" height="380" loading="lazy"></div></div>
-  <div class="feat"><div><h2>App groups</h2><p>Save the open apps as a named group with their displays and positions, then start them all in place with one click.</p></div>
-    <div><img class="l" src="assets/scene-groups.webp" alt="A group named Code lists an editor, a terminal and a browser; its Launch button leads to a display where each app fills its saved tile." width="1200" height="380" loading="lazy"><img class="d" src="assets/scene-groups-dark.webp" alt="A group named Code lists an editor, a terminal and a browser; its Launch button leads to a display where each app fills its saved tile." width="1200" height="380" loading="lazy"></div></div>
-  <div class="feat"><div><h2>Quick panel</h2><p>Show desktop, microphone, screenshot, screen recording, display modes, groups and the cursor lock, docked on the display you choose.</p></div>
-    <div><img class="l" src="assets/scene-panel.webp" alt="A panel in the bottom right of a display with buttons for the everyday actions." width="1200" height="420" loading="lazy"><img class="d" src="assets/scene-panel-dark.webp" alt="A panel in the bottom right of a display with buttons for the everyday actions." width="1200" height="420" loading="lazy"></div></div>
-  <div class="feat"><div><h2>Cursor lock</h2><p>Keep the cursor on its display, taskbar included, until you release it.</p></div>
-    <div><img class="l" src="assets/scene-lock.webp" alt="The cursor stops at the right edge of a locked display; the next display is out of reach." width="1200" height="380" loading="lazy"><img class="d" src="assets/scene-lock-dark.webp" alt="The cursor stops at the right edge of a locked display; the next display is out of reach." width="1200" height="380" loading="lazy"></div></div>
-  <div class="feat"><div><h2>Shake to locate</h2><p>Shake the mouse and a ring closes in on the cursor, then fades.</p></div>
-    <div><img class="l" src="assets/scene-shake.webp" alt="A quick zigzag of the cursor, then a ring that closes in on it." width="1200" height="380" loading="lazy"><img class="d" src="assets/scene-shake-dark.webp" alt="A quick zigzag of the cursor, then a ring that closes in on it." width="1200" height="380" loading="lazy"></div></div>
+  <h2>What it does</h2>
+  <p class="sec-sub">Five small tools that stay out of the way.</p>
+
+  <figure>
+    <picture><source media="(prefers-color-scheme: dark)" srcset="assets/scene-switcher-dark.webp"><img src="assets/scene-switcher.webp" alt="A window is dragged over a plain desktop. The left half is highlighted as the drop target." width="1200" height="640" loading="lazy"></picture>
+    <figcaption><b>Window switcher.</b> Drag a window and every display shows full, half and quarter drop zones. Drop, and it is placed.</figcaption>
+  </figure>
+  <figure>
+    <picture><source media="(prefers-color-scheme: dark)" srcset="assets/scene-groups-dark.webp"><img src="assets/scene-groups.webp" alt="A group named Code lists an editor, a terminal and a browser. Its Launch button leads to a desktop where each app sits in its saved place." width="1200" height="540" loading="lazy"></picture>
+    <figcaption><b>App groups.</b> Save the open apps as a named group with their displays and positions. Start them all in place with one click.</figcaption>
+  </figure>
+  <figure>
+    <picture><source media="(prefers-color-scheme: dark)" srcset="assets/scene-panel-dark.webp"><img src="assets/scene-panel.webp" alt="A panel docked in the bottom right of a desktop, with buttons for the everyday actions." width="1200" height="640" loading="lazy"></picture>
+    <figcaption><b>Quick panel.</b> Show desktop, microphone, screenshot, screen recording, display modes, groups and the cursor lock, docked on the display you choose.</figcaption>
+  </figure>
+  <figure>
+    <picture><source media="(prefers-color-scheme: dark)" srcset="assets/scene-lock-dark.webp"><img src="assets/scene-lock.webp" alt="Two displays side by side. The cursor stops at the right edge of the locked display." width="1200" height="520" loading="lazy"></picture>
+    <figcaption><b>Cursor lock.</b> Keep the cursor on its display, taskbar included, until you release it.</figcaption>
+  </figure>
+  <figure>
+    <picture><source media="(prefers-color-scheme: dark)" srcset="assets/scene-shake-dark.webp"><img src="assets/scene-shake.webp" alt="A quick zigzag of the cursor, then a ring that closes in on the cursor." width="1200" height="640" loading="lazy"></picture>
+    <figcaption><b>Shake to locate.</b> Shake the mouse and a ring closes in on the cursor, then fades.</figcaption>
+  </figure>
 </section>
 
 <section>
-  <div class="plate mono">Keys</div>
   <h2>Hotkeys</h2>
+  <p class="sec-sub">Both can be changed in the settings.</p>
   <table>
     <tr><th>Action</th><th>Default</th></tr>
-    <tr><td>Open or close the quick panel</td><td class="mono">Ctrl+Alt+P</td></tr>
-    <tr><td>Lock or release the cursor</td><td class="mono">Ctrl+Alt+L</td></tr>
+    <tr><td>Open or close the quick panel</td><td><code>Ctrl+Alt+P</code></td></tr>
+    <tr><td>Lock or release the cursor</td><td><code>Ctrl+Alt+L</code></td></tr>
   </table>
 </section>
 
 <section id="build">
-  <div class="plate mono">Start</div>
   <h2>Build from source</h2>
-  <p>There is no installer or release yet. You need a stable Rust toolchain on Windows.</p>
-  <div class="copyrow"><pre class="mono" id="cmd">cargo build --release</pre><button class="copy" id="copy" type="button">Copy</button></div>
-  <p>The binary is <span class="mono">target/release/displaywise.exe</span>. Start it and look for the tray icon.</p>
+  <p class="sec-sub">There is no installer or release yet. You need a stable Rust toolchain on Windows.</p>
+  <div class="build">
+    <div class="copyrow"><pre id="cmd"><code>cargo build --release</code></pre><button class="copy" id="copy" type="button">Copy</button></div>
+    <p style="color:var(--muted)">The binary is <code>target/release/displaywise.exe</code>. Start it and look for the tray icon.</p>
+  </div>
 </section>
 
 <section id="limits">
-  <div class="plate mono">Plainly</div>
   <h2>Limits</h2>
-  <ul>
+  <p class="sec-sub">Stated plainly.</p>
+  <ul class="limits">
     <li>Tested on one display. A second display, mixed scales and touch input have not been tried.</li>
     <li>Windows of programs that run as administrator are not seen unless DisplayWise runs as administrator too.</li>
-    <li>The cursor lock is system wide; another program that sets its own clip replaces it.</li>
+    <li>The cursor lock is system wide. Another program that sets its own clip replaces it.</li>
   </ul>
 </section>
 </main>
@@ -137,33 +152,30 @@ footer{padding:32px 0 56px;color:var(--muted);font-size:16px}
 
 <script>
 (function(){
-  var root=document.documentElement,btn=document.getElementById("theme");
-  var dark=window.matchMedia&&matchMedia("(prefers-color-scheme: dark)").matches;
-  function apply(){root.dataset.theme=dark?"dark":"light";btn.textContent=dark?"Light":"Dark";btn.setAttribute("aria-pressed",String(dark))}
-  btn.addEventListener("click",function(){dark=!dark;apply()});apply();
-
   var demo=document.getElementById("demo"),win=document.getElementById("win"),cap=document.getElementById("cap");
-  // rect as [x, y, w, h] in thirds-of-the-display units of 1/6
+  // [label, left, top, width, height] in percent of the work area (92 percent of the height, the rest is the taskbar)
   var zones=[
-    ["top left","Top left quarter",[0,0,3,3]],["top","Top half",[0,0,6,3]],["top right","Top right quarter",[3,0,3,3]],
-    ["left","Left half",[0,0,3,6]],["centre","Full display",[0,0,6,6]],["right","Right half",[3,0,3,6]],
-    ["bottom left","Bottom left quarter",[0,3,3,3]],["bottom","Bottom half",[0,3,6,3]],["bottom right","Bottom right quarter",[3,3,3,3]]];
-  function place(r){win.style.left=r[0]/6*100+"%";win.style.top=r[1]/6*100+"%";win.style.width=r[2]/6*100+"%";win.style.height=r[3]/6*100+"%"}
-  place([1,1,3,3]);win.style.margin="0";win.style.left="calc(16.66% + 6px)";
+    ["Top left quarter",0,0,50,50],["Top half",0,0,100,50],["Top right quarter",50,0,50,50],
+    ["Left half",0,0,50,100],["Full display",0,0,100,100],["Right half",50,0,50,100],
+    ["Bottom left quarter",0,50,50,50],["Bottom half",0,50,100,50],["Bottom right quarter",50,50,50,50]];
+  var WA=91, GAP=1.6;
+  function place(z){
+    win.style.left=(z[1]+GAP)+"%";win.style.width=(z[3]-2*GAP)+"%";
+    win.style.top=(z[2]*WA/100+GAP*1.4)+"%";win.style.height=(z[4]*WA/100-GAP*2.8)+"%";
+  }
+  place(["",20,14,50,60]);
   zones.forEach(function(z,i){
     var b=document.createElement("button");b.type="button";b.className="zone";
-    b.style.left=(i%3)*33.333+"%";b.style.top=Math.floor(i/3)*33.333+"%";
-    b.setAttribute("aria-label",z[1]);
-    b.addEventListener("click",function(){win.style.margin="6px";place(z[2]);cap.textContent="Dropped: "+z[1].toLowerCase()});
+    b.style.left=(i%3)*33.333+"%";b.style.top=Math.floor(i/3)*30.3+"%";
+    b.setAttribute("aria-label",z[0]);
+    b.addEventListener("click",function(){place(z);cap.textContent="Dropped: "+z[0].toLowerCase()+"."});
     demo.appendChild(b);
   });
-  win.style.left="16.66%";win.style.top="16.66%";win.style.width="50%";win.style.height="50%";
-
   var copy=document.getElementById("copy");
   copy.addEventListener("click",function(){
-    var t=document.getElementById("cmd").textContent;
-    if(navigator.clipboard){navigator.clipboard.writeText(t).then(function(){copy.textContent="Copied"},function(){copy.textContent="Select and copy"})}
-    else{copy.textContent="Select and copy"}
+    var t="cargo build --release";
+    if(navigator.clipboard){navigator.clipboard.writeText(t).then(function(){copy.textContent="Copied"},function(){copy.textContent="Select it"})}
+    else{copy.textContent="Select it"}
   });
 })();
 </script>
