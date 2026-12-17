@@ -1145,6 +1145,38 @@ impl Rig {
         titled("DisplayWise preview")
     }
 
+    /// Before a drop: moves the cursor, inside the cell around `point`, to the
+    /// nearest spot with no foreign window under it, so no other software's
+    /// drop target sits under the release. Returns false when there is none.
+    fn settle_in_cell(&self, point: (i32, i32), half: (i32, i32)) -> bool {
+        if owned(window_at(point.0, point.1)) {
+            return true;
+        }
+        let mut best: Option<(i32, (i32, i32))> = None;
+        let mut y = point.1 - half.1 + 3;
+        while y < point.1 + half.1 - 2 {
+            let mut x = point.0 - half.0 + 3;
+            while x < point.0 + half.0 - 2 {
+                if owned(window_at(x, y)) {
+                    let d = (x - point.0).abs() + (y - point.1).abs();
+                    if best.is_none_or(|(b, _)| d < b) {
+                        best = Some((d, (x, y)));
+                    }
+                }
+                x += 3;
+            }
+            y += 3;
+        }
+        match best {
+            Some((_, p)) => {
+                self.leg(p, 3, &mut || {});
+                thread::sleep(Duration::from_millis(150));
+                owned(window_at(p.0, p.1))
+            }
+            None => false,
+        }
+    }
+
     /// Drag a window onto one region of the layout row and drop it there.
     fn region_case(&self, kind: Kind, d: usize, r: &Reg, maximized: bool) {
         let label = format!(
@@ -1188,8 +1220,18 @@ impl Rig {
         let other_idle = other.boxed == r.boxed
             || !close_to(screen_rgb(other_point.0, other_point.1), theme.accent, 36);
         thread::sleep(Duration::from_millis(100));
+        // half the size of the cell: a quarter is half a box wide and high
+        let bw = Self::px(dpi, model::BOX_W);
+        let bh = Self::px(dpi, model::BOX_H);
+        let half = match r.boxed {
+            0 => (bw / 4, bh / 4),
+            1 => (bw / 4, bh / 2),
+            _ => (bw / 2, bh / 4),
+        };
+        let drop_clear = self.settle_in_cell(point, half);
+        let drop_point = cursor();
         let before_release = win.visible();
-        let foreign_under = !owned(window_at(point.0, point.1));
+        let foreign_under = !owned(window_at(drop_point.0, drop_point.1));
         self.release();
         let placed = wait_until(2500, || near(win.visible(), target, 1));
         let after = win.visible();
@@ -1211,7 +1253,7 @@ impl Rig {
             &label,
             ok,
             format!(
-                "start {}{} | panel up {} badges {badges} | {placement} | foreground kept {fg_ok} | cell hot {hot} other idle {other_idle} | preview {} expected {} ok {preview_ok} | before release {} expected {} got {} placed {placed} zoomed {still_zoomed} foreign window under the drop point {foreign_under} | {idle_detail} | click reaches window {clicks}",
+                "start {}{} | panel up {} badges {badges} | {placement} | foreground kept {fg_ok} | cell hot {hot} other idle {other_idle} | preview {} expected {} ok {preview_ok} | before release {} expected {} got {} placed {placed} zoomed {still_zoomed} foreign window under the drop point {foreign_under} (moved to a clear spot {drop_clear}) | {idle_detail} | click reaches window {clicks}",
                 rect_str(drag.start_frame),
                 if drag.was_zoomed { " (maximized)" } else { "" },
                 drag.up,
