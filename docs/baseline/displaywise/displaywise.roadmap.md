@@ -14,12 +14,13 @@ code_ref: "fcffab3"
 | Phase | Name | Status |
 |---|---|---|
 | Phase 1 | Project scaffold | done |
-| Phase 2 | Window Switcher overlay | done |
+| Phase 2 | Window Switcher overlay | done, interaction superseded by Phase 8 |
 | Phase 3 | App Groups | done |
 | Phase 4 | Quick Panel | done |
 | Phase 5 | Cursor tools | done |
 | Phase 6 | Brand, README and landing | built, awaiting review |
 | Phase 7 | MVP v0.1 release candidate | ready for publish decision |
+| Phase 8 | Window Switcher rework: small panel | planned, waits for sketch approval |
 
 Execution: phases run in order and every step ends with its own commit. Nothing is pushed or published without an explicit go.
 
@@ -184,6 +185,18 @@ Publish later (steps only, none executed):
 3. Tag the release commit, for example `v0.1.0-rc.2`.
 4. Create a release for the tag, mark it as a pre-release, attach the executable and the `.sha256` file, and paste the changelog section.
 5. Check the downloaded file against the hash.
+## Phase 8: Window Switcher rework (small panel)
+
+- Depends on: Phase 2
+- Work: (1) a sketch of the panel is shown for approval from the introduction section "Window Switcher interaction" and DW-Q2 is settled; (2) only after the sketch is approved, replace the 3x3 grid overlay by the small panel next to the cursor (buttons per display, layout thumbnails), keeping drag detection and placement; (3) update the settings that limited the tiles; (4) extend the end-to-end drag test for the panel.
+- Acceptance: dragging a window shows the panel next to the cursor on the display where the cursor is; dropping on a display button sends the window there; dropping on a layout thumbnail places it in that layout on the chosen display; the panel never exists when no drag is active and never blocks clicks.
+- Verify: end-to-end drag test with real mouse input, and a two-display run when a two-display machine is available.
+- Source: DW-D14 (the interaction) and DW-D15 (sketch before code).
+
+## Bug list from the rc.2 trial
+
+Collected from the rc.2 trial; empty until the list arrives. Each bug: what happened, what was expected, display setup. The list is turned into phases or fixes.
+
 ## Backlog (v0.2)
 
 - Swap apps between two displays.

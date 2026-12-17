@@ -26,6 +26,9 @@ code_ref: "fcffab3"
 | DW-D11 | How each quick panel action is carried out | closed | DW-D10 |
 | DW-D12 | Cursor lock rectangle, release paths and shake detection | closed | DW-D11 |
 | DW-D13 | Brand signature, assets and tray icon | closed | DW-D6 |
+| DW-D14 | Window Switcher interaction: small panel next to the cursor | closed | DW-D7, DW-D8, DW-Q2 |
+| DW-D15 | Lesson: interaction specs need a sketch approved before code | closed | DW-D14 |
+| DW-Q2 | Window Switcher panel details left open | open | DW-D14 |
 
 ## Closed decisions
 
@@ -132,6 +135,26 @@ code_ref: "fcffab3"
 - Why: a consumer-facing tray tool is read in seconds, so a calm layout with a strong headline and simple product scenes tells what it does fastest [agent]. One accent keeps the mark readable at tray size and the pictures consistent in both themes [agent]. Drawing the icon in code keeps the build unchanged [agent]. Copying the images into `docs/assets/` costs about 0.5 MB and avoids broken images on a hosted page [agent].
 - Rejected: a technical-drawing look with grid lines and cut corners (too niche for the audience) [user]. A coral accent with a ring mark and a split layout, and a blue accent with a four-quarter mark and a headline over a wide scene (both were drafted as sketches; the teal split-screen direction was chosen) [user]. An ICO resource for the executable (needs a build step or a new tool; kept as an open item) [agent].
 - Not covered: the executable's own icon, the images and the landing page on a hosting site and on a phone, the tray icon on a real taskbar, and the landing page speed and accessibility scores.
+### DW-D14: The Window Switcher is a small panel next to the cursor, not a full-screen grid
+
+- Decision: while a window is dragged, a small panel appears next to the cursor, close to the dragged window. Top row: one button per display (1, 2, ...) that sends the window to that display. Bottom row: layout thumbnails (four quarters, left half, right half, top half, bottom half); dropping on one places the window in that layout on the chosen display. No full-screen overlay and no 3x3 zone grid. Stated on 2026-12-18 with a reference picture [user].
+- Why: a trial of 0.1.0-rc.2 showed that the full-screen grid is not the intended interaction [user].
+- What breaks if ignored: the core feature keeps a different interaction from the one wanted, and Phase 2 code (3x3 tiles, per-display layered window covering the work area) stays as shipped.
+- Rejected: the full-screen 3x3 grid built in Phase 2 - it was not wanted [user].
+- Scope: DW-D8 (native layered window, no egui for the overlay) stays valid as the drawing approach for the small panel unless the sketch review shows otherwise; the tile model, `displaywise-platform::targets` 3x3 zones and the settings that limit tiles change with the rework (roadmap Phase 8). A sketch is approved before any code [user]. The rc.2 release stays as it is for now [user].
+
+### DW-D15: Lesson - an interaction spec needs a sketch approved before code
+
+- Mistake: the introduction said "an overlay shows one tile per display with half and quarter targets" with no mockup; it was read as a full-screen zone overlay and built that way, and the result was first seen in rc.2.
+- Why it looked reasonable: the sentence was literally satisfied by a grid of tiles; nothing in the pack said how large the overlay was or where it appeared [agent].
+- Second cause: during Phase 2 a helper from another vendor showed exactly the intended small panel under the cursor and was treated as interference (see the Third-party helpers note in `displaywise.roadmap.md` Phase 2) instead of as a hint to the intended interaction [agent].
+- Fix: DW-D14 states the interaction with a sketch; from now on any feature with a visual interaction gets a sketch in the introduction and approval of that sketch before code. Behaviour seen in other software while testing is raised as a question, never filed as noise.
 ## Open questions
 
 None.
+
+### DW-Q2: Which details of the Window Switcher panel are still open?
+
+- Context: the reference picture shows the panel; the pack records only what was described in words (DW-D14).
+- Questions: (1) when a layout thumbnail is used and no display button was chosen, which display is used (the display of the cursor, or of the window before the drag)? (2) is there a full-screen thumbnail, or is full screen reached only through a display button? (3) what does a drop on a display button alone do: keep the size and centre it, keep the relative position, or fill the display? (4) is the exact thumbnail set 4 quarters + left/right + top/bottom, and in what order? (5) how does the panel behave with one display: still show the layout row with a single button? (6) which side of the cursor does it open on, and what happens near a display edge?
+- Recommendation: (1) display of the cursor; (2) no full-screen thumbnail, a drop on a display button maximizes nothing and keeps size; (3) keep size, keep the relative position on the new display; (4) as listed, quarters first; (5) show the single button for consistency; (6) below and right of the cursor, flip when it would leave the display. To be settled on the sketch review.
