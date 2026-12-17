@@ -1090,10 +1090,12 @@ impl Rig {
         let frame_now = win.visible();
         let want_top = (frame_now.top
             - displaywise_platform::geometry::logical_to_physical(model::OVERLAP, dpi))
-        .max(work.top);
+        .max(
+            work.top + displaywise_platform::geometry::logical_to_physical(model::TOP_MARGIN, dpi),
+        );
         // The panel is built on the first frame that showed a move; the window may have moved a few pixels since.
         let tolerance = if maximized { 40 } else { 8 };
-        let anchored = (card_top - want_top).abs() <= tolerance || card_top == work.top;
+        let anchored = (card_top - want_top).abs() <= tolerance;
         let centred = ((card_left + card_right) / 2 - (frame_now.left + frame_now.right) / 2).abs()
             <= tolerance
             || card_left == work.left
