@@ -1,53 +1,36 @@
-// Theme switch for rendered illustrations: ?theme=dark selects the dark tokens in the stylesheet.
 document.documentElement.dataset.theme = new URLSearchParams(location.search).get("theme") === "dark" ? "dark" : "light";
 
-// The DisplayWise mark as one sprite, so it follows the theme tokens: <svg><use href="#mark"/></svg>.
-// Drawing: a display bezel, a placed tile with one cut corner on its left half, the cursor ring on its right half, a stand.
-document.addEventListener("DOMContentLoaded", () => {
-  const sprite = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  sprite.setAttribute("width", "0");
-  sprite.setAttribute("height", "0");
-  sprite.style.position = "absolute";
-  sprite.innerHTML = `<symbol id="mark" viewBox="0 0 64 64">
-    <rect x="4" y="8" width="56" height="40" fill="none" stroke="var(--ink)" stroke-width="5"/>
-    <polygon points="10,14 30,14 30,36 24,42 10,42" fill="var(--tile)"/>
-    <circle cx="43" cy="28" r="7" fill="none" stroke="var(--ring)" stroke-width="4"/>
-    <circle cx="43" cy="28" r="2" fill="var(--ring)"/>
-    <rect x="24" y="52" width="16" height="4" fill="var(--ink)"/>
-  </symbol>`;
-  document.body.prepend(sprite);
-});
+// The mark: a rounded square with two side-by-side panes, the right one dimmed.
+const MARK = `<rect width="64" height="64" rx="16" fill="var(--accent)"/><rect x="13" y="13" width="17" height="38" rx="6" fill="var(--on-accent)"/><rect x="34" y="13" width="17" height="38" rx="6" fill="var(--on-accent)" opacity=".55"/>`;
 
-// Helpers shared by the source pages. Each returns an SVG string.
 const DW = {
-  // A display: bezel, screen, faint 3x3 hit grid. (x, y) top left, size w x h, optional stand.
-  display(x, y, w, h, o = {}) {
-    const g = o.grid === false ? "" :
-      `<path class="gridl" d="M${x + w / 3} ${y}V${y + h}M${x + 2 * w / 3} ${y}V${y + h}M${x} ${y + h / 3}H${x + w}M${x} ${y + 2 * h / 3}H${x + w}"/>`;
-    const stand = o.stand === false ? "" :
-      `<rect class="stand" x="${x + w / 2 - 28}" y="${y + h + 3}" width="56" height="7"/><rect class="stand" x="${x + w / 2 - 6}" y="${y + h}" width="12" height="4"/>`;
-    return `<rect class="bez" x="${x}" y="${y}" width="${w}" height="${h}"/>${g}${stand}`;
+  mark(size) { return `<svg width="${size}" height="${size}" viewBox="0 0 64 64" style="display:block;flex:none">${MARK}</svg>`; },
+  cursor(l, t, k = 1) {
+    return `<svg class="cur" style="left:${l}px;top:${t}px" width="${22 * k}" height="${30 * k}" viewBox="0 0 18 26"><path d="M0 0L0 22L6 17L10 26L14 24L10 15L18 15Z" fill="#14161a" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/></svg>`;
   },
-  // A tile with the cut corner (bottom right). cls: tile | tile-ghost
-  tile(x, y, w, h, cls = "tile", cut = 12) {
-    return `<polygon class="${cls}" points="${x},${y} ${x + w},${y} ${x + w},${y + h - cut} ${x + w - cut},${y + h} ${x},${y + h}"/>`;
+  tile(l, t, w, h, hot, tag) { return `<div class="tile${hot ? " hot" : ""}" style="left:${l}px;top:${t}px;width:${w}px;height:${h}px">${tag ? `<div class="tag">${tag}</div>` : ""}</div>`; },
+  win(l, t, w, h, title, kind) {
+    const lines = kind === "code"
+      ? [60, 82, 48, 74, 40, 66].map((p) => `<div class="ln" style="width:${p}%"></div>`).join("")
+      : kind === "term"
+        ? [50, 70, 38, 58].map((p) => `<div class="ln" style="width:${p}%"></div>`).join("")
+        : `<div class="ln" style="width:55%"></div><div class="ln" style="width:80%"></div><div class="blk"></div><div class="ln" style="width:65%"></div>`;
+    return `<div class="win ${kind || ""}" style="left:${l}px;top:${t}px;width:${w}px;height:${h}px"><div class="bar"><i></i><i></i><i></i><span>${title || ""}</span></div>${lines}</div>`;
   },
-  tileOutline(x, y, w, h, cut = 12) {
-    return `<polygon class="tile-line" points="${x},${y} ${x + w},${y} ${x + w},${y + h - cut} ${x + w - cut},${y + h} ${x},${y + h}"/>`;
+  taskbar() {
+    const icons = [0, 1, 2, 3, 4].map((i) => `<div class="ic" style="left:${330 + i * 36}px"></div>`).join("");
+    return `<div class="tb">${icons}<div class="tray"><b></b><b></b>${DW.mark(20)}</div></div>`;
   },
-  cursor(x, y, s = 1) {
-    return `<path class="cur" transform="translate(${x} ${y}) scale(${s})" d="M0 0 L0 26 L7 20 L12 31 L17 29 L12 18 L21 18 Z"/>`;
+  // A desktop at (x, y), scale s. `inner` is the HTML inside it.
+  desk(x, y, s, inner, cls = "") {
+    return `<div class="scene ${cls}" style="left:${x}px;top:${y}px;transform:scale(${s})">${inner}${DW.taskbar()}</div>`;
   },
-  arrow(x1, y1, x2, y2) {
-    const a = Math.atan2(y2 - y1, x2 - x1), s = 11;
-    const p = (da, r) => `${x2 - r * Math.cos(a + da)},${y2 - r * Math.sin(a + da)}`;
-    return `<path class="arrow" d="M${x1} ${y1}L${x2 - 6 * Math.cos(a)} ${y2 - 6 * Math.sin(a)}"/>` +
-      `<polygon class="arrowhead" points="${x2},${y2} ${p(0.45, s + 3)} ${p(-0.45, s + 3)}"/>`;
-  },
-  text(x, y, s, cls = "lbl", anchor = "start") {
-    return `<text class="${cls}" x="${x}" y="${y}" text-anchor="${anchor}">${s}</text>`;
-  },
-  svg(w, h, inner) {
-    return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${inner}</svg>`;
+  switcher(x, y, s) {
+    return DW.desk(x, y, s,
+      DW.tile(14, 14, 380, 406, true, "Left half") + DW.tile(406, 14, 380, 197) + DW.tile(406, 223, 380, 197) +
+      DW.win(250, 140, 340, 230, "", "app") + DW.cursor(470, 146));
   },
 };
+document.addEventListener("DOMContentLoaded", () => {
+  document.querySelectorAll("[data-js]").forEach((el) => { el.outerHTML = new Function("DW", "return " + el.dataset.js)(DW); });
+});
