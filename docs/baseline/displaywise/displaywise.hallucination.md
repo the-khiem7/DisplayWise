@@ -28,7 +28,7 @@ code_ref: "fcffab3"
 | DW-D13 | Brand signature, assets and tray icon | closed | DW-D6 |
 | DW-D14 | Window Switcher interaction: small panel next to the cursor | closed | DW-D7, DW-D8, DW-Q2 |
 | DW-D15 | Lesson: interaction specs need a sketch approved before code | closed | DW-D14 |
-| DW-D16 | Window Switcher priority: layout boxes first, display buttons later | closed | DW-D14, DW-Q2 |
+| DW-D16 | Window Switcher: layout boxes are the core; the panel works with one and two displays | closed | DW-D14, DW-Q2 |
 | DW-Q2 | Window Switcher panel details left open | open | DW-D14, DW-D16 |
 
 ## Closed decisions
@@ -156,6 +156,7 @@ code_ref: "fcffab3"
 - Why: snapping a dragged window into a layout is the daily pain point; moving between displays matters only with two or more displays [user].
 - What breaks if ignored: Phase 8 waits on multi-display work and a two-display machine before the core feature reaches the user.
 - Answers DW-Q2 part (5) for now: with one display, the panel shows the layout boxes only.
+- Update 2026-12-18: the display buttons are needed now, not later; the panel must work with two displays from the first build. Shape: a top part with one button per display (1, 2) and below it a row of layout boxes (quarters, left and right halves, top and bottom halves). While a window is dragged, every display shows a large number badge in its lower-left corner, the same number as on its button. The panel is attached to the top edge of the dragged window, not placed at a fixed offset from the cursor. There is no full-screen tile. With one display the panel shows only the layout row and no badge.
 
 ## Open questions
 
