@@ -6,6 +6,9 @@
 //! [`capture`], starting and placing a group in [`launch`].
 
 pub mod capture;
+#[cfg(test)]
+mod fake;
+pub mod launch;
 
 use displaywise_platform::geometry::PxRect;
 use displaywise_platform::DisplayInfo;
