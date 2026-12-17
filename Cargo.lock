@@ -807,7 +807,7 @@ dependencies = [
 
 [[package]]
 name = "displaywise"
-version = "0.1.0-rc.2"
+version = "0.1.0-rc.3"
 dependencies = [
  "dirs",
  "displaywise-platform",
@@ -823,7 +823,7 @@ dependencies = [
 
 [[package]]
 name = "displaywise-platform"
-version = "0.1.0-rc.2"
+version = "0.1.0-rc.3"
 dependencies = [
  "png",
  "thiserror 2.0.21",

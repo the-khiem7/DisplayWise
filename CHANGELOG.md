@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0-rc.3] - 2026-12-17
+
+### Changed
+
+- Window switcher: the full-screen grid of tiles is replaced by a small drag panel. When a window starts to move, a panel appears at its top edge with a row of three layout boxes (four quarters, left or right half, top or bottom half). The box under the cursor lights up and a drop on it places the window there. With two or more displays the panel also has a button per display, every display shows its number in the lower left corner, hovering a button aims the layouts at that display and a drop on a button moves the window there with its size and position kept. A drop outside the panel leaves the window, Esc cancels, and nothing is shown for a click or a resize. The panel follows the Windows light or dark mode.
+- Configuration file layout version 5. The halves and quarters options of the switcher are gone; older files still load and the two keys are ignored.
+- README, pictures and landing page show the new panel.
+
 ## [0.1.0-rc.2] - 2026-12-17
 
 ### Added
