@@ -53,4 +53,28 @@ impl Platform for StubPlatform {
     fn launch(&self, _exe: &std::path::Path, _args: &[String]) -> Result<u32> {
         Err(PlatformError::Unsupported)
     }
+
+    fn toggle_show_desktop(&self) -> Result<()> {
+        Err(PlatformError::Unsupported)
+    }
+
+    fn mic_muted(&self) -> Result<bool> {
+        Err(PlatformError::Unsupported)
+    }
+
+    fn set_mic_muted(&self, _muted: bool) -> Result<()> {
+        Err(PlatformError::Unsupported)
+    }
+
+    fn set_projection(&self, _mode: crate::ProjectionMode) -> Result<()> {
+        Err(PlatformError::Unsupported)
+    }
+
+    fn screenshot(&self, _area: PxRect, _dir: &std::path::Path) -> Result<std::path::PathBuf> {
+        Err(PlatformError::Unsupported)
+    }
+
+    fn open_screen_recorder(&self) -> Result<()> {
+        Err(PlatformError::Unsupported)
+    }
 }

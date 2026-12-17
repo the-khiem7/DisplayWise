@@ -210,4 +210,28 @@ impl Platform for WindowsPlatform {
     fn launch(&self, exe: &std::path::Path, args: &[String]) -> Result<u32> {
         windows_apps::launch(exe, args)
     }
+
+    fn toggle_show_desktop(&self) -> Result<()> {
+        crate::windows_actions::toggle_show_desktop()
+    }
+
+    fn mic_muted(&self) -> Result<bool> {
+        crate::windows_actions::mic_muted()
+    }
+
+    fn set_mic_muted(&self, muted: bool) -> Result<()> {
+        crate::windows_actions::set_mic_muted(muted)
+    }
+
+    fn set_projection(&self, mode: crate::ProjectionMode) -> Result<()> {
+        crate::windows_actions::set_projection(mode)
+    }
+
+    fn screenshot(&self, area: PxRect, dir: &std::path::Path) -> Result<std::path::PathBuf> {
+        crate::windows_actions::screenshot(area, dir)
+    }
+
+    fn open_screen_recorder(&self) -> Result<()> {
+        crate::windows_actions::open_screen_recorder()
+    }
 }

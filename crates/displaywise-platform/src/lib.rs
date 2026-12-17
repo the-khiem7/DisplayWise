@@ -9,15 +9,24 @@ use std::sync::mpsc::Receiver;
 pub use apps::WindowInfo;
 pub use drag::{DragEvent, DragWatch, WindowId};
 use geometry::PxRect;
+pub use projection::ProjectionMode;
 
 pub mod apps;
+pub mod capture;
 pub mod cmdline;
 pub mod drag;
 pub mod geometry;
+pub mod hotkey;
+pub mod panel_layout;
+pub mod projection;
 pub mod targets;
 
 #[cfg(windows)]
 pub mod overlay;
+#[cfg(windows)]
+pub mod panel_host;
+#[cfg(windows)]
+mod windows_actions;
 #[cfg(windows)]
 mod windows_apps;
 #[cfg(windows)]
@@ -44,6 +53,9 @@ pub enum PlatformError {
     /// An operating system call failed.
     #[error("{0}")]
     Os(String),
+    /// There is no device for the request, for example no microphone.
+    #[error("no device found")]
+    NoDevice,
 }
 
 /// Result type of the platform layer.
@@ -114,6 +126,19 @@ pub trait Platform: Send + Sync {
     /// Starts a program without elevation and without a shell and returns its
     /// process id. The arguments are quoted, never interpreted.
     fn launch(&self, exe: &Path, args: &[String]) -> Result<u32>;
+    /// Minimizes the windows of the desktop, or brings them back when they were minimized this way.
+    /// Uses the shell, sends no key input.
+    fn toggle_show_desktop(&self) -> Result<()>;
+    /// True when the default microphone is muted. NoDevice when there is none.
+    fn mic_muted(&self) -> Result<bool>;
+    /// Mutes or unmutes the default microphone.
+    fn set_mic_muted(&self, muted: bool) -> Result<()>;
+    /// Opens the operating system display switch with the given mode. This changes how the displays are used.
+    fn set_projection(&self, mode: ProjectionMode) -> Result<()>;
+    /// Saves the pixels of rea (physical pixels of the virtual desktop) as a PNG file in dir, creating dir when needed, and returns the file path. Nothing is copied to the clipboard.
+    fn screenshot(&self, area: PxRect, dir: &Path) -> Result<std::path::PathBuf>;
+    /// Opens the operating system screen recording tool. It cannot be stopped from here.
+    fn open_screen_recorder(&self) -> Result<()>;
 }
 
 /// Returns the implementation for the operating system this build targets.
