@@ -4,7 +4,7 @@ pack: "displaywise"
 document: "introduction"
 status: "active"
 updated: "2026-12-17"
-code_ref: "b684fa3"
+code_ref: "344cdcc"
 ---
 
 # DisplayWise - Introduction
@@ -51,7 +51,17 @@ Planned after MVP (v0.2): swap apps between two displays, synced brightness acro
 - Indie, non-commercial project: no pricing, accounts, telemetry or cloud services.
 - Nothing is pushed or published to GitHub without the owner's explicit go.
 
+## Using app groups
+
+1. Open the apps you want in a group and arrange them on your displays.
+2. Open the settings window from the tray icon, choose `New group from open windows...`, tick the windows, name the group and create it.
+3. Start the group from its `Launch` button in the settings window, or from the tray menu under `Launch group`. Each app is started, its window is waited for (15 seconds by default, adjustable) and placed where it was saved. The settings window lists the result of every app: placed, placed on the primary display because the saved display is missing, timed out, or launch failed.
+4. Rename or delete a group, remove an app from it, or move an app to another display in the same section. The number of groups is not limited.
+
+Apps that run as administrator, and packaged apps shown through the application frame host, cannot be saved. When an app's arguments cannot be read, only its path is saved.
+
 ## Current truth
 
 - Phase 1 (scaffold) is done: tray icon, settings window, TOML config, autostart. Phase 2 (Window Switcher) is implemented: drag detection, per-display overlay with tiles, placement on drop, and settings to turn it off or limit the tiles; an end-to-end drag test with real mouse input passes on one display. The runs on two displays (overlay on every display, display left of or above the primary, mixed scale, drop outside every tile) wait for a two-display machine.
+- Phase 3 (App Groups) is done: open windows can be saved as a named group (executable, arguments, display, rectangle, normal or maximized), and a group starts its apps again and places each window, from the settings window or from the tray menu. An end-to-end test with its own test windows passes on one display; the two-display cases wait for a two-display machine (`docs/spikes/app-groups-e2e.md`).
 - Branding, README and landing page are not started; they are produced in the execution flow (`displaywise.roadmap.md` Phase 6).

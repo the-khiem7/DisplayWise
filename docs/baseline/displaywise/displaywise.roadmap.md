@@ -4,7 +4,7 @@ pack: "displaywise"
 document: "roadmap"
 status: "active"
 updated: "2026-12-17"
-code_ref: "b684fa3"
+code_ref: "344cdcc"
 ---
 
 # DisplayWise - Roadmap
@@ -15,7 +15,7 @@ code_ref: "b684fa3"
 |---|---|---|
 | Phase 1 | Project scaffold | done |
 | Phase 2 | Window Switcher overlay | done |
-| Phase 3 | App Groups | planned |
+| Phase 3 | App Groups | done |
 | Phase 4 | Quick Panel | planned |
 | Phase 5 | Cursor tools | planned |
 | Phase 6 | Brand, README and landing | planned |
@@ -63,6 +63,19 @@ Execution: phases run in order and every step ends with its own commit. Nothing 
 - Depends on: Phase 1
 - Work: capture open top-level windows (exe path, args when available, display, rect) into a named group; relaunch a group and place each window when it appears; edit/delete groups in settings; no group limit.
 - Acceptance: a saved group of three apps relaunches and lands on the saved displays and positions.
+- Status note: implemented and verified on one display. The model and its storage (`displaywise::groups`, `[[groups]]` in the configuration file, version 2), capture of open windows, relaunch with placement, the settings section and the tray entries are in place. An end-to-end test (`crates/displaywise/src/groups/e2e.rs`, ignored by default; results in `docs/spikes/app-groups-e2e.md`) starts a group of three windows of a test program from this repository and checks each one lands on its saved rectangle within 1 px, then captures them back; two full runs passed all 5 cases. The decisions are recorded as DW-D9.
+- Waiting for a two-display machine (pure-logic tests cover the arithmetic):
+  - a group whose windows sit on two displays, including a display left of or above the primary one;
+  - a launch onto a display with another scale than the primary one;
+  - the settings list with more than one display (change of the display of an entry).
+- Not verified with real third-party programs on purpose (tests start only the test program): hand-off to a running instance, splash windows, programs that restore their own position.
+- Technical notes:
+  - Storage: each entry keeps the executable path, the arguments, the show state (normal or maximized), the display (device name, with list position and size as hints), the effective DPI at capture time and the rectangle in physical pixels relative to the top left corner of the display work area. Window titles are not stored. Old files load through serde defaults and are saved as version 2.
+  - Capture: `EnumWindows` lists visible, top-level windows that are not cloaked, tool windows, minimized, owned by another window, titleless or owned by this process; the executable comes from `QueryFullProcessImageNameW`, the arguments from the command line in the process environment block (`NtQueryInformationProcess`, `ReadProcessMemory`), the rectangle from `DWMWA_EXTENDED_FRAME_BOUNDS`. The user picks windows with a filter; capturing all is the filter that accepts every window. A window whose executable cannot be read (an elevated or protected process) or that is hosted by `ApplicationFrameHost.exe` cannot be saved and is not offered. When the command line cannot be read, only the path is saved.
+  - Start: `CreateProcessW` with the executable as application name and a command line built with the `CommandLineToArgvW` quoting rules, no shell, no elevation (a program that needs administrator rights reports a launch failure), working folder set to the program folder.
+  - Matching: all entries start first. Each poll (100 ms) matches, in this order, a window of the started process, then a new window of the same executable, and after 3 s also a window of the same executable that was open before (a program that hands its work to a running instance). Windows already given to an entry are skipped, and process matches of all entries come before name matches, so an entry that shows no window cannot take the window of another entry with the same program. Each entry has its own timeout (default 15 s, `app_groups.launch_timeout_secs`).
+  - Placement: the saved display is found by device name; a missing display falls back to the primary display and is reported as `DisplayMissing`. The saved offset and size are scaled by the ratio of the display DPI to the saved DPI, then clamped inside the work area (at least 100 px each way). The Phase 2 placement code moves the window (restore from maximized first, two passes for DPI changes); a maximized entry is placed on its display and then maximized. Half a second after the first placement the window is looked at once more and placed again if the program moved it.
+  - Limits: a window that is maximized at capture time is saved with the maximized frame, so its restored size after leaving the maximized state is the system default; a program that shows a splash window before its main window gets the splash window placed; tray launches show no result list (the settings window shows the last result); packaged apps hosted by `ApplicationFrameHost.exe` are not supported.
 
 ## Phase 4: Quick Panel
 
@@ -105,4 +118,4 @@ Execution: phases run in order and every step ends with its own commit. Nothing 
 
 ## Next action
 
-Build Phase 3 (App Groups): group model and config, window capture, relaunch with placement, settings and tray entries, and an end-to-end test with own test windows. The two-display checks of Phase 1 and Phase 2 stay on the waiting list until a two-display machine is available.
+Start Phase 4 (Quick Panel). The two-display checks of Phases 1, 2 and 3 stay on the waiting list until a two-display machine is available.

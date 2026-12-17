@@ -4,7 +4,7 @@ pack: "displaywise"
 document: "hallucination"
 status: "active"
 updated: "2026-12-17"
-code_ref: "b684fa3"
+code_ref: "344cdcc"
 ---
 
 # DisplayWise - Decisions and open questions
@@ -21,6 +21,7 @@ code_ref: "b684fa3"
 | DW-D6 | Product identity and references to other products | closed | DW-D4 |
 | DW-D7 | MVP v0.1 feature scope | closed | DW-D2 |
 | DW-D8 | Drag overlay window approach (was DW-Q1) | closed | DW-D5 |
+| DW-D9 | App group storage and relaunch rules | closed | DW-D7 |
 
 ## Closed decisions
 
@@ -72,6 +73,13 @@ code_ref: "b684fa3"
 - Why: on Windows 11 build 10.0.22631 (one 1920x1080 display at 114 percent scale, glow renderer, eframe 0.38.1), an eframe viewport with passthrough stayed click-through and topmost but rendered its empty area opaque black, carried WS_EX_APPWINDOW without WS_EX_NOACTIVATE or WS_EX_TOOLWINDOW, and could not make only tiles hittable. The native window passed every probe: rect equal to the monitor rect, 90/255 alpha tint over the desktop, HTTRANSPARENT when idle, foreground unchanged, no taskbar entry, above normal windows, and a 55 microsecond switch to tile hits [agent]. Evidence: `docs/spikes/overlay-approach.md`.
 - Rejected: option (a), eframe viewport with Win32 extended styles - failed transparency and per-tile hit testing on the test machine [agent].
 - Not covered: secondary and mixed-DPI displays (single display only) and the wgpu renderer for egui; mixed-DPI stays open in Phase 2; the end-to-end drag test (`docs/spikes/switcher-e2e.md`) confirmed the overlay and placement on one display only.
+
+### DW-D9: Store app groups in the configuration file and relaunch them with fixed rules
+
+- Decision: groups live in `config.toml` (layout version 2). An entry keeps the executable path, the arguments, the show state, the display identity (device name) and the rectangle in physical pixels relative to the work area of that display, with the DPI of the display at capture time. Window titles are not stored. A group starts every entry without a shell and without elevation, finds each window (started process, then a new window of the same executable, then after 3 s an already open window of that executable), and places it with the Phase 2 placement code. A missing display falls back to the primary display; the rectangle is scaled by the DPI ratio and clamped inside the work area; a maximized entry is placed on its display and then maximized. Each entry waits 15 s by default, configurable. Settled while building Phase 3 on 2026-12-17.
+- Why: one file keeps groups next to the other settings and survives edits by hand [agent]. A device name is the only display identity `EnumDisplayMonitors` gives without extra queries [agent]. Physical pixels relative to the work area stay valid when the taskbar moves or the display origin changes [agent]. Titles change from moment to moment and can hold private text, so they are not saved [agent].
+- Rejected: `ShellExecute` or a shell command line - arguments would be interpreted by a shell [agent]. WMI for command lines - slower and heavier than reading the process environment block, which works for processes of the same user [agent]. Matching by window title - titles change [agent].
+- Not covered: two-display runs and relaunching third-party programs (see `docs/spikes/app-groups-e2e.md`).
 
 ## Open questions
 

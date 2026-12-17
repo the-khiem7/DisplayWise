@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Drag detection for normal top-level windows, placement that restores maximized windows and ignores invisible window borders, and per-display work area and DPI in the display list.
 - Settings to turn the switcher off and to turn halves and quarters on or off.
 
+- App groups: save open windows (program, arguments, display, position, maximized or not) as a named group, start the whole group again and place each window; groups are listed, renamed, edited and deleted in the settings window and can be launched from the tray menu. There is no limit on the number of groups.
+- Platform layer: list open application windows with their program and arguments, start a program without a shell or elevation, and maximize a window.
+- Configuration file layout version 2 with `[app_groups]` and `[[groups]]`; version 1 files load unchanged.
+
 ### Fixed
 
 - Window switcher: dragging a maximized window now shows the overlay and places the window; before, the restore at the start of the drag was taken for a resize.
