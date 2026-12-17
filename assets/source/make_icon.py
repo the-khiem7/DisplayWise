@@ -8,7 +8,7 @@ import io
 import struct
 from PIL import Image, ImageDraw
 
-SIZES = [16, 24, 32, 48, 256]
+SIZES = [16, 24, 32, 48, 64, 128, 256]
 TEAL = (10, 127, 112, 255)
 
 
