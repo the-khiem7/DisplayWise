@@ -16,42 +16,31 @@ use std::sync::{Arc, Mutex};
 use tray_icon::menu::{CheckMenuItem, Menu, MenuEvent, MenuId, MenuItem, Submenu};
 use tray_icon::{Icon, TrayIcon, TrayIconBuilder};
 
-/// Colour of the brand mark at a point of its 64 by 64 drawing, on a graphite plate.
-/// The mark: a display bezel, a placed tile with one cut corner and the cursor ring.
-fn mark_sample(u: f32, v: f32) -> Option<[u8; 3]> {
-    const INK: [u8; 3] = [0xec, 0xe8, 0xdf];
-    const TILE: [u8; 3] = [0x3d, 0xb7, 0xa6];
-    const RING: [u8; 3] = [0xff, 0x6b, 0x4a];
-    const PLATE: [u8; 3] = [0x11, 0x17, 0x1a];
-    // Plate with rounded corners.
-    let (cx, cy) = ((u - 32.0).abs() - 22.0, (v - 32.0).abs() - 22.0);
-    let inside = cx.max(0.0).hypot(cy.max(0.0)) <= 10.0
-        || (cx <= 0.0 && cy <= 10.0)
-        || (cy <= 0.0 && cx <= 10.0);
-    if !(0.0..=64.0).contains(&u) || !(0.0..=64.0).contains(&v) || !inside {
-        return None;
-    }
-    // Scale the mark inside the plate.
-    let (u, v) = ((u - 32.0) / 0.88 + 32.0, (v - 32.0) / 0.88 + 32.0 + 1.0);
-    let d = ((u - 43.0).powi(2) + (v - 28.0).powi(2)).sqrt();
-    if d <= 2.0 || (5.0..=9.0).contains(&d) {
-        return Some(RING);
-    }
-    // The tile: a rectangle with the bottom right corner cut at 45 degrees.
-    if (10.0..=30.0).contains(&u) && (14.0..=42.0).contains(&v) && (u - 30.0) + (v - 42.0) <= -6.0 {
-        return Some(TILE);
-    }
-    let in_outer = (1.5..=62.5).contains(&u) && (5.5..=50.5).contains(&v);
-    let in_inner = (6.5..=57.5).contains(&u) && (10.5..=45.5).contains(&v);
-    if in_outer && !in_inner {
-        return Some(INK);
-    }
-    if (24.0..=40.0).contains(&u) && (52.0..=56.0).contains(&v) {
-        return Some(INK);
-    }
-    Some(PLATE)
+/// True when (u, v) lies inside the rounded rectangle at (x, y) of size w by h with corner radius r.
+fn in_round_rect(u: f32, v: f32, x: f32, y: f32, w: f32, h: f32, r: f32) -> bool {
+    let (cx, cy) = (x + w / 2.0, y + h / 2.0);
+    let dx = (u - cx).abs() - (w / 2.0 - r);
+    let dy = (v - cy).abs() - (h / 2.0 - r);
+    dx.max(0.0).hypot(dy.max(0.0)) <= r && dx <= r && dy <= r
 }
 
+/// Colour of the brand mark at a point of its 64 by 64 drawing: a teal rounded square with two
+/// side-by-side panes, the right one dimmed. `None` is outside the square.
+fn mark_sample(u: f32, v: f32) -> Option<[u8; 4]> {
+    const TEAL: [u8; 3] = [0x0a, 0x7f, 0x70];
+    if !in_round_rect(u, v, 0.0, 0.0, 64.0, 64.0, 16.0) {
+        return None;
+    }
+    if in_round_rect(u, v, 13.0, 13.0, 17.0, 38.0, 6.0) {
+        return Some([0xff, 0xff, 0xff, 255]);
+    }
+    if in_round_rect(u, v, 34.0, 13.0, 17.0, 38.0, 6.0) {
+        // White at 55 percent over the teal.
+        let mix = |c: u8| (c as f32 * 0.45 + 255.0 * 0.55) as u8;
+        return Some([mix(TEAL[0]), mix(TEAL[1]), mix(TEAL[2]), 255]);
+    }
+    Some([TEAL[0], TEAL[1], TEAL[2], 255])
+}
 /// The mark as RGBA pixels, drawn with 4 by 4 samples per pixel so the edges are smooth.
 fn mark_rgba(size: u32) -> Vec<u8> {
     const N: u32 = 4;
@@ -87,7 +76,7 @@ fn mark_rgba(size: u32) -> Vec<u8> {
     rgba
 }
 
-/// Builds the tray icon from the brand mark.
+/// Builds the tray icon from the brand mark (teal rounded square, two panes).
 fn tray_icon_image() -> Icon {
     const SIZE: u32 = 32;
     Icon::from_rgba(mark_rgba(SIZE), SIZE, SIZE).expect("icon buffer matches its size")
@@ -543,19 +532,52 @@ impl eframe::App for DisplayWiseApp {
 mod mark_tests {
     use super::mark_rgba;
 
+    fn pixel(px: &[u8], size: usize, x: usize, y: usize) -> [u8; 4] {
+        let o = (y * size + x) * 4;
+        [px[o], px[o + 1], px[o + 2], px[o + 3]]
+    }
+
+    /// At both tray sizes the corners are transparent, the left pane is white, the right pane is a
+    /// lighter teal and the gap between the panes is teal at 32 px and a blend of both panes at 16 px.
     #[test]
-    fn mark_has_transparent_corners_and_visible_tile_and_ring() {
-        let px = mark_rgba(32);
-        let at = |x: usize, y: usize| &px[(y * 32 + x) * 4..(y * 32 + x) * 4 + 4];
-        assert_eq!(at(0, 0)[3], 0, "outside the rounded plate");
-        assert_eq!(at(16, 16)[3], 255, "plate centre is opaque");
-        assert!(
-            px.chunks(4).any(|p| p[0] > 0xf0 && p[1] < 0x80),
-            "ring colour present"
-        );
-        assert!(
-            px.chunks(4).any(|p| p[0] < 0x50 && p[1] > 0xa0),
-            "tile colour present"
-        );
+    fn mark_shows_two_panes_on_teal_at_16_and_32_px() {
+        for size in [16usize, 32] {
+            let px = mark_rgba(size as u32);
+            let at = |u: f32, v: f32| {
+                pixel(
+                    &px,
+                    size,
+                    (u / 64.0 * size as f32) as usize,
+                    (v / 64.0 * size as f32) as usize,
+                )
+            };
+            assert_eq!(
+                at(0.5, 0.5)[3],
+                0,
+                "corner is outside the rounded square (size {size})"
+            );
+            assert_eq!(
+                at(21.0, 32.0),
+                [0xff, 0xff, 0xff, 0xff],
+                "left pane is white (size {size})"
+            );
+            let right = at(42.0, 32.0);
+            assert!(
+                right[0] > 0x60 && right[0] < 0xf0 && right[3] == 0xff,
+                "right pane is dimmed (size {size})"
+            );
+            let gap = at(32.0, 32.0);
+            assert!(
+                gap != [0xff, 0xff, 0xff, 0xff],
+                "the gap is not white (size {size})"
+            );
+            if size == 32 {
+                assert_eq!(
+                    gap,
+                    [0x0a, 0x7f, 0x70, 0xff],
+                    "gap between the panes is teal"
+                );
+            }
+        }
     }
 }
