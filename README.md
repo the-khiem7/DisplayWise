@@ -93,7 +93,7 @@ DisplayWise lives in the tray. The tray menu and the settings window reach every
 
 ## Build and run
 
-Requires a stable Rust toolchain on Windows. There is no installer. The release candidate is a portable zip with the executable.
+Requires a stable Rust toolchain on Windows. There is no installer. The release candidate is a single executable, see [Run](#run-the-release-candidate).
 
 ```
 cargo build --release
@@ -102,6 +102,16 @@ cargo test --workspace
 
 The binary is `target/release/displaywise.exe`. Start it and look for the tray icon. To start it with Windows, use the autostart option in the settings window.
 
+## Run the release candidate
+
+The release candidate is one file, `DisplayWise-0.1.0-rc.2-windows-x64.exe`. It needs nothing next to it and has no installer.
+
+- Start: run the file. No window opens at start. Look for the DisplayWise icon in the notification area of the taskbar (it may be under the hidden icons arrow) and open `Settings` from its menu.
+- Settings file: `config.toml` in the `DisplayWise` folder of your roaming application data. It is created at the first start. Delete it to return to the defaults.
+- Autostart: open `Settings` from the tray menu and turn on the autostart option. It writes one value under the current user Run key. Turn the option off to remove it.
+- Quit: right-click the tray icon and choose `Quit`. The cursor lock is released on exit.
+- Check the download: compare the SHA-256 of the file with the one in the `.sha256` file next to it.
+- Known limits: see [Limits and unverified items](#limits-and-unverified-items).
 ## Configuration
 
 Settings live in `config.toml` inside the `DisplayWise` folder of your roaming application data. Most of them can be changed in the settings window.

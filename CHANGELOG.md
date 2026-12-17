@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- The executable has an icon (the split-screen mark at 16, 24, 32, 48 and 256 px) and version information (product name, description, version and licence).
+- The executable has an icon (the split-screen mark at 16, 24, 32, 48, 64, 128 and 256 px) and version information (product name, description, version and licence).
 
 ### Fixed
 
