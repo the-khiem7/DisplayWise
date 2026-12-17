@@ -6,6 +6,8 @@
 //! [`capture`], starting and placing a group in [`launch`].
 
 pub mod capture;
+#[cfg(all(test, windows))]
+mod e2e;
 #[cfg(test)]
 mod fake;
 pub mod launch;

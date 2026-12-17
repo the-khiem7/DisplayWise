@@ -65,6 +65,22 @@ pub struct MatchQuery<'a> {
     pub allow_existing: bool,
 }
 
+/// A window of the started process that did not exist before the launch. A
+/// caller with several entries asks this for all of them before the looser
+/// [match_window], so an entry whose program shows no window cannot take the
+/// window of another entry that uses the same program.
+pub fn match_by_pid(
+    windows: &[WindowInfo],
+    pid: u32,
+    excluded: &[WindowId],
+    existing: &[WindowId],
+) -> Option<WindowId> {
+    windows
+        .iter()
+        .find(|w| w.pid == pid && !excluded.contains(&w.id) && !existing.contains(&w.id))
+        .map(|w| w.id)
+}
+
 /// Picks the window an entry started. Order of preference:
 /// 1. a window of the started process;
 /// 2. a window of the same executable that did not exist before the launch;
@@ -152,6 +168,18 @@ mod tests {
             match_window(&list, &query(20, "editor.exe", &[], &[], false)),
             Some(2)
         );
+    }
+
+    #[test]
+    fn pid_only_match_ignores_other_processes_of_the_same_program() {
+        let list = [
+            win(1, 10, Some("C:\\Apps\\editor.exe")),
+            win(2, 20, Some("C:\\Apps\\editor.exe")),
+        ];
+        assert_eq!(match_by_pid(&list, 20, &[], &[]), Some(2));
+        assert_eq!(match_by_pid(&list, 30, &[], &[]), None);
+        assert_eq!(match_by_pid(&list, 20, &[2], &[]), None);
+        assert_eq!(match_by_pid(&list, 20, &[], &[2]), None);
     }
 
     #[test]

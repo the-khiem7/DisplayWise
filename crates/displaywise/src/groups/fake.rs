@@ -17,6 +17,7 @@ pub struct Script {
     other_process: bool,
     windows: usize,
     moves_once: bool,
+    silent_arg: Option<String>,
 }
 
 impl Script {
@@ -27,7 +28,14 @@ impl Script {
             other_process: false,
             windows: 1,
             moves_once: false,
+            silent_arg: None,
         }
+    }
+
+    /// Opens no window when started with this argument.
+    pub fn silent_with_arg(mut self, arg: &str) -> Self {
+        self.silent_arg = Some(arg.to_owned());
+        self
     }
 
     /// Never opens a window.
@@ -247,7 +255,8 @@ impl Host for FakeHost {
         state.next_pid += 1;
         state.launches.push((k.clone(), args.to_vec(), pid));
         if let Some(script) = state.scripts.get(&k).cloned() {
-            if let Some(ms) = script.appear_ms {
+            let silent = script.silent_arg.as_ref().is_some_and(|a| args.contains(a));
+            if let (Some(ms), false) = (script.appear_ms, silent) {
                 let at_ms = state.clock_ms + ms;
                 state.spawns.push(Spawn {
                     at_ms,

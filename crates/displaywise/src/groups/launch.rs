@@ -5,7 +5,7 @@
 //! a scripted fake and a simulated clock.
 
 use super::{resolve, Entry, Group, ShowState};
-use displaywise_platform::apps::{match_window, MatchQuery};
+use displaywise_platform::apps::{match_by_pid, match_window, MatchQuery};
 use displaywise_platform::geometry::PxRect;
 use displaywise_platform::{DisplayInfo, Platform, WindowId, WindowInfo};
 use std::path::Path;
@@ -234,20 +234,34 @@ pub fn run_group(
         let windows = host.windows().unwrap_or_default();
         let now = host.now();
 
-        let mut still_waiting = Vec::new();
-        for wait in waiting {
+        // Windows of the started processes first, then the looser match by
+        // program name for the entries that are left.
+        let mut matched: Vec<Option<WindowId>> = vec![None; waiting.len()];
+        for (slot, wait) in matched.iter_mut().zip(&waiting) {
+            *slot = match_by_pid(&windows, wait.pid, &claimed, &existing);
+            claimed.extend(*slot);
+        }
+        for (slot, wait) in matched.iter_mut().zip(&waiting) {
+            if slot.is_some() {
+                continue;
+            }
             let entry: &Entry = &group.entries[wait.index];
-            let allow_existing = now.saturating_sub(wait.started) >= options.handoff_grace;
             let query = MatchQuery {
                 pid: wait.pid,
                 exe_name: entry.exe_name(),
                 excluded: &claimed,
                 existing: &existing,
-                allow_existing,
+                allow_existing: now.saturating_sub(wait.started) >= options.handoff_grace,
             };
-            match match_window(&windows, &query) {
+            *slot = match_window(&windows, &query);
+            claimed.extend(*slot);
+        }
+
+        let mut still_waiting = Vec::new();
+        for (wait, found) in waiting.into_iter().zip(matched) {
+            let entry: &Entry = &group.entries[wait.index];
+            match found {
                 Some(id) => {
-                    claimed.push(id);
                     let Some(target) = resolve(entry, &displays) else {
                         finish(
                             &mut results,
@@ -515,6 +529,25 @@ mod tests {
         let placed = host.placed();
         assert_eq!(placed.len(), 2);
         assert_ne!(placed[0].0, placed[1].0);
+    }
+
+    #[test]
+    fn an_entry_without_a_window_does_not_take_the_window_of_another_entry_of_the_same_program() {
+        let host = FakeHost::new(two_displays());
+        host.script(
+            "editor.exe",
+            Script::appear(100).silent_with_arg("--silent"),
+        );
+        let mut silent = entry("editor.exe", "D1", 0, 0, ShowState::Normal);
+        silent.args = vec!["--silent".to_owned()];
+        let g = group(vec![
+            silent,
+            entry("editor.exe", "D1", 300, 300, ShowState::Normal),
+        ]);
+        let options = LaunchOptions::with_timeout_secs(2);
+        let results = run_group(&host, &g, &options, &mut |_, _| {});
+        assert_eq!(results, vec![EntryResult::TimedOut, EntryResult::Placed]);
+        assert_eq!(host.placed()[0].1, PxRect::from_size(300, 300, 600, 400));
     }
 
     #[test]
