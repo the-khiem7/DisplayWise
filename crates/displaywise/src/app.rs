@@ -473,15 +473,14 @@ impl DisplayWiseApp {
         let before = self.config.switcher.clone();
         ui.checkbox(
             &mut self.config.switcher.enabled,
-            "Show tiles while dragging a window",
+            "Show a layout panel while dragging a window",
         );
-        ui.add_enabled_ui(self.config.switcher.enabled, |ui| {
-            ui.checkbox(
-                &mut self.config.switcher.halves,
-                "Halves (left, right, top, bottom)",
-            );
-            ui.checkbox(&mut self.config.switcher.quarters, "Quarters (corners)");
-        });
+        ui.label(
+            egui::RichText::new(
+                "Drop the window on a box of the panel to place it in one of eight layouts (four quarters, left or right, top or bottom). With two or more displays the panel also has a button per display.",
+            )
+            .small(),
+        );
         if self.config.switcher != before {
             self.switcher.apply(self.config.switcher.settings());
             self.save_config();

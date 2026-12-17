@@ -1,7 +1,8 @@
-//! Window switcher: while a window is dragged, one overlay per display offers
-//! tiles; dropping on a tile places the window there.
+//! Window switcher: while a window is dragged, a small panel next to it offers eight
+//! layouts and, with several displays, a button per display; a number badge shows on
+//! every display. Dropping on a layout box places the window there.
 //!
-//! The overlays belong to a dedicated thread that pumps its own messages, so
+//! The panel and the badges belong to a dedicated thread that pumps its own messages, so
 //! the settings window never has to be open or repainting for the switcher to
 //! work.
 
@@ -10,17 +11,14 @@ mod controller;
 #[cfg(all(test, windows))]
 mod e2e;
 
-use displaywise_platform::targets::TileLayout;
 use std::sync::mpsc::Sender;
 use std::thread::JoinHandle;
 
 /// What the switcher is asked to do.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SwitcherSettings {
-    /// Show the overlay while a window is dragged.
+    /// Show the panel while a window is dragged.
     pub enabled: bool,
-    /// Which tile kinds are offered.
-    pub layout: TileLayout,
 }
 
 enum Command {

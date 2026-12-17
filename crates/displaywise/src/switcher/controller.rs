@@ -1,51 +1,59 @@
-//! Drag overlay state machine. It reacts to drag events, shows one overlay per
-//! display while a window is being moved, highlights the tile under the cursor
-//! and places the window when the drag ends.
+//! Drag panel state machine. It reacts to drag events, shows the panel next to
+//! the dragged window and a number badge on every display (with two or more
+//! displays), highlights what is under the cursor and places the window when
+//! the drag ends.
 //!
 //! Everything it reads from the system is a read: the cursor position and window
-//! rectangles. It sends no input.
+//! rectangles. It sends no input and takes no focus. The system move loop holds
+//! the mouse, so the panel never receives a click; what the cursor is over is
+//! worked out from the polled cursor position, and once more at the drop.
 
 use super::SwitcherSettings;
 use displaywise_platform::geometry::PxRect;
-use displaywise_platform::overlay::{pump_messages, OverlayWindow};
-use displaywise_platform::targets::{
-    build_tiles, draw_rect, hit_test, MonitorArea, Tile, TileLayout,
+use displaywise_platform::overlay::{
+    apps_use_light_theme, draw_badge, draw_panel, pump_messages, Surface,
+};
+use displaywise_platform::panel_render::{PanelView, Theme};
+use displaywise_platform::switcher_panel::{
+    badge_rect, drop_action, next_target, panel_geometry, DisplayArea, DropAction, Hit,
+    PanelGeometry,
 };
 use displaywise_platform::{DragEvent, Platform, WindowId};
-
-/// Fully transparent colour of the overlay (0x00BBGGRR).
-const COLOR_KEY: u32 = 0x00ff_00ff;
-/// Fill of an idle tile.
-pub(super) const COLOR_TILE: u32 = 0x0060_4830;
-/// Fill of the target under the cursor (accent blue).
-pub(super) const COLOR_HOT: u32 = 0x00ed_802f;
-/// Overall overlay opacity.
-const OVERLAY_ALPHA: u8 = 150;
 
 /// What the controller is doing.
 enum Phase {
     /// No drag, or a drag that is not a plain move.
     Idle,
-    /// A move/size loop started; the overlay waits for proof that it is a move.
-    /// `maximized`: the window was maximized at the start, so the system may
-    /// restore it to its normal size once the drag begins.
+    /// A move/size loop started; the panel waits for proof that it is a move.
+    /// `origin` is the window rectangle at the start of the loop, which an
+    /// aborted move (Esc) returns to. `maximized`: the window was maximized at
+    /// the start, so the system may restore it to its normal size once the
+    /// drag begins.
     Pending {
         window: WindowId,
+        origin: PxRect,
         start: PxRect,
         maximized: bool,
     },
-    /// A move is under way and the overlays are up.
-    Active(Session),
+    /// A move is under way and the panel is up.
+    Active(Box<Session>),
 }
 
-/// Overlays and tiles of one drag.
+/// The windows and the state of one drag.
 struct Session {
     window: WindowId,
+    /// Window size (outer rectangle) while moving; a change means a resize.
     size: (i32, i32),
-    areas: Vec<MonitorArea>,
-    tiles: Vec<Tile>,
-    overlays: Vec<OverlayWindow>,
-    hot: Option<usize>,
+    /// Window rectangle at the start of the loop.
+    origin: PxRect,
+    areas: Vec<DisplayArea>,
+    geom: PanelGeometry,
+    numbers: Vec<u32>,
+    target: usize,
+    hot: Option<Hit>,
+    theme: Theme,
+    panel: Surface,
+    badges: Vec<Surface>,
 }
 
 /// Reacts to drags using a platform and settings.
@@ -81,13 +89,13 @@ impl Controller {
         !matches!(self.phase, Phase::Idle)
     }
 
-    /// True while the overlays are visible.
+    /// True while the panel is visible.
     pub fn is_active(&self) -> bool {
         matches!(self.phase, Phase::Active(_))
     }
 
     /// Applies new settings. A drag in progress is cancelled when the switcher
-    /// is turned off; a changed layout takes effect from the next drag.
+    /// is turned off.
     pub fn set_settings(&mut self, settings: SwitcherSettings) {
         self.settings = settings;
         if !settings.enabled {
@@ -95,7 +103,7 @@ impl Controller {
         }
     }
 
-    /// Drops any drag in progress and hides the overlays.
+    /// Drops any drag in progress and removes the panel and the badges.
     pub fn cancel(&mut self) {
         self.phase = Phase::Idle;
     }
@@ -110,6 +118,7 @@ impl Controller {
             self.phase = match self.platform.window_rect(event.window) {
                 Ok(start) => Phase::Pending {
                     window: event.window,
+                    origin: start,
                     start,
                     maximized: self.platform.is_maximized(event.window).unwrap_or(false),
                 },
@@ -125,16 +134,31 @@ impl Controller {
             self.phase = Phase::Active(session);
             return;
         }
-        let target = self
-            .platform
-            .cursor_position()
-            .ok()
-            .and_then(|(x, y)| hit_test(&session.tiles, x, y))
-            .map(|i| session.tiles[i].target);
         let window = session.window;
-        // Hide the overlays before the window moves.
+        // An aborted move (Esc) puts the window back where it started: nothing to do.
+        let aborted = self
+            .platform
+            .window_rect(window)
+            .map(|r| r == session.origin)
+            .unwrap_or(true);
+        let action = if aborted {
+            DropAction::Stay
+        } else {
+            let hit = self
+                .platform
+                .cursor_position()
+                .ok()
+                .and_then(|(x, y)| session.geom.hit(x, y));
+            let target = next_target(session.target, hit);
+            let frame = self.platform.window_frame(window).ok();
+            match frame {
+                Some(frame) => drop_action(&session.areas, target, hit, frame),
+                None => DropAction::Stay,
+            }
+        };
+        // Remove the panel and the badges before the window moves.
         drop(session);
-        if let Some(target) = target {
+        if let DropAction::Place(target) = action {
             if let Err(e) = self.platform.place_window(window, target) {
                 eprintln!("could not place window: {e}");
             }
@@ -147,6 +171,7 @@ impl Controller {
             Phase::Idle => {}
             Phase::Pending {
                 window,
+                origin,
                 start,
                 maximized,
             } => {
@@ -160,16 +185,18 @@ impl Controller {
                     {
                         Phase::Pending {
                             window,
+                            origin,
                             start: now,
                             maximized: false,
                         }
                     }
                     Ok(now) if size_of(now) != size_of(start) => Phase::Idle,
                     Ok(now) if (now.left, now.top) != (start.left, start.top) => {
-                        self.begin_session(window, now)
+                        self.begin_session(window, origin, now)
                     }
                     Ok(_) => Phase::Pending {
                         window,
+                        origin,
                         start,
                         maximized,
                     },
@@ -193,106 +220,151 @@ impl Controller {
         }
     }
 
-    fn begin_session(&self, window: WindowId, rect: PxRect) -> Phase {
-        let areas: Vec<MonitorArea> = match self.platform.displays() {
-            Ok(list) => list.iter().map(|d| d.area()).collect(),
+    /// Builds the panel and the badges once, when the window has started to move.
+    fn begin_session(&self, window: WindowId, origin: PxRect, outer: PxRect) -> Phase {
+        let mut areas: Vec<DisplayArea> = match self.platform.displays() {
+            Ok(list) => list
+                .iter()
+                .enumerate()
+                .map(|(i, d)| d.panel_area(i))
+                .collect(),
             Err(_) => return Phase::Idle,
         };
-        if areas.is_empty() {
+        areas.sort_by_key(|a| a.number);
+        let frame = self.platform.window_frame(window).unwrap_or(outer);
+        let Some(geom) = panel_geometry(&areas, frame) else {
             return Phase::Idle;
-        }
-        let tiles = build_tiles(&areas, self.layout());
-        let mut overlays = Vec::with_capacity(areas.len());
-        for (i, area) in areas.iter().enumerate() {
-            let Ok(overlay) = OverlayWindow::new(area.monitor, COLOR_KEY, OVERLAY_ALPHA) else {
-                return Phase::Idle;
-            };
-            overlay.enable_tile_paint(COLOR_KEY);
-            overlay.set_tiles(
-                tiles
-                    .iter()
-                    .filter(|t| t.display == i)
-                    .map(|t| t.zone)
-                    .collect(),
-            );
-            overlay.set_scene(&scene_for(&tiles, &areas, i, None));
-            overlay.set_interactive(true);
-            overlay.show();
-            overlays.push(overlay);
+        };
+        let theme = Theme::for_mode(apps_use_light_theme());
+        let numbers: Vec<u32> = areas.iter().map(|a| a.number).collect();
+        let Ok(panel) = Surface::new("DisplayWise panel") else {
+            return Phase::Idle;
+        };
+        let mut badges = Vec::new();
+        if areas.len() >= 2 {
+            for _ in &areas {
+                let Ok(b) = Surface::new("DisplayWise badge") else {
+                    return Phase::Idle;
+                };
+                badges.push(b);
+            }
         }
         let mut session = Session {
             window,
-            size: size_of(rect),
-            areas,
-            tiles,
-            overlays,
+            size: size_of(outer),
+            origin,
+            target: geom.holder,
             hot: None,
+            geom,
+            numbers,
+            areas,
+            theme,
+            panel,
+            badges,
         };
-        self.update_highlight(&mut session);
-        Phase::Active(session)
+        let cursor = self.platform.cursor_position().ok();
+        if let Some((x, y)) = cursor {
+            let hit = session.geom.hit(x, y);
+            session.hot = hit;
+            session.target = next_target(session.target, hit);
+        }
+        draw_all(&session);
+        session.panel.show();
+        for b in &session.badges {
+            b.show();
+        }
+        Phase::Active(Box::new(session))
     }
 
-    fn layout(&self) -> TileLayout {
-        self.settings.layout
-    }
-
+    /// Redraws what changed after the cursor moved.
     fn update_highlight(&self, session: &mut Session) {
-        let hot = self
-            .platform
-            .cursor_position()
-            .ok()
-            .and_then(|(x, y)| hit_test(&session.tiles, x, y));
-        if hot == session.hot {
+        let Ok((x, y)) = self.platform.cursor_position() else {
+            return;
+        };
+        let hit = session.geom.hit(x, y);
+        let target = next_target(session.target, hit);
+        if hit == session.hot && target == session.target {
             return;
         }
-        session.hot = hot;
-        for (i, overlay) in session.overlays.iter().enumerate() {
-            overlay.set_scene(&scene_for(&session.tiles, &session.areas, i, hot));
+        let target_changed = target != session.target;
+        session.hot = hit;
+        session.target = target;
+        draw_panel_now(session);
+        if target_changed {
+            draw_badges_now(session);
         }
     }
 
     #[cfg(test)]
-    pub fn hot_target(&self) -> Option<PxRect> {
+    pub fn hot(&self) -> Option<Hit> {
         match &self.phase {
-            Phase::Active(s) => s.hot.map(|i| s.tiles[i].target),
+            Phase::Active(s) => s.hot,
             _ => None,
         }
     }
 
     #[cfg(test)]
-    pub fn overlay_count(&self) -> usize {
+    pub fn target(&self) -> Option<usize> {
         match &self.phase {
-            Phase::Active(s) => s.overlays.len(),
+            Phase::Active(s) => Some(s.target),
+            _ => None,
+        }
+    }
+
+    #[cfg(test)]
+    pub fn geometry(&self) -> Option<PanelGeometry> {
+        match &self.phase {
+            Phase::Active(s) => Some(s.geom.clone()),
+            _ => None,
+        }
+    }
+
+    #[cfg(test)]
+    pub fn surface_count(&self) -> usize {
+        match &self.phase {
+            Phase::Active(s) => 1 + s.badges.len(),
             _ => 0,
         }
     }
 }
 
-/// Rectangles to draw on the overlay of display `index`: every zone, then the
-/// target of the hot tile when it is on that display.
-fn scene_for(
-    tiles: &[Tile],
-    areas: &[MonitorArea],
-    index: usize,
-    hot: Option<usize>,
-) -> Vec<(PxRect, u32)> {
-    let dpi = areas[index].dpi;
-    let mut scene: Vec<(PxRect, u32)> = tiles
-        .iter()
-        .filter(|t| t.display == index)
-        .map(|t| (draw_rect(t.zone, dpi), COLOR_TILE))
-        .collect();
-    if let Some(h) = hot.map(|i| &tiles[i]).filter(|t| t.display == index) {
-        scene.push((draw_rect(h.target, dpi), COLOR_HOT));
+fn draw_panel_now(session: &Session) {
+    let view = PanelView {
+        numbers: session.numbers.clone(),
+        target: session.target,
+        hot: session.hot,
+    };
+    if let Err(e) = draw_panel(&session.panel, &session.geom, &view, &session.theme) {
+        eprintln!("panel not drawn: {e}");
     }
-    scene
 }
 
+fn draw_badges_now(session: &Session) {
+    for (i, badge) in session.badges.iter().enumerate() {
+        let area = &session.areas[i];
+        let rect = badge_rect(area);
+        if let Err(e) = draw_badge(
+            badge,
+            rect,
+            area.number,
+            i == session.target,
+            area.dpi,
+            &session.theme,
+        ) {
+            eprintln!("badge not drawn: {e}");
+        }
+    }
+}
+
+fn draw_all(session: &Session) {
+    draw_panel_now(session);
+    draw_badges_now(session);
+}
 #[cfg(test)]
 mod tests {
     use super::*;
     use displaywise_platform::drag::DragWatch;
-    use displaywise_platform::targets::TileKind;
+    use displaywise_platform::switcher_panel::Region;
     use displaywise_platform::{DisplayInfo, PlatformError, Result};
     use std::sync::mpsc::Receiver;
     use std::sync::{Arc, Mutex};
@@ -405,10 +477,7 @@ mod tests {
     }
 
     fn on() -> SwitcherSettings {
-        SwitcherSettings {
-            enabled: true,
-            layout: TileLayout::default(),
-        }
+        SwitcherSettings { enabled: true }
     }
 
     fn start(window: WindowId) -> DragEvent {
@@ -428,19 +497,45 @@ mod tests {
     fn move_window(world: &Arc<Mutex<World>>, dx: i32) {
         let mut w = world.lock().unwrap();
         let r = w.rect.unwrap();
-        w.rect = Some(PxRect::from_size(r.left + dx, r.top, 200, 150));
+        w.rect = Some(PxRect::from_size(
+            r.left + dx,
+            r.top,
+            r.width() as u32,
+            r.height() as u32,
+        ));
     }
 
-    /// Two displays: one left of the primary (negative coordinates), mixed scale.
+    /// Two displays: number 1 is the primary at 144 dpi, number 2 sits left of
+    /// it (negative coordinates) at 96 dpi. The list order is not the number order.
     fn two_displays() -> Vec<DisplayInfo> {
         vec![
-            display("L", -800, 100, 800, 600, 96),
-            display("P", 0, 100, 1000, 600, 144),
+            display(r"\\.\DISPLAY2", -800, 100, 800, 600, 96),
+            display(r"\\.\DISPLAY1", 0, 100, 1000, 600, 144),
         ]
     }
 
+    fn centre(r: PxRect) -> (i32, i32) {
+        ((r.left + r.right) / 2, (r.top + r.bottom) / 2)
+    }
+
+    fn cell_centre(c: &Controller, region: Region) -> (i32, i32) {
+        centre(c.geometry().unwrap().region_cell(region))
+    }
+
+    fn button_centre(c: &Controller, display: usize) -> (i32, i32) {
+        let g = c.geometry().unwrap();
+        centre(g.buttons.iter().find(|(i, _)| *i == display).unwrap().1)
+    }
+
+    fn begin(c: &mut Controller, world: &Arc<Mutex<World>>) {
+        c.on_drag(start(5));
+        move_window(world, 20);
+        c.tick();
+        assert!(c.is_active());
+    }
+
     #[test]
-    fn move_shows_one_overlay_per_display_then_drop_places_on_hit_tile() {
+    fn move_shows_the_panel_and_a_badge_per_display_then_a_region_drop_places() {
         let (mut c, world) = setup(two_displays(), on());
         c.on_drag(start(5));
         assert!(c.is_busy() && !c.is_active(), "pending until a move shows");
@@ -449,28 +544,68 @@ mod tests {
         move_window(&world, 20);
         c.tick();
         assert!(c.is_active());
-        assert_eq!(c.overlay_count(), 2);
+        assert_eq!(c.surface_count(), 3, "panel and two badges");
+        // The window is on display number 1 (list index 0 after sorting by number).
+        assert_eq!(c.target(), Some(0));
 
-        // Cursor at the left edge middle of the left display: its left half.
-        world.lock().unwrap().cursor = (-790, 400);
+        world.lock().unwrap().cursor = cell_centre(&c, Region::Left);
         c.tick();
-        assert_eq!(c.hot_target(), Some(PxRect::from_size(-800, 100, 400, 600)));
-        // Move on to the primary display's top-right corner: a quarter.
-        world.lock().unwrap().cursor = (990, 110);
-        c.tick();
-        assert_eq!(c.hot_target(), Some(PxRect::from_size(500, 100, 500, 300)));
-
+        assert_eq!(c.hot(), Some(Hit::Region(Region::Left)));
         c.on_drag(end(5));
         assert!(!c.is_busy());
-        assert_eq!(c.overlay_count(), 0);
+        assert_eq!(c.surface_count(), 0);
         assert_eq!(
             world.lock().unwrap().placed,
-            vec![(5, PxRect::from_size(500, 100, 500, 300))]
+            vec![(5, PxRect::from_size(0, 100, 500, 600))]
         );
     }
 
     #[test]
-    fn dragging_a_maximized_window_restores_it_and_still_shows_overlays() {
+    fn hovering_a_display_button_sets_the_target_and_a_region_drop_goes_there() {
+        let (mut c, world) = setup(two_displays(), on());
+        begin(&mut c, &world);
+        world.lock().unwrap().cursor = button_centre(&c, 1);
+        c.tick();
+        assert_eq!(c.target(), Some(1));
+        // Travel to a region: the target stays the second display.
+        world.lock().unwrap().cursor = cell_centre(&c, Region::TopRight);
+        c.tick();
+        assert_eq!(c.target(), Some(1));
+        c.on_drag(end(5));
+        assert_eq!(
+            world.lock().unwrap().placed,
+            vec![(5, PxRect::from_size(-400, 100, 400, 300))]
+        );
+    }
+
+    #[test]
+    fn drop_on_a_display_button_moves_the_window_keeping_size_and_position() {
+        let (mut c, world) = setup(two_displays(), on());
+        begin(&mut c, &world);
+        world.lock().unwrap().cursor = button_centre(&c, 1);
+        c.tick();
+        c.on_drag(end(5));
+        // 200x150 at 144 dpi becomes 133x100 at 96 dpi; 32 percent across and
+        // a third down the work area of the first display.
+        assert_eq!(
+            world.lock().unwrap().placed,
+            vec![(5, PxRect::from_size(-544, 300, 133, 100))]
+        );
+    }
+
+    #[test]
+    fn the_panel_is_fixed_while_the_window_keeps_moving() {
+        let (mut c, world) = setup(two_displays(), on());
+        begin(&mut c, &world);
+        let before = c.geometry().unwrap();
+        move_window(&world, 120);
+        c.tick();
+        assert!(c.is_active());
+        assert_eq!(c.geometry().unwrap(), before);
+    }
+
+    #[test]
+    fn dragging_a_maximized_window_restores_it_and_still_shows_the_panel() {
         let (mut c, world) = setup(two_displays(), on());
         {
             let mut w = world.lock().unwrap();
@@ -491,32 +626,44 @@ mod tests {
         move_window(&world, 20);
         c.tick();
         assert!(c.is_active());
-        assert_eq!(c.overlay_count(), 2);
-        world.lock().unwrap().cursor = (990, 110);
+        assert_eq!(c.surface_count(), 3);
+        world.lock().unwrap().cursor = cell_centre(&c, Region::BottomRight);
         c.tick();
         c.on_drag(end(5));
         assert_eq!(
             world.lock().unwrap().placed,
-            vec![(5, PxRect::from_size(500, 100, 500, 300))]
+            vec![(5, PxRect::from_size(500, 400, 500, 300))]
         );
     }
 
     #[test]
-    fn drop_outside_any_tile_leaves_the_window() {
+    fn drop_outside_the_panel_leaves_the_window() {
         let (mut c, world) = setup(two_displays(), on());
-        c.on_drag(start(5));
-        move_window(&world, 20);
-        c.tick();
+        begin(&mut c, &world);
         world.lock().unwrap().cursor = (5000, 5000);
         c.tick();
-        assert_eq!(c.hot_target(), None);
+        assert_eq!(c.hot(), None);
         c.on_drag(end(5));
         assert!(world.lock().unwrap().placed.is_empty());
         assert!(!c.is_busy());
     }
 
     #[test]
-    fn a_resize_never_shows_overlays_or_places() {
+    fn an_aborted_move_places_nothing_even_over_a_region() {
+        let (mut c, world) = setup(two_displays(), on());
+        begin(&mut c, &world);
+        world.lock().unwrap().cursor = cell_centre(&c, Region::Left);
+        c.tick();
+        // Esc ends the loop with the window back where it started.
+        world.lock().unwrap().rect = Some(PxRect::from_size(300, 300, 200, 150));
+        c.on_drag(end(5));
+        assert!(world.lock().unwrap().placed.is_empty());
+        assert!(!c.is_busy());
+        assert_eq!(c.surface_count(), 0);
+    }
+
+    #[test]
+    fn a_resize_never_shows_the_panel_or_places() {
         let (mut c, world) = setup(two_displays(), on());
         c.on_drag(start(5));
         {
@@ -531,95 +678,62 @@ mod tests {
     }
 
     #[test]
-    fn a_resize_after_the_move_began_cancels() {
+    fn a_resize_after_the_move_began_removes_the_panel() {
         let (mut c, world) = setup(two_displays(), on());
-        c.on_drag(start(5));
-        move_window(&world, 10);
-        c.tick();
-        assert!(c.is_active());
-        world.lock().unwrap().rect = Some(PxRect::from_size(310, 300, 400, 300));
+        begin(&mut c, &world);
+        world.lock().unwrap().rect = Some(PxRect::from_size(320, 300, 400, 300));
         c.tick();
         assert!(!c.is_busy());
+        assert_eq!(c.surface_count(), 0);
     }
 
     #[test]
-    fn click_without_movement_places_nothing() {
+    fn click_without_movement_shows_nothing_and_places_nothing() {
         let (mut c, world) = setup(two_displays(), on());
         c.on_drag(start(5));
         c.tick();
+        assert!(!c.is_active());
         world.lock().unwrap().cursor = (10, 110);
         c.on_drag(end(5));
         assert!(world.lock().unwrap().placed.is_empty());
     }
 
     #[test]
+    fn one_display_shows_only_the_panel_without_badge_or_buttons() {
+        let (mut c, world) = setup(vec![display(r"\\.\DISPLAY1", 0, 0, 900, 600, 96)], on());
+        begin(&mut c, &world);
+        assert_eq!(c.surface_count(), 1);
+        assert!(c.geometry().unwrap().buttons.is_empty());
+        world.lock().unwrap().cursor = cell_centre(&c, Region::Bottom);
+        c.tick();
+        c.on_drag(end(5));
+        assert_eq!(
+            world.lock().unwrap().placed,
+            vec![(5, PxRect::from_size(0, 300, 900, 300))]
+        );
+    }
+
+    #[test]
     fn disabled_switcher_ignores_drags_and_turning_off_cancels() {
-        let off = SwitcherSettings {
-            enabled: false,
-            ..on()
-        };
+        let off = SwitcherSettings { enabled: false };
         let (mut c, world) = setup(two_displays(), off);
         c.on_drag(start(5));
         assert!(!c.is_busy());
 
         c.set_settings(on());
-        c.on_drag(start(5));
-        move_window(&world, 20);
-        c.tick();
-        assert!(c.is_active());
+        begin(&mut c, &world);
         c.set_settings(off);
         assert!(!c.is_busy());
-        assert_eq!(c.overlay_count(), 0);
-    }
-
-    #[test]
-    fn layout_setting_changes_the_targets() {
-        let layout = TileLayout {
-            halves: false,
-            quarters: false,
-        };
-        let (mut c, world) = setup(
-            vec![display("P", 0, 0, 900, 600, 96)],
-            SwitcherSettings {
-                enabled: true,
-                layout,
-            },
-        );
-        c.on_drag(start(9));
-        move_window(&world, 30);
-        c.tick();
-        world.lock().unwrap().cursor = (5, 5);
-        c.tick();
-        assert_eq!(c.hot_target(), Some(PxRect::from_size(0, 0, 900, 600)));
-        c.on_drag(end(9));
-        let placed = world.lock().unwrap().placed.clone();
-        assert_eq!(placed, vec![(9, PxRect::from_size(0, 0, 900, 600))]);
+        assert_eq!(c.surface_count(), 0);
     }
 
     #[test]
     fn end_of_another_window_is_ignored() {
         let (mut c, world) = setup(two_displays(), on());
-        c.on_drag(start(5));
-        move_window(&world, 20);
-        c.tick();
+        begin(&mut c, &world);
         c.on_drag(end(6));
         assert!(c.is_active());
         c.on_drag(end(5));
         assert!(!c.is_busy());
-    }
-
-    #[test]
-    fn scene_draws_every_zone_and_the_hot_target_on_its_display() {
-        let areas: Vec<MonitorArea> = two_displays().iter().map(|d| d.area()).collect();
-        let tiles = build_tiles(&areas, TileLayout::default());
-        let hot = tiles
-            .iter()
-            .position(|t| t.display == 1 && t.kind == TileKind::Left);
-        let on_hot = scene_for(&tiles, &areas, 1, hot);
-        let other = scene_for(&tiles, &areas, 0, hot);
-        assert_eq!(on_hot.len(), 10);
-        assert_eq!(on_hot.last().unwrap().1, COLOR_HOT);
-        assert_eq!(other.len(), 9);
-        assert!(other.iter().all(|(_, c)| *c == COLOR_TILE));
     }
 }

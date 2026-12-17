@@ -3,13 +3,14 @@
 use crate::groups::Group;
 use crate::switcher::SwitcherSettings;
 use displaywise_platform::shake;
-use displaywise_platform::targets::TileLayout;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
 /// Current version of the configuration file layout.
 /// Version 2 added app groups, version 3 the quick panel, version 4 the cursor tools.
-pub const CONFIG_VERSION: u32 = 4;
+/// Version 5 dropped the halves and quarters options of the window switcher: the drag panel
+/// always offers every layout. Old files still load; the two keys are read and ignored.
+pub const CONFIG_VERSION: u32 = 5;
 
 /// Errors from reading or writing the configuration.
 #[derive(Debug, thiserror::Error)]
@@ -47,25 +48,18 @@ impl Default for Hotkeys {
     }
 }
 
-/// Window switcher: the overlay shown while a window is dragged.
+/// Window switcher: the panel shown while a window is dragged.
+/// Files written by older versions may hold halves and quarters; they are ignored.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct SwitcherConfig {
-    /// Show the overlay while a window is dragged.
+    /// Show the panel while a window is dragged.
     pub enabled: bool,
-    /// Offer left, right, top and bottom halves.
-    pub halves: bool,
-    /// Offer the four quarters.
-    pub quarters: bool,
 }
 
 impl Default for SwitcherConfig {
     fn default() -> Self {
-        Self {
-            enabled: true,
-            halves: true,
-            quarters: true,
-        }
+        Self { enabled: true }
     }
 }
 
@@ -74,10 +68,6 @@ impl SwitcherConfig {
     pub fn settings(&self) -> SwitcherSettings {
         SwitcherSettings {
             enabled: self.enabled,
-            layout: TileLayout {
-                halves: self.halves,
-                quarters: self.quarters,
-            },
         }
     }
 }
@@ -235,20 +225,17 @@ mod tests {
         let mut config = Config::default();
         config.hotkeys.lock_cursor = "Ctrl+Shift+K".to_owned();
         config.switcher.enabled = false;
-        config.switcher.halves = false;
-        config.switcher.quarters = false;
         config.save_to(&path).unwrap();
         let loaded = Config::load_from(&path).unwrap();
         assert_eq!(loaded, config);
-        assert!(!loaded.switcher.enabled && !loaded.switcher.halves && !loaded.switcher.quarters);
+        assert!(!loaded.switcher.enabled);
     }
 
     #[test]
     fn switcher_defaults_are_on() {
         let s = Config::default().switcher;
-        assert!(s.enabled && s.halves && s.quarters);
-        let settings = s.settings();
-        assert!(settings.enabled && settings.layout.halves && settings.layout.quarters);
+        assert!(s.enabled);
+        assert!(s.settings().enabled);
     }
 
     #[test]
@@ -266,9 +253,9 @@ mod tests {
     fn switcher_section_maps_to_settings() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("config.toml");
-        std::fs::write(&path, "[switcher]\nquarters = false\n").unwrap();
+        std::fs::write(&path, "[switcher]\nenabled = false\n").unwrap();
         let s = Config::load_from(&path).unwrap().switcher.settings();
-        assert!(s.enabled && s.layout.halves && !s.layout.quarters);
+        assert!(!s.enabled);
     }
 
     #[test]
@@ -364,7 +351,7 @@ mod tests {
         assert!(loaded.groups.is_empty());
         assert_eq!(loaded.app_groups.launch_timeout_secs, 15);
         assert_eq!(loaded.hotkeys.lock_cursor, "F9");
-        assert!(!loaded.switcher.quarters);
+        assert!(loaded.switcher.enabled);
         loaded.save_to(&path).unwrap();
         let again = Config::load_from(&path).unwrap();
         assert_eq!(again, loaded);
@@ -406,7 +393,7 @@ mod tests {
         config.hotkeys.quick_panel = "Ctrl+Shift+F9".to_owned();
         config.save_to(&path).unwrap();
         let text = std::fs::read_to_string(&path).unwrap();
-        assert!(text.contains("[panel]") && text.contains("version = 4"));
+        assert!(text.contains("[panel]") && text.contains("version = 5"));
         assert_eq!(Config::load_from(&path).unwrap(), config);
     }
 
@@ -487,5 +474,41 @@ mod tests {
             ..CursorConfig::default()
         };
         assert_eq!((low.sensitivity(), high.sensitivity()), (1, 10));
+    }
+
+    #[test]
+    fn version_four_file_with_halves_and_quarters_loads_and_the_keys_are_dropped() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("config.toml");
+        std::fs::write(
+            &path,
+            "version = 4\n[hotkeys]\nlock_cursor = \"F8\"\n[switcher]\nenabled = false\nhalves = false\nquarters = false\n[cursor]\nshake_sensitivity = 7\n",
+        )
+        .unwrap();
+        let loaded = Config::load_from(&path).unwrap();
+        assert_eq!(loaded.version, CONFIG_VERSION);
+        assert!(!loaded.switcher.enabled);
+        assert_eq!(loaded.hotkeys.lock_cursor, "F8");
+        assert_eq!(loaded.cursor.shake_sensitivity, 7);
+        loaded.save_to(&path).unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(text.contains("version = 5"));
+        assert!(
+            !text.contains("halves") && !text.contains("quarters"),
+            "{text}"
+        );
+        assert_eq!(Config::load_from(&path).unwrap(), loaded);
+    }
+
+    #[test]
+    fn version_five_round_trips() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("config.toml");
+        let mut config = Config::default();
+        config.switcher.enabled = false;
+        config.save_to(&path).unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(text.contains("[switcher]") && text.contains("version = 5"));
+        assert_eq!(Config::load_from(&path).unwrap(), config);
     }
 }
