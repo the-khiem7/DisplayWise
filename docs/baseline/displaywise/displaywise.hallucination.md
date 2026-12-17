@@ -4,7 +4,7 @@ pack: "displaywise"
 document: "hallucination"
 status: "active"
 updated: "2026-12-17"
-code_ref: "8d0cff3"
+code_ref: "db4bfd9"
 ---
 
 # DisplayWise - Decisions and open questions
@@ -29,7 +29,8 @@ code_ref: "8d0cff3"
 | DW-D14 | Window Switcher interaction: small panel next to the cursor | closed | DW-D7, DW-D8, DW-Q2 |
 | DW-D15 | Lesson: interaction specs need a sketch approved before code | closed | DW-D14 |
 | DW-D16 | Window Switcher: layout boxes are the core; the panel works with one and two displays | closed | DW-D14, DW-Q2 |
-| DW-D17 | Window Switcher panel details | closed | DW-D14, DW-D16, DW-Q2 |
+| DW-D17 | Window Switcher panel details | closed, (c), (d), (g) and (i) superseded by DW-D18 | DW-D14, DW-D16, DW-Q2 |
+| DW-D18 | Window Switcher panel follows the cursor | closed | DW-D16, DW-D17 |
 
 ## Closed decisions
 
@@ -155,7 +156,7 @@ code_ref: "8d0cff3"
 - Decision: the core of the Window Switcher, and the main selling point of the product, is the row of layout boxes that appears while a window is dragged and snaps the window into a quarter or half of the display on drop. Phase 8 builds and ships the layout boxes first, working on a single display. The per-display buttons (send to display 1, 2, ...) are not needed now and follow later. Decided on 2026-12-18.
 - Why: snapping a dragged window into a layout is the daily pain point; moving between displays matters only with two or more displays [user].
 - What breaks if ignored: Phase 8 waits on multi-display work and a two-display machine before the core feature reaches the user.
-- Answers DW-Q2 part (5) for now: with one display, the panel shows the layout boxes only.
+- Answers DW-Q2 part (5) for now: with one display, the panel shows the layout boxes only. Superseded by DW-D18 (D): with one display the panel also shows the display button and the number badge.
 - Update 2026-12-18: the display buttons are needed now, not later; the panel must work with two displays from the first build. Shape: a top part with one button per display (1, 2) and below it a row of layout boxes (quarters, left and right halves, top and bottom halves). While a window is dragged, every display shows a large number badge in its lower-left corner, the same number as on its button. The panel is attached to the top edge of the dragged window, not placed at a fixed offset from the cursor. There is no full-screen tile. With one display the panel shows only the layout row and no badge.
 
 ### DW-D17: Window Switcher panel details
@@ -164,13 +165,13 @@ code_ref: "8d0cff3"
 - Decision: the drag panel is built as follows. Decided on 2026-12-18 on the approved sketch [user].
   - (a) The layout row has three boxes drawn as small screens with regions: box 1 four regions (top-left, top-right, bottom-left, bottom-right), box 2 left and right halves, box 3 top and bottom halves. Eight drop positions, no full-screen region. The region under the cursor is filled with the accent before the drop.
   - (b) The target display of the layout row is the display that holds the dragged window when the move starts, and its button is lit. Hovering another display button makes that display the target (its button and its badge light up). A drop on a layout region places the window in that layout on the target display.
-  - (c) A drop on a display button moves the window to that display, keeps its size (shrunk to fit the work area when larger), keeps its relative position and does not maximize.
-  - (d) The panel is attached to the top edge of the dragged window and centred on it: the display-buttons card sits above the window top, a short stem, then the layout card overlapping the title bar. It is placed once when the move starts and stays fixed. With no room above, the whole panel moves down; when it would leave the display sideways it is shifted inside; it is always inside the work area of the display that holds the window.
+  - (c) Superseded by DW-D18 (E): a drop on a display button now moves the window to that display and maximizes it. Original text: a drop on a display button moves the window to that display, keeps its size (shrunk to fit the work area when larger), keeps its relative position and does not maximize.
+  - (d) Superseded by DW-D18 (C): the panel is now placed under the cursor. Original text: the panel is attached to the top edge of the dragged window and centred on it: the display-buttons card sits above the window top, a short stem, then the layout card overlapping the title bar. It is placed once when the move starts and stays fixed. With no room above, the whole panel moves down; when it would leave the display sideways it is shifted inside; it is always inside the work area of the display that holds the window.
   - (e) A large number badge in a rounded card at the lower left of the work area of every display, scaled by the DPI of that display, shown only during a drag. The number is the display number Windows uses. The badge of the target display is lit.
   - (f) Duplicate mode counts as one display.
-  - (g) With one display only the layout row is shown, with no display buttons and no badge.
+  - (g) Superseded by DW-D18 (D): one display now shows its button and badge too. Original text: with one display only the layout row is shown, with no display buttons and no badge.
   - (h) The panel appears only when the window really moves (not on a click, not on a resize) and disappears at the drop, on Esc, or when the move ends without a change of position. It takes no focus and lets every click through; it exists only during a drag. A drop outside the panel leaves the window where it was dropped.
-  - (i) No preview outline of the target position on the display.
+  - (i) Superseded by DW-D18 (A): a translucent target preview is now shown. Original text: no preview outline of the target position on the display.
   - (j) White card, soft shadow, rounded corners, teal accent (`#0a7f70` light, `#2dd4bf` dark), the Windows app mode (`AppsUseLightTheme`), system font. Buttons and boxes are at least 40 points high and 56 points wide, scaled by DPI. The numeral of an idle badge is dark on a light translucent card (light) or light on a dark one (dark); the lit badge is the accent with its contrast text.
 - Details settled while building [agent]:
   - The target display set by hovering a display button stays the target until another button is hovered, so the cursor can travel on to a layout region.
@@ -186,6 +187,20 @@ code_ref: "8d0cff3"
 - What breaks if ignored: the panel would fall back to a different interaction from the approved one, or the display numbers and the target display would disagree with what is shown.
 - Rejected: a full-screen tile (no full-screen region is wanted) [user]. A preview outline on the target display in this build [user]. Following the cursor or the window with the panel (it stays fixed after it is placed) [user]. Keeping the pixel size on another display (the window would look different) [agent].
 - Not covered: turning the Windows bar off or on from DisplayWise (not done by design), a real second display (buttons, badges, a display left of or above the primary one, mixed scales, a drag across displays), touch, and the display numbering against the identify overlay. The model of all of these is covered by unit tests (`displaywise-platform::switcher_panel`), and a two-display end-to-end case (`e2e_display_buttons`) is written and skipped on a one-display machine.
+### DW-D18: Window Switcher panel follows the cursor
+
+- Decision: seven changes to the drag panel of DW-D17, decided on 2026-12-18 after a real-drag comparison on this machine [user]. They replace DW-D17 choices (c), (d), (g) and (i); the other choices stay.
+  - (A) Target preview: while the cursor is over a layout region, a translucent rectangle on the target display covers the position the window will take, inset by 12 points so the window outline stays visible; over a display button the whole work area of that display is previewed. Soft accent fill (about 18 percent), 2 point accent border, rounded corners; one click-through, non-activating, top-most layered window per display, created when first needed and removed with the panel.
+  - (B) The panel appears only after the dragged window has moved at least 4 physical pixels from where the move started (straight distance), never on a still press; resizes still show nothing.
+  - (C) Placement: when the panel first appears it is centred horizontally under the cursor with its top 48 points below the cursor, then it stays fixed. Without room below it flips so that its bottom is 24 points above the cursor. It is kept at least 16 points inside every edge of the work area of the display that holds the cursor. The display card is on top and the layout row below it, stacked with a short stem; they no longer overlap the title bar.
+  - (D) One display also shows its display button (lit as the current target) and its number badge. Duplicate mode still counts as one display.
+  - (E) A drop on a display button moves the window to that display and maximizes it: the restored rectangle is first moved onto the target work area (size kept by the DPI ratio, shrunk to fit), then the window is maximized, so it ends on that display with a sensible restore size. There is still no ninth layout tile; a layout region places the window on the target display, which stays the display that holds the window at drag start unless another button was hovered.
+  - (F) The layout row stays visible at all times (no reveal on hover).
+  - (G) About 1.3 times larger than rc.4 at every scale: button 88 by 50 points, layout box 78 by 47, gaps 10, paddings, radii, fonts and the badge (101 by 78) by the same factor, all scaled by the display DPI.
+- Why: the preview shows where the window will go before the drop [user]; placing the panel by the cursor keeps it in reach wherever the window is grabbed, also for a wide window grabbed near its side [user]; the one-display button gives a full-display action and the badge says which display is the target [user]; a larger panel is easier to aim at [user]; the 4 pixel threshold keeps the panel from flashing on an accidental movement [user].
+- What breaks if ignored: the panel would sit away from the cursor on wide windows, give no hint of the result before the drop and offer no full-display action with one display.
+- Rejected: revealing the layout row only after a hover (one step more to reach a layout) [user]. A ninth full-display tile in the layout row (the display button does it) [user]. A panel that follows the cursor during the drag (it stays fixed so the targets do not move away) [user].
+- Not covered: a real second display (the buttons, the move and maximize on the other display, the badges and the previews there), mixed scales across displays, touch; these are covered by unit tests of the model only.
 ## Open questions
 
 None.

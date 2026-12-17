@@ -4,7 +4,7 @@ pack: "displaywise"
 document: "introduction"
 status: "active"
 updated: "2026-12-18"
-code_ref: "8d0cff3"
+code_ref: "db4bfd9"
 ---
 
 # DisplayWise - Introduction
@@ -25,7 +25,7 @@ DisplayWise is a lightweight desktop app that makes working across several displ
 
 ## Example situation
 
-1. The user plugs a laptop into an external display and drags a code editor window. A small panel appears at the top edge of the window with one button per display and a row of layout boxes; dropping the window on button "2" sends it to display 2, and dropping it on the "left half" box places it in the left half of the target display (see "Window Switcher interaction").
+1. The user plugs a laptop into an external display and drags a code editor window. A small panel appears under the cursor with one button per display and a row of layout boxes, and a light preview shows where the window will go; dropping the window on button "2" moves it to display 2 and maximizes it there, and dropping it on the "left half" box places it in the left half of the target display (see "Window Switcher interaction").
 2. The user clicks the "Code" app group: the editor, a terminal and a browser open together, each at its saved position and display.
 3. During a game or presentation the user locks the cursor to one display; when the cursor is lost, shaking the mouse highlights it.
 
@@ -33,7 +33,7 @@ DisplayWise is a lightweight desktop app that makes working across several displ
 
 | Feature | Behaviour |
 |---|---|
-| Window Switcher | Small panel at the top edge of the window while dragging it: buttons to send it to a display, layout boxes to place it as quarter or half, a number badge on every display (see "Window Switcher interaction") |
+| Window Switcher | Small panel under the cursor while dragging a window: a button per display to maximize it there, layout boxes to place it as quarter or half, a target preview and a number badge on every display (see "Window Switcher interaction") |
 | App Groups | Capture open apps and their positions as a named group; relaunch and place the whole group; no group limit |
 | Quick Panel | Small touch-friendly panel docked on any chosen display: show desktop, mic mute toggle, projection mode, screenshot, screen recording |
 | Cursor tools | Lock cursor to one display; shake to locate |
@@ -43,46 +43,49 @@ Planned after MVP (v0.2): swap apps between two displays, synced brightness acro
 
 ## Window Switcher interaction
 
-Decided on 2026-12-18 and built in Phase 8 (`displaywise.hallucination.md` DW-D14, DW-D16, DW-D17). This replaces the earlier full-screen grid.
+Decided on 2026-12-18 and built in Phase 8 (`displaywise.hallucination.md` DW-D14, DW-D16, DW-D17, DW-D18). This replaces the earlier full-screen grid.
 
-In plain words: when a window starts to move, a small panel is attached to the top edge of that window. Dropping the window on a box of the panel places it in that layout. Nothing covers the displays, the panel takes no focus and lets every click through, and when no drag is active it does not exist.
+In plain words: when a window has moved a few pixels, a small panel appears under the cursor. Dropping the window on a box of the panel places it in that layout; dropping it on a display button maximizes it on that display. While the cursor is over a box or a button, a light preview on the display shows where the window will go. Nothing else covers the displays, the panel takes no focus and lets every click through, and when no drag is active it does not exist.
 
-Sketch with two displays (not to scale). The panel is drawn once when the move starts and stays where it is:
+Sketch with one display (not to scale). The panel is drawn once, when the window has moved 4 pixels, and stays where it is:
 
 ```
- display 1 (work area)                               display 2 (work area)
- +---------------------------------------------+     +-----------------------------------+
- |                                             |     |                                   |
- |             +-------------------+           |     |                                   |
- |             | [##1##]  [  2  ]  |           |     |                                   |
- |             +--------+----------+           |     |                                   |
- |                      |  stem                |     |                                   |
- |            +---------+-------------------+  |     |                                   |
- |            | [+|+]   [ | ]   [ - ]       |  |     |                                   |
- |        +---+-----------------------------+--+     |                                   |
- |        |  dragged window, title bar below |        |                                   |
- |        |  the layout row                  |        |                                   |
- |        |                                  |        |                                   |
- |        +----------------------------------+        |                                   |
- |  +-----+                                           |  +-----+                          |
- |  |  1  |  number badge, lower left                 |  |  2  |                          |
- |  +-----+                                           |  +-----+                          |
- +---------------------------------------------+     +-----------------------------------+
+ display 1 (work area)
+ +-------------------------------------------------------------------+
+ | +----------------------------+                                    |
+ | | preview of the left half   |   +--------------------------+     |
+ | | (light fill, accent edge,  |   | dragged window     *     |     |
+ | |  12 points inside)         |   +------------------|-------+     |
+ | |                            |                      | 48 points  |
+ | |                            |           +----------+--+          |
+ | |                            |           |  [##1##]    |  display card
+ | |                            |           +------+------+          |
+ | |                            |                  | stem            |
+ | |                            |    +-------------+----------+      |
+ | |                            |    | [+|+]  [#| ]  [ - ]    |  layout row
+ | |                            |    +------------------------+      |
+ | +----------------------------+                                    |
+ |  +-----+                                                          |
+ |  |  1  |  number badge, lower left, lit for the target display    |
+ |  +-----+                                                          |
+ +-------------------------------------------------------------------+
+   * = cursor; the cursor is over the left part of the second box
 ```
 
-With one display only the layout row is shown, without the display buttons and without a badge.
+With two or more displays the display card has a button per display and every display shows its badge.
 
 | Part | Content | Effect when the window is dropped on it |
 |---|---|---|
-| Display buttons (upper card, two or more displays) | One button per display, labelled with its display number | The window moves to that display, keeps its size (shrunk to fit the work area when larger), keeps its relative position and is not maximized. Hovering a button also makes that display the target of the layout row |
+| Display card (upper card) | One button per display, labelled with its display number; the target display is lit | The window moves to that display and is maximized there. Hovering a button also makes that display the target of the layout row and previews its whole work area |
 | Layout row (lower card) | Three boxes drawn as small screens: four quarters, left and right halves, top and bottom halves. Eight regions in all, no full-screen region | The window gets that part of the work area of the target display |
-| Number badge | A large numeral in a rounded card at the lower left of each display's work area, shown only while a window is dragged and only with two or more displays | None. The badge of the target display is lit |
+| Target preview | A translucent rounded rectangle with an accent border, 12 points inside the target position | None (click-through) |
+| Number badge | A large numeral in a rounded card at the lower left of each display's work area, shown only while a window is dragged | None. The badge of the target display is lit |
 
-- Target display: the display that holds the window when the move starts. Hovering another display button makes that display the target; it stays the target until another button is hovered.
-- Highlight: the region under the cursor is filled with the accent before the drop. The lit button and the lit badge show the target display.
-- Placement of the panel: the lower card overlaps the title bar of the window by 6 points and is centred on the window; the upper card sits above it with a short stem. When there is no room above, the whole panel moves down; when it would leave the display sideways it is shifted inside. It always stays in the work area of the display that holds the window, at least 16 points (scaled by the display DPI) below the top of it.
-- Lifetime: it appears only when the window really moves (not on a click, not on a resize) and disappears at the drop, when the move is cancelled with Esc, or when the move ends without a change of position. A drop outside the panel leaves the window where it was dropped. There is no preview outline on the display.
-- Look: white card, soft shadow, rounded corners, teal accent (`#0a7f70` light, `#2dd4bf` dark), follows the Windows app mode, system font. Boxes and buttons are at least 40 by 56 points, scaled by the display DPI.
+- Target display: the display that holds the window when the panel appears. Hovering another display button makes that display the target; it stays the target until another button is hovered.
+- Highlight: the region under the cursor is filled with the accent and the preview shows the result before the drop.
+- Placement of the panel: centred under the cursor, its top 48 points below it; flipped above the cursor (its bottom 24 points above it) when there is no room below; always at least 16 points inside every edge of the work area of the display that holds the cursor. All sizes scale with the display DPI.
+- Lifetime: it appears only after the window has moved 4 pixels (not on a click, not on a resize) and disappears at the drop, when the move is cancelled with Esc, or when the move ends without a change of position. A drop outside the panel leaves the window where it was dropped.
+- Look: white card, soft shadow, rounded corners, teal accent (`#0a7f70` light, `#2dd4bf` dark), follows the Windows app mode, system font. Buttons are 88 by 50 points and boxes 78 by 47, scaled by the display DPI.
 - Display numbers are the numbers Windows uses, taken from the display device name (`\\.\DISPLAY2` is display 2). Duplicate mode counts as one display.
 ## Constraints
 

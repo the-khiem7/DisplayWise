@@ -57,3 +57,32 @@ Only one display was present. These stay unverified by a real drag; the unit tes
 - a drop on a display button (the two-display end-to-end case `e2e_display_buttons` is written and was not run);
 - the display numbers against the identify overlay of the system;
 - touch and pen input.
+## Release candidate 5: panel under the cursor, target preview
+
+Changes tested (DW-D18): the panel appears after 4 pixels of movement, centred 48 points under the cursor (flipped 24 points above it near the bottom, 16 points inside the work area), with a display card that has one button on one display, a number badge on that display, a translucent preview of the target 12 points inside it, and a maximize on a display button drop; the panel is about 1.3 times larger.
+
+New and changed checks in `e2e.rs`:
+
+- The harness moves the cursor 1 pixel every 45 ms after the press and records the cursor and the window movement when the panel appears. Placement is checked from the panel window rectangle: top 48 points below that cursor point (or bottom 24 points above it), centre on the cursor x (or clamped), 16 points from every work area edge, window movement between 4 and 6.5 pixels.
+- Over a region the preview window ("DisplayWise preview") must equal the expected part of the work area inset by 12 points (within 1 px); over the display button it must equal the work area inset by 12 points. After every drop no switcher window, badge or preview is left.
+- A drop on the display button must leave the test window maximized with its visible frame equal to the work area.
+- A window near the bottom must get the panel above the cursor.
+- A preview drawn over a test window must tint the screen, keep the test window under the point and in the foreground, and let a click through to it.
+- Before a region drop the cursor is moved, inside the same cell, to a spot with no foreign window under it (the tolerance rule of `switcher-e2e.md`); a device helper window was under the cursor during most drags and, in one run before this rule, maximized the window after its own drop handling.
+
+Environment as above (one display 1920x1080, 114 percent, taskbar hidden).
+
+Results: two full runs on 2026-12-17 of every test, 33 cases passed, 0 failed, 1 skipped (display buttons, needs two displays) in each run.
+
+| Case | Result (both runs) |
+|---|---|
+| 8 regions, normal window | 8 of 8 pass; panel at cursor + 55 px (48 points), centred within 1 px, window moved 4 to 5 px when it appeared; preview equal to the target inset by 14 px (for example left half 14,14 932x1052); frame equal to the target |
+| 8 regions, thick-frame window | 8 of 8 pass |
+| Maximized window to left half and bottom-right quarter | 2 of 2 pass |
+| Display button drop | pass; preview 14,14 1892x1052; window maximized, frame 0,0 1920x1080 |
+| Window near the bottom | pass; panel bottom 28 px (24 points) above the cursor |
+| Drop away from the panel; Esc | pass; no preview away from the panel; Esc returns the window |
+| 5 resizes, click without movement | 6 of 6 pass, no switcher window |
+| Badge idle and lit, panel hot region, preview click-through, windows removed | 5 of 5 pass |
+
+Not verified here: a second display (several buttons, move and maximize on another display, badges and previews there), mixed scale across displays, touch.
