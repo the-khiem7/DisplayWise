@@ -20,10 +20,13 @@ pub mod geometry;
 pub mod hotkey;
 pub mod panel_layout;
 pub mod projection;
+pub mod shake;
 pub mod targets;
 
 #[cfg(windows)]
 pub mod cursor_host;
+#[cfg(windows)]
+pub mod highlight;
 #[cfg(windows)]
 pub mod overlay;
 #[cfg(windows)]

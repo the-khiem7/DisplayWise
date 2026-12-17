@@ -248,7 +248,6 @@ impl Platform for WindowsPlatform {
     }
 
     fn show_cursor_highlight(&self, center: (i32, i32), display: PxRect, dpi: u32) -> Result<()> {
-        let _ = (center, display, dpi);
-        Err(PlatformError::Unsupported)
+        crate::highlight::Ring::start(center, display, dpi).map(|_| ())
     }
 }
