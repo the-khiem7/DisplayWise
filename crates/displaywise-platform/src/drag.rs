@@ -127,7 +127,7 @@ mod tests {
             cloaked: false,
             tool_window: false,
             child: false,
-            class: "Notepad".to_owned(),
+            class: "EditorWindow".to_owned(),
         }
     }
 
