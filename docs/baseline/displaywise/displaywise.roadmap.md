@@ -196,7 +196,7 @@ Publish later (steps only, none executed):
 
 ## Bug list from the rc.2 trial
 
-Collected from the rc.2 trial; empty until the list arrives. Each bug: what happened, what was expected, display setup. The list is turned into phases or fixes.
+Set aside on 2026-12-18: no separate bug list is collected now; work focuses on the core feature, the layout boxes of the Window Switcher (Phase 8, DW-D16).
 
 ## Backlog (v0.2)
 
