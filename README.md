@@ -1,11 +1,13 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/banner-dark.webp">
-    <img src="assets/banner.webp" alt="DisplayWise: a tray companion for people who work with more than one display. A drawing of two displays, one with a placed window tile and one with a ring around the cursor." width="100%">
+    <img src="assets/banner.webp" alt="DisplayWise. Every window in place. A quiet tray app for more than one display." width="100%">
   </picture>
 </p>
 
-DisplayWise is a small Windows tray application for people who work with more than one display. It places windows on tiles while you drag them, reopens a set of apps in one click, keeps everyday actions in a small panel, and helps you hold on to the cursor. It is in early development and has no release yet: you build it from source.
+DisplayWise is a small Windows tray app for people who work with more than one display. It places windows on tiles as you drag them. It reopens a set of apps in one click. It keeps everyday actions in a small panel, and it helps you find the cursor.
+
+It is in early development and has no release yet. You build it from source.
 
 **Jump to:** [Features](#features) · [How it works](#how-it-works) · [Build](#build-and-run) · [Configuration](#configuration) · [Hotkeys](#hotkeys) · [Limits](#limits-and-unverified-items) · [License](#license)
 
@@ -15,37 +17,51 @@ DisplayWise is a small Windows tray application for people who work with more th
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/scene-switcher-dark.webp">
-  <img src="assets/scene-switcher.webp" alt="A window is dragged off one display. On the next display the left half is outlined as the drop target." width="100%">
+  <img src="assets/scene-switcher.webp" alt="A window is dragged over a plain desktop. The left half is highlighted as the drop target and the other tiles wait beside it." width="100%">
 </picture>
 
-Drag a window by its title bar and every display shows a grid of drop zones. Corners select a quarter, the middle of an edge selects a half, and the centre selects the full work area. Drop on a zone and the window is moved and sized there. Halves and quarters can be turned off in the settings. Resizing a window or clicking its title bar shows nothing.
+Drag a window by its title bar. Every display shows a grid of drop zones. Corners select a quarter, the middle of an edge selects a half, and the centre selects the full work area. Drop on a zone and the window moves and resizes to fit.
+
+Halves and quarters can be turned off in the settings. Resizing a window or clicking its title bar shows nothing.
 
 ### App groups
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/scene-groups-dark.webp">
-  <img src="assets/scene-groups.webp" alt="A group named Code lists an editor, a terminal and a browser. Its Launch button leads to a display where each app fills its saved tile." width="100%">
+  <img src="assets/scene-groups.webp" alt="A group named Code lists an editor, a terminal and a browser. Its Launch button leads to a desktop where each app sits in its saved place." width="100%">
 </picture>
 
-Open your apps, arrange them, then save the open windows as a named group. A group keeps each app's program path, arguments when they can be read, display and position. Start it from the settings window or from the tray menu under `Launch group`; each window is waited for and placed. There is no limit on the number of groups.
+Open your apps and arrange them. Save the open windows as a named group. A group keeps each app's program path, its arguments when they can be read, its display and its position.
+
+Start a group from the settings window or from the tray menu under `Launch group`. Each window is waited for and then placed. The number of groups is not limited.
 
 ### Quick panel
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/scene-panel-dark.webp">
-  <img src="assets/scene-panel.webp" alt="A panel in the bottom right of a display with buttons for show desktop, microphone, screenshot, screen recording, four display modes, an app group and cursor lock." width="100%">
+  <img src="assets/scene-panel.webp" alt="A panel docked in the bottom right of a desktop, with buttons for show desktop, microphone, screenshot, screen recording, four display modes, an app group and cursor lock." width="100%">
 </picture>
 
-A small panel docked in the bottom right corner of the display you choose. It offers `Show desktop`, `Mic` (mute or unmute the default microphone), `Screenshot` (a PNG of the display the panel sits on), `Record screen` (opens the system screen recording tool), the four display modes (PC only, duplicate, extend, second only), your app groups and the cursor lock. Esc, a click outside or the hotkey closes it.
+A small panel docks in the bottom right corner of the display you choose. It offers:
+
+- `Show desktop`
+- `Mic`, to mute or unmute the default microphone
+- `Screenshot`, a PNG of the display the panel sits on
+- `Record screen`, which opens the system screen recording tool
+- the four display modes: PC only, duplicate, extend, second only
+- your app groups
+- the cursor lock
+
+Esc, a click outside or the hotkey closes it.
 
 ### Cursor lock
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/scene-lock-dark.webp">
-  <img src="assets/scene-lock.webp" alt="The cursor moves toward the right edge of a locked display and stops at a bar. The next display is out of reach." width="100%">
+  <img src="assets/scene-lock.webp" alt="Two displays side by side. The cursor stops at the right edge of the locked display and the second display stays out of reach." width="100%">
 </picture>
 
-Lock the cursor to the display it is on, taskbar included. The lock ends when you toggle it again, when the Windows session is locked or unlocked, when the display goes away, when you turn it off in the settings and when DisplayWise quits.
+Lock the cursor to the display it is on, taskbar included. The lock ends when you toggle it again, when the Windows session is locked or unlocked, when the display goes away, when you turn it off in the settings, and when DisplayWise quits.
 
 ### Shake to locate
 
@@ -54,13 +70,13 @@ Lock the cursor to the display it is on, taskbar included. The lock ends when yo
   <img src="assets/scene-shake.webp" alt="A quick zigzag of the cursor, then a ring that closes in on the cursor." width="100%">
 </picture>
 
-Shake the mouse and a ring shrinks onto the cursor and fades within 0.6 seconds. Slow back and forth movement, straight lines and circles do not trigger it. The sensitivity is a setting.
+Shake the mouse. A ring shrinks onto the cursor and fades within 0.6 seconds. Slow back and forth movement, straight lines and circles do not trigger it. The sensitivity is a setting.
 
 ## How it works
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/workflow-dark.webp">
-  <img src="assets/workflow.webp" alt="Three steps: drag a window to a tile, start an app group, lock the cursor and shake to find it." width="100%">
+  <img src="assets/workflow.webp" alt="Three steps: drag a window to a tile, start an app group, lock the cursor or shake to find it." width="100%">
 </picture>
 
 DisplayWise lives in the tray. The tray menu and the settings window reach every feature. The window switcher reads window move events and the cursor position, and sends no input. Settings are kept in one TOML file.
@@ -88,14 +104,14 @@ The binary is `target/release/displaywise.exe`. Start it and look for the tray i
 
 ## Configuration
 
-Settings live in `config.toml` inside the `DisplayWise` folder of your roaming application data, and most of them can be changed in the settings window.
+Settings live in `config.toml` inside the `DisplayWise` folder of your roaming application data. Most of them can be changed in the settings window.
 
 | Section | Keys | Meaning |
 |---|---|---|
-| top level | `version` | Layout version of the file; older files load with defaults. |
-| `[hotkeys]` | `overlay_toggle`, `lock_cursor`, `quick_panel` | Global hotkeys written as text such as `Ctrl+Alt+P`. |
-| `[panel]` | `enabled`, `display`, `screenshot_dir` | Allow the panel, the display it docks on (empty or a missing display means the primary display), the folder for screenshots (default: `DisplayWise` in the pictures folder). |
-| `[cursor]` | `lock_enabled`, `shake_enabled`, `shake_sensitivity` | Allow the lock, allow the shake ring, shake sensitivity from 1 to 10 (default 5). |
+| top level | `version` | Layout version of the file. Older files load with defaults. |
+| `[hotkeys]` | `overlay_toggle`, `lock_cursor`, `quick_panel` | Global hotkeys written as text, such as `Ctrl+Alt+P`. |
+| `[panel]` | `enabled`, `display`, `screenshot_dir` | Allow the panel. The display it docks on (empty or a missing display means the primary display). The folder for screenshots (default: `DisplayWise` in the pictures folder). |
+| `[cursor]` | `lock_enabled`, `shake_enabled`, `shake_sensitivity` | Allow the lock. Allow the shake ring. Shake sensitivity from 1 to 10 (default 5). |
 | `[switcher]` | `enabled`, `halves`, `quarters` | Turn the switcher or its half and quarter tiles on or off. |
 | `[app_groups]` | `launch_timeout_secs` | How long to wait for each app's window (default 15). |
 | `[[groups]]` | per group | The saved groups. Edit them in the settings window. |
@@ -113,12 +129,12 @@ A hotkey must differ from the others. If Windows refuses a combination because a
 ## Limits and unverified items
 
 - Tested on one display only. Not yet seen on a second display: the overlay on every display, a display left of or above the primary one, mixed scales, groups spread over two displays, the lock with several displays.
-- Touch input for the quick panel has not been tried; the panel handles touch and pen messages like the mouse, but no touch device was used.
+- Touch input for the quick panel has not been tried. The panel handles touch and pen messages like the mouse, but no touch device was used.
 - The real `Show desktop`, display mode and screen recorder actions were faked in tests because they act on other programs. The real hotkey presses and the real Windows lock screen were not exercised.
 - Windows of programs that run as administrator are not seen by a normal run of DisplayWise and cannot be saved in a group. Packaged apps shown through the application frame host cannot be saved either.
-- The lock is system wide: another program that sets its own cursor clip replaces it, and a full screen program may override it while it runs.
+- The lock is system wide. Another program that sets its own cursor clip replaces it, and a full screen program may override it while it runs.
 - Software that ships with some devices can show its own drop zones during a drag and act on the same drop.
-- `Record screen` only opens the system recording tool; you start and stop the recording there.
+- `Record screen` only opens the system recording tool. You start and stop the recording there.
 
 ## License
 
