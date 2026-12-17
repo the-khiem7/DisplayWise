@@ -4,7 +4,7 @@ pack: "displaywise"
 document: "roadmap"
 status: "active"
 updated: "2026-12-17"
-code_ref: "db4bfd9"
+code_ref: "1de5cca"
 ---
 
 # DisplayWise - Roadmap
@@ -135,21 +135,21 @@ Execution: phases run in order and every step ends with its own commit. Nothing 
 - Depends on: Phase 2, Phase 3, Phase 4, Phase 5, Phase 6
 - Work: release build, installer or portable executable, changelog, leak check that no other vendor or product is named anywhere (DW-D6).
 - Acceptance: approval recorded; publish only on an explicit go.
-- Status: ready for publish decision. Version `0.1.0-rc.4` is committed, the changelog has its section, the single executable and its SHA-256 are built in `dist/` (kept out of git). Nothing is pushed, tagged or published.
+- Status: ready for publish decision. Version `0.1.0-rc.5` is committed, the changelog has its section, the single executable and its SHA-256 are built in `dist/` (kept out of git). Nothing is pushed, tagged or published.
 
-### Release notes: 0.1.0-rc.4
+### Release notes: 0.1.0-rc.5
 
-- Package: `dist/DisplayWise-0.1.0-rc.4-windows-x64.exe`, 16563712 bytes, SHA-256 `169c99bef6139039e49f4288a31a001b40ca8f6e494cb8bd6d32adb782cbbc02`, one standalone file (no zip, no companion files). The hash is in `dist/DisplayWise-0.1.0-rc.4-windows-x64.exe.sha256`. The rc.1 to rc.3 files stay in `dist/` and are superseded. README, LICENSE and CHANGELOG stay in the repository.
+- Package: `dist/DisplayWise-0.1.0-rc.5-windows-x64.exe`, 16570368 bytes, SHA-256 `1fcbb71568948eb878fac09e351bbe25fa9275ef4b843d2f70b79c6bb9008b59`, one standalone file (no zip, no companion files). The hash is in `dist/DisplayWise-0.1.0-rc.5-windows-x64.exe.sha256`. The rc.1 to rc.4 files stay in `dist/` and are superseded. README, LICENSE and CHANGELOG stay in the repository.
 - Standalone: built with the static C runtime (`-C target-feature=+crt-static` through `RUSTFLAGS` for that one command). The import table lists only system libraries and api-set names of the operating system; no C runtime redistributable library is imported. Icon and version information are embedded.
 - Build: `cargo build --release -p displaywise` with the shared `target` and the path prefixes remapped through `RUSTFLAGS` for that one command. A scan of the executable bytes (ASCII and UTF-16) found none of the user name, machine name, home path, repository path or a user-prefixed cargo or registry path.
-- Gates: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings` and `cargo test --workspace` pass (108 and 154 tests, 28 end-to-end tests ignored by default; the switcher end-to-end tests were run twice, see Phase 8).
+- Gates: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings` and `cargo test --workspace` pass (110 and 158 tests, 29 end-to-end tests ignored by default; the switcher end-to-end tests were run twice, see Phase 8).
 - Smoke test of the executable run from an empty temporary folder: the process starts, creates its tray window (class `tray_icon_app`), no window of the process is on screen at start (the settings window exists but sits far off screen), the tray `Settings` command shows it centred, closing it hides it, the tray `Settings` command shows it again, the tray `Quick panel` command opens and closes the panel, and the tray `Quit` command ends the process. The user configuration file was not changed and no file was created; autostart was not turned on.
 
 Verified:
 
 - One display (Windows 11 build 10.0.22631, 1920x1080 at 114 percent): window switcher drag and drop on all 9 targets, groups of three windows placed within 1 px, the quick panel with the real mouse, microphone mute and unmute, a real screenshot file, the cursor lock against the real clip, the shake ring. Details are in the phase notes above and in `docs/spikes/`.
 - The standalone executable starts, shows its tray window, and quits through its own tray command.
-- The executable carries the icon (16, 24, 32, 48, 64, 128 and 256 px) and version information (product DisplayWise, file version 0.1.0.4, product version 0.1.0-rc.4, licence string), read back from its resource table.
+- The executable carries the icon (16, 24, 32, 48, 64, 128 and 256 px) and version information (product DisplayWise, file version 0.1.0.5, product version 0.1.0-rc.5, licence string), read back from its resource table.
 
 Not verified:
 
@@ -164,7 +164,7 @@ Not verified:
 
 How to run (same text as the README):
 
-The release candidate is one file, `DisplayWise-0.1.0-rc.4-windows-x64.exe`. It needs nothing next to it and has no installer.
+The release candidate is one file, `DisplayWise-0.1.0-rc.5-windows-x64.exe`. It needs nothing next to it and has no installer.
 
 - Start: run the file. No window opens at start. Look for the DisplayWise icon in the notification area of the taskbar (it may be under the hidden icons arrow) and open `Settings` from its menu.
 - Settings file: `config.toml` in the `DisplayWise` folder of your roaming application data. It is created at the first start. Delete it to return to the defaults.
@@ -172,6 +172,8 @@ The release candidate is one file, `DisplayWise-0.1.0-rc.4-windows-x64.exe`. It 
 - Quit: right-click the tray icon and choose `Quit`. The cursor lock is released on exit.
 - Check the download: compare the SHA-256 of the file with the one in the `.sha256` file next to it.
 - Known limits: see the verified and unverified lists below.
+
+Changes in rc.5 (DW-D18): the drag panel opens under the cursor after 4 pixels of movement, with a display button also on one display, a number badge, a translucent target preview and a maximize on a button drop, about 1.3 times larger. A real drag of the packaged executable with the repository test window placed the window exactly on the left half and maximized it on a button drop, and the panel flipped above the cursor near the bottom.
 
 Changes in rc.4: the drag panel keeps a 16 point (DPI scaled) margin to the top of the work area; the settings window has a note about the Windows snap layouts bar and a button to its settings page (the setting itself is never changed); the README limits explain how to turn the bar off. The button was not pressed in the smoke test (the Windows Settings app was not started).
 
@@ -184,9 +186,9 @@ Changes since rc.1 (technical notes):
 
 Publish later (steps only, none executed):
 
-1. Decide the date and confirm the version `0.1.0-rc.4` (or move to `0.1.0`).
+1. Decide the date and confirm the version `0.1.0-rc.5` (or move to `0.1.0`).
 2. Create a remote repository and push the branch.
-3. Tag the release commit, for example `v0.1.0-rc.4`.
+3. Tag the release commit, for example `v0.1.0-rc.5`.
 4. Create a release for the tag, mark it as a pre-release, attach the executable and the `.sha256` file, and paste the changelog section.
 5. Check the downloaded file against the hash.
 ## Phase 8: Window Switcher rework (drag panel)
