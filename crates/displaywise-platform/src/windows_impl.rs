@@ -1,7 +1,7 @@
 use crate::geometry::PxRect;
 use crate::{
-    autostart_command, autostart_matches, windows_drag, DisplayInfo, DragEvent, DragWatch,
-    Platform, PlatformError, Result, WindowId, AUTOSTART_NAME,
+    autostart_command, autostart_matches, windows_apps, windows_drag, DisplayInfo, DragEvent,
+    DragWatch, Platform, PlatformError, Result, WindowId, AUTOSTART_NAME,
 };
 use std::sync::mpsc::Receiver;
 use windows::core::{w, PCWSTR};
@@ -197,5 +197,17 @@ impl Platform for WindowsPlatform {
 
     fn place_window(&self, window: WindowId, target: PxRect) -> Result<()> {
         windows_drag::place_window(window, target)
+    }
+
+    fn maximize_window(&self, window: WindowId) -> Result<()> {
+        windows_apps::maximize(window)
+    }
+
+    fn top_level_windows(&self, with_args: bool) -> Result<Vec<crate::WindowInfo>> {
+        windows_apps::top_level_windows(with_args)
+    }
+
+    fn launch(&self, exe: &std::path::Path, args: &[String]) -> Result<u32> {
+        windows_apps::launch(exe, args)
     }
 }

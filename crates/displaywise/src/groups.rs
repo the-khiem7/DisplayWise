@@ -5,6 +5,8 @@
 //! lookup, fallback, scaling, clamping). Capturing open windows is in
 //! [`capture`], starting and placing a group in [`launch`].
 
+pub mod capture;
+
 use displaywise_platform::geometry::PxRect;
 use displaywise_platform::DisplayInfo;
 use serde::{Deserialize, Serialize};

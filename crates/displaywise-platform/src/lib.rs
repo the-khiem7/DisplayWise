@@ -6,9 +6,11 @@
 use std::path::Path;
 use std::sync::mpsc::Receiver;
 
+pub use apps::WindowInfo;
 pub use drag::{DragEvent, DragWatch, WindowId};
 use geometry::PxRect;
 
+pub mod apps;
 pub mod cmdline;
 pub mod drag;
 pub mod geometry;
@@ -16,6 +18,8 @@ pub mod targets;
 
 #[cfg(windows)]
 pub mod overlay;
+#[cfg(windows)]
+mod windows_apps;
 #[cfg(windows)]
 mod windows_drag;
 #[cfg(windows)]
@@ -100,6 +104,16 @@ pub trait Platform: Send + Sync {
     /// Restores the window when maximized and places it so its visible frame
     /// equals `target` (physical pixels).
     fn place_window(&self, window: WindowId, target: PxRect) -> Result<()>;
+    /// Maximizes a window.
+    fn maximize_window(&self, window: WindowId) -> Result<()>;
+    /// Lists the visible, normal, non-minimized top-level windows of other
+    /// processes with their executable, display rectangle and, when
+    /// with_args is set and readable, command line arguments. Reads
+    /// metadata only.
+    fn top_level_windows(&self, with_args: bool) -> Result<Vec<WindowInfo>>;
+    /// Starts a program without elevation and without a shell and returns its
+    /// process id. The arguments are quoted, never interpreted.
+    fn launch(&self, exe: &Path, args: &[String]) -> Result<u32>;
 }
 
 /// Returns the implementation for the operating system this build targets.

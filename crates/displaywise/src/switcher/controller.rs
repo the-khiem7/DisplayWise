@@ -343,6 +343,15 @@ mod tests {
             self.world.lock().unwrap().placed.push((w, t));
             Ok(())
         }
+        fn maximize_window(&self, _: WindowId) -> Result<()> {
+            Err(PlatformError::Unsupported)
+        }
+        fn top_level_windows(&self, _: bool) -> Result<Vec<displaywise_platform::WindowInfo>> {
+            Err(PlatformError::Unsupported)
+        }
+        fn launch(&self, _: &std::path::Path, _: &[String]) -> Result<u32> {
+            Err(PlatformError::Unsupported)
+        }
     }
 
     fn display(name: &str, x: i32, y: i32, w: u32, h: u32, dpi: u32) -> DisplayInfo {

@@ -41,4 +41,16 @@ impl Platform for StubPlatform {
     fn place_window(&self, _window: WindowId, _target: PxRect) -> Result<()> {
         Err(PlatformError::Unsupported)
     }
+
+    fn maximize_window(&self, _window: WindowId) -> Result<()> {
+        Err(PlatformError::Unsupported)
+    }
+
+    fn top_level_windows(&self, _with_args: bool) -> Result<Vec<crate::WindowInfo>> {
+        Err(PlatformError::Unsupported)
+    }
+
+    fn launch(&self, _exe: &std::path::Path, _args: &[String]) -> Result<u32> {
+        Err(PlatformError::Unsupported)
+    }
 }
