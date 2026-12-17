@@ -4,7 +4,7 @@ pack: "displaywise"
 document: "hallucination"
 status: "active"
 updated: "2026-12-17"
-code_ref: "32aaae8"
+code_ref: "ae86d52"
 ---
 
 # DisplayWise - Decisions and open questions
@@ -120,20 +120,18 @@ code_ref: "32aaae8"
 - Rejected: clipping to the work area - cuts off the taskbar [agent]. A low level mouse hook for shake detection - needs a hook and raises the risk of input delay [agent]. Following the cursor to another display with the lock on - not asked for; the lock stays on the display it started on [agent].
 - Not covered: a second display, the real session lock screen and a real display configuration change, the real hotkey press, and the tray tooltip refresh while the settings window is hidden.
 
-### DW-D13: Draft brand signature of drafting-paper plates, tiles with a cut corner and one ring
+### DW-D13: Clean, calm look with one teal accent and a split-screen mark
 
-- Decision: settled while building Phase 6 on 2026-12-17; the owner's review of the images is still open, so the look is a working draft until then.
-  - Concept: a desk of several displays, each cut by the 3x3 grid the switcher uses; windows snap into tiles and one ring finds the cursor.
-  - Shapes: square display bezels with a 3 px outline, flat tiles with one cut corner, hairline grid, a single curved form (the ring).
-  - Type: a condensed system sans for words and a system monospace for keys and labels; nothing is loaded from a network and no font file is shipped.
-  - Palette: drafting paper (light) or graphite (dark), viridian for placed windows, one vermilion kept for the cursor and its ring.
-  - Mark: a bezel, a viridian tile on the left half, a ring on the right half, a stand. The tray icon draws the mark in code on a graphite rounded plate (`mark_rgba` in `app.rs`), so no icon file or build step is added.
-  - Files: sources and the render command in `assets/source/readme.html`; light and dark WebP pairs and the social preview in `assets/` (about 0.5 MB in all); the landing page `docs/index.html` with its own copies of the images it uses in `docs/assets/`, so it works when a hosting setting publishes only `docs/`.
-  - Rendering: a headless browser through the frontdoor harness, local only.
-- Why: the subject is placement on a grid, so the drawings are layout plates, which no other product of this kind needs to look like [agent]. Drawing the icon in code keeps the build unchanged [agent]. Copying the images into `docs/assets/` costs about 0.5 MB and avoids broken images on a hosted page [agent].
-- Rejected: a blue gradient with rounded cards (the common look, and not specific to this project) [agent]. A hand-cut paper collage (does not suit a precise grid tool) [agent]. A night-desk scene with glowing screens (needs soft light and shadows that do not render small) [agent]. An ICO resource for the executable (needs a build step or a new tool; kept as an open item) [agent]. Directions were not shown on a design board: the task asked for one pick and a list of the others [agent].
-- Not covered: the owner's review, the images on a hosting site and on a phone, the tray icon on a real taskbar, the executable's own icon, and the landing page scores for speed and accessibility.
-
+- Decision: settled while building Phase 6 on 2026-12-17; the images are built and not yet signed off.
+  - Look: white space, neutral greys, one teal accent, soft rounded corners, very light shadows, the system font stack. No grid lines, no cut corners, no texture.
+  - Scenes: a plain desktop drawn in HTML with the app's own overlay tiles, windows and panel; never a capture of a real desktop.
+  - Mark: a teal rounded square with two side-by-side panes, the right one dimmed, which stands for a display split in two. The tray icon draws the same mark in code (`mark_rgba` in `app.rs`), so no icon file or build step is added. The panes stay distinct at 16 and 32 px (checked in a unit test).
+  - Composition: centred. A large headline, one short line, a row of feature names, then scenes.
+  - Files: sources and the render command in `assets/source/readme.html`; light and dark pairs and the social preview in `assets/` (about 0.65 MB in all); the landing page `docs/index.html` with its own copies of the images it uses in `docs/assets/`, so it works when a hosting setting publishes only `docs/`. The page follows the system light or dark setting, makes no network request and loads no font.
+  - Rendering: a headless browser through the frontdoor harness, local only. The README images were re-encoded lossy at quality 92 to keep the set small.
+- Why: a consumer-facing tray tool is read in seconds, so a calm layout with a strong headline and simple product scenes tells what it does fastest [agent]. One accent keeps the mark readable at tray size and the pictures consistent in both themes [agent]. Drawing the icon in code keeps the build unchanged [agent]. Copying the images into `docs/assets/` costs about 0.5 MB and avoids broken images on a hosted page [agent].
+- Rejected: a technical-drawing look with grid lines and cut corners (too niche for the audience) [user]. A coral accent with a ring mark and a split layout, and a blue accent with a four-quarter mark and a headline over a wide scene (both were drafted as sketches; the teal split-screen direction was chosen) [user]. An ICO resource for the executable (needs a build step or a new tool; kept as an open item) [agent].
+- Not covered: the executable's own icon, the images and the landing page on a hosting site and on a phone, the tray icon on a real taskbar, and the landing page speed and accessibility scores.
 ## Open questions
 
 None.

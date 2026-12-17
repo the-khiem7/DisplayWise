@@ -10,7 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Brand mark, light and dark illustrations, a social preview and a single-file landing page (docs/index.html).
-- Tray icon drawn from the brand mark.
+- Tray icon drawn in code from the split-screen mark.
 - README rewritten with pictures, hotkeys and stated limits.
 
 - Window switcher: while a window is dragged, an overlay on every display offers full, half and quarter tiles; dropping on a tile places the window there, dropping elsewhere leaves it.
@@ -35,7 +35,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Brand mark, light and dark illustrations, a social preview and a single-file landing page (docs/index.html).
-- Tray icon drawn from the brand mark.
+- Tray icon drawn in code from the split-screen mark.
 - README rewritten with pictures, hotkeys and stated limits.
 
 - Cargo workspace with the `displaywise` application and the `displaywise-platform` crate.

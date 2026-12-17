@@ -4,7 +4,7 @@ pack: "displaywise"
 document: "roadmap"
 status: "active"
 updated: "2026-12-17"
-code_ref: "32aaae8"
+code_ref: "ae86d52"
 ---
 
 # DisplayWise - Roadmap
@@ -127,7 +127,7 @@ Execution: phases run in order and every step ends with its own commit. Nothing 
 - Depends on: Phase 2
 - Work: brand signature, README with illustrations (light and dark), landing page when it fits, using the frontdoor stack. Original identity only (DW-D6).
 - Acceptance: README and assets reviewed by the owner.
-- Status note: built and awaiting the owner's review. The signature is recorded as DW-D13; the sources are in ssets/source/, the light and dark images in ssets/, the README is rewritten, the landing page is docs/index.html (it makes no network request; checked in a headless browser, speed and accessibility scores not run) and the tray icon is drawn in code from the mark. Open: the executable has no icon resource, the images were not seen on a hosting site or a phone, the tray icon was not seen on a real taskbar, and nothing is published (no Pages setting, no push).
+- Status note: built, awaiting review. The look is a clean, calm one with a single teal accent and a split-screen mark (DW-D13). The sources are in `assets/source/`, the light and dark images in `assets/`, the README is rewritten, the landing page is `docs/index.html` (no network request, follows the system theme, checked in a headless browser at desktop and phone width; speed and accessibility scores not run) and the tray icon is drawn in code from the mark. Open: the executable has no icon resource, the images were not seen on a hosting site or a phone, the tray icon was not seen on a real taskbar, and nothing is published (no Pages setting, no push).
 
 ## Phase 7: MVP v0.1 release candidate
 
