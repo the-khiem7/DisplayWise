@@ -229,3 +229,43 @@ pub fn screenshot(area: PxRect, dir: &Path) -> Result<PathBuf> {
     std::fs::write(&path, png).map_err(|e| os_error("saving the image", e))?;
     Ok(path)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Creates the shell object that holds the desktop toggle, without
+    /// calling it: calling it would minimize the user's windows.
+    #[test]
+    fn shell_object_with_the_desktop_toggle_can_be_created() {
+        let _com = ComScope::enter().unwrap();
+        // SAFETY: creates the object and drops it.
+        let shell: windows::core::Result<IShellDispatch4> =
+            unsafe { CoCreateInstance(&Shell, None, CLSCTX_ALL) };
+        assert!(shell.is_ok(), "{:?}", shell.err());
+    }
+
+    /// The display switch program exists where the command builder points;
+    /// it is not started.
+    #[test]
+    fn display_switch_program_exists() {
+        let (exe, args) = projection::command(ProjectionMode::Extend, &system_dir().unwrap());
+        assert!(exe.is_file(), "{}", exe.display());
+        assert_eq!(args, ["/extend"]);
+    }
+
+    #[test]
+    fn microphone_state_is_readable_or_absent() {
+        match mic_muted() {
+            Ok(_) | Err(PlatformError::NoDevice) => {}
+            Err(e) => panic!("unexpected error: {e}"),
+        }
+    }
+
+    #[test]
+    fn local_time_is_plausible() {
+        let s = local_stamp();
+        assert!(s.year >= 2024 && (1..=12).contains(&s.month) && (1..=31).contains(&s.day));
+        assert!(s.hour < 24 && s.minute < 60 && s.second < 61);
+    }
+}
