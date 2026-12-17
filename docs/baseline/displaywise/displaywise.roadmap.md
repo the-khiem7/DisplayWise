@@ -29,7 +29,7 @@ Execution: phases run in order and every step ends with its own commit. Nothing 
 - Work: Cargo workspace (app crate `displaywise`, `platform` module/crate with a Windows implementation behind a trait per DW-D1), eframe app with tray icon and empty settings window, TOML config load/save, autostart toggle, AGPL-3.0 LICENSE file, `.gitignore`, CI workflow running `cargo fmt --check`, `cargo clippy` and `cargo test` on Windows.
 - Acceptance: app starts to tray on Windows, settings window opens, config round-trips, CI green.
 - Verify: run the built binary on a two-display setup and record what was observed.
-- Status note: format, lint, tests and build pass locally and the CI workflow is in place. The two-display run is pending the owner's go; CI has not run because the repository has no remote yet.
+- Status note: format, lint, tests and build pass locally and the CI workflow is in place. The two-display run is pending a go; CI has not run because the repository has no remote yet.
 
 ## Phase 2: Window Switcher overlay
 
@@ -126,14 +126,14 @@ Execution: phases run in order and every step ends with its own commit. Nothing 
 
 - Depends on: Phase 2
 - Work: brand signature, README with illustrations (light and dark), landing page when it fits, using the frontdoor stack. Original identity only (DW-D6).
-- Acceptance: README and assets reviewed by the owner.
+- Acceptance: README and assets reviewed.
 - Status note: built, awaiting review. The look is a clean, calm one with a single teal accent and a split-screen mark (DW-D13). The sources are in `assets/source/`, the light and dark images in `assets/`, the README is rewritten, the landing page is `docs/index.html` (no network request, follows the system theme, checked in a headless browser at desktop and phone width; speed and accessibility scores not run) and the tray icon is drawn in code from the mark. Open: the executable has no icon resource, the images were not seen on a hosting site or a phone, the tray icon was not seen on a real taskbar, and nothing is published (no Pages setting, no push).
 
 ## Phase 7: MVP v0.1 release candidate
 
 - Depends on: Phase 2, Phase 3, Phase 4, Phase 5, Phase 6
 - Work: release build, installer or portable zip, changelog, leak check that no other vendor or product is named anywhere (DW-D6).
-- Acceptance: owner approves; publish only on the owner's go.
+- Acceptance: approval recorded; publish only on an explicit go.
 
 ## Backlog (v0.2)
 
@@ -152,4 +152,4 @@ Execution: phases run in order and every step ends with its own commit. Nothing 
 
 ## Next action
 
-Phase 4 verification waiting list: touch input, the real show desktop call, the real projection mode change, the real screen recording app, real global hotkey presses and a second display. Phase 5 (Cursor tools) is done; Phase 6 (brand, README and landing) is built and awaits the owner's review. The two-display checks of Phases 1, 2, 3 and 4 stay on the waiting list until a two-display machine is available.
+Phase 4 verification waiting list: touch input, the real show desktop call, the real projection mode change, the real screen recording app, real global hotkey presses and a second display. Phase 5 (Cursor tools) is done; Phase 6 (brand, README and landing) is built and awaits the review. The two-display checks of Phases 1, 2, 3 and 4 stay on the waiting list until a two-display machine is available.

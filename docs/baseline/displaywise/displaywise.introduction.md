@@ -49,7 +49,7 @@ Planned after MVP (v0.2): swap apps between two displays, synced brightness acro
 - Product identity is original. The project, its docs, README, brand assets and commits never name another vendor's product as a source, model or inspiration, in any form (DW-D6).
 - Use only features any Windows PC offers; no vendor-specific hardware or drivers.
 - Indie, non-commercial project: no pricing, accounts, telemetry or cloud services.
-- Nothing is pushed or published to GitHub without the owner's explicit go.
+- Nothing is pushed or published to GitHub without an explicit go.
 
 ## Using app groups
 

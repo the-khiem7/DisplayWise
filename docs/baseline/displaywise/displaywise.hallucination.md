@@ -31,49 +31,49 @@ code_ref: "ae86d52"
 
 ### DW-D1: Ship Windows first, keep a platform layer for Linux and macOS
 
-- Decision: the first releases target Windows only; all OS-specific calls go behind a platform trait/module so other platforms can be added later. Decided by the owner, 2026-12-17.
-- Why: the owner uses Windows daily and wants a path to other platforms without a rewrite [user].
+- Decision: the first releases target Windows only; all OS-specific calls go behind a platform trait/module so other platforms can be added later. Decided 2026-12-17.
+- Why: the developer works on Windows daily and wants a path to other platforms without a rewrite [user].
 - Rejected: Windows only with no platform layer - the user chose to leave room for Linux/macOS [user]. Cross-platform from v0.1 - the user chose Windows first [user].
 
 ### DW-D2: Multi-finger touch gestures go to v0.2
 
-- Decision: gestures are out of MVP v0.1 and planned for v0.2. Decided by the owner, 2026-12-17.
+- Decision: gestures are out of MVP v0.1 and planned for v0.2. Decided 2026-12-17.
 - Why: they only apply to touch displays and are not needed for the core multi-display workflow [agent].
 - Rejected: gestures in MVP - the user chose v0.2 [user].
 
 ### DW-D3: License the project under AGPL-3.0
 
-- Decision: AGPL-3.0. Decided by the owner, 2026-12-17.
+- Decision: AGPL-3.0. Decided 2026-12-17.
 - Why: the user chose it [user].
 - Rejected: MIT OR Apache-2.0 dual license - the user chose AGPL [user].
 
 ### DW-D4: Name the product DisplayWise
 
-- Decision: product, repository and crate name is DisplayWise (`displaywise` crate). Decided by the owner, 2026-12-17.
-- Why: the owner wanted a common-word name with the -wise suffix; `displaywise` was free on crates.io and had no matching GitHub repository on 2026-12-17 [user].
+- Decision: product, repository and crate name is DisplayWise (`displaywise` crate). Decided 2026-12-17.
+- Why: the project wanted a common-word name with the -wise suffix; `displaywise` was free on crates.io and had no matching GitHub repository on 2026-12-17 [user].
 - Rejected: Twinpane, Paneo, Screenwright, Monidock, Panehub, Splitdeck, Helmdesk, ScreenSpan, DeskSpan, DualDesk, SpanWise, DeskWise, ScreenWise - the user chose DisplayWise and found the earlier lists too niche [user].
 
 ### DW-D5: Build with Rust, eframe/egui and windows-rs
 
-- Decision: Rust; eframe/egui (multi-viewport, one window per display) for panel, settings and overlay UI; windows-rs for Win32 (SetWinEventHook for drag detection, ClipCursor for cursor lock, EnumDisplayMonitors and SetWindowPos for placement, Core Audio for mic mute, dxva2 for DDC/CI brightness); serde + TOML for config; registry Run key for autostart. Rust + egui decided by the owner, 2026-12-17; the API list was approved as part of the business analysis brief on 2026-12-17.
-- Why: the owner prefers Rust and egui [user]; the listed Win32 APIs cover every MVP feature without vendor drivers [agent].
-- What breaks if ignored: a non-Rust UI stack contradicts the owner's stated preference.
+- Decision: Rust; eframe/egui (multi-viewport, one window per display) for panel, settings and overlay UI; windows-rs for Win32 (SetWinEventHook for drag detection, ClipCursor for cursor lock, EnumDisplayMonitors and SetWindowPos for placement, Core Audio for mic mute, dxva2 for DDC/CI brightness); serde + TOML for config; registry Run key for autostart. Rust + egui decided 2026-12-17; the API list was approved as part of the business analysis brief on 2026-12-17.
+- Why: Rust and egui are the stated stack preference [user]; the listed Win32 APIs cover every MVP feature without vendor drivers [agent].
+- What breaks if ignored: a non-Rust UI stack contradicts the stated stack preference.
 
 ### DW-D6: Keep the product identity original
 
-- Decision: never name another vendor's product as source, model, inspiration or reimplementation target anywhere in the project (code, docs, README, brand, commit messages, issue text). Describe every feature as an answer to the owner's pain points. Decided by the owner, 2026-12-17.
+- Decision: never name another vendor's product as source, model, inspiration or reimplementation target anywhere in the project (code, docs, README, brand, commit messages, issue text). Describe every feature as an answer to the pain points. Decided 2026-12-17.
 - Why: minimise any legal link to other vendors; the product is built to solve pain points, not to mimic another app [user].
 - What breaks if ignored: a single mention ties the public project to another vendor's product and trademark.
 - Rejected: an "inspired by" note in the README - the user ruled out any mention in any form [user].
 
 ### DW-D7: Fix the MVP v0.1 scope
 
-- Decision: MVP v0.1 = Window Switcher overlay, App Groups (no group limit), Quick Panel, cursor lock and shake-to-locate, tray + settings + autostart. v0.2 = app swap between displays, synced brightness, touch gestures, per-display wallpaper. Vendor-hardware features are out of scope. Decided by the owner by approving the business analysis brief, 2026-12-17.
+- Decision: MVP v0.1 = Window Switcher overlay, App Groups (no group limit), Quick Panel, cursor lock and shake-to-locate, tray + settings + autostart. v0.2 = app swap between displays, synced brightness, touch gestures, per-display wallpaper. Vendor-hardware features are out of scope. Decided with the approval of the business analysis brief, 2026-12-17.
 - Why: covers the daily multi-display pain points with APIs available on any Windows PC [agent].
 
 ### DW-D8: Build the drag overlay as a native layered window
 
-- Decision: the overlay is a native Win32 layered window (option b of the former open question DW-Q1), drawn without egui; egui stays for the panel and settings. Settled by a spike on 2026-12-17; reusable code is `displaywise-platform::overlay` and `displaywise-platform::geometry`. The owner confirms by approving this pack.
+- Decision: the overlay is a native Win32 layered window (option b of the former open question DW-Q1), drawn without egui; egui stays for the panel and settings. Settled by a spike on 2026-12-17; reusable code is `displaywise-platform::overlay` and `displaywise-platform::geometry`. Confirmed by approving this pack.
 - Why: on Windows 11 build 10.0.22631 (one 1920x1080 display at 114 percent scale, glow renderer, eframe 0.38.1), an eframe viewport with passthrough stayed click-through and topmost but rendered its empty area opaque black, carried WS_EX_APPWINDOW without WS_EX_NOACTIVATE or WS_EX_TOOLWINDOW, and could not make only tiles hittable. The native window passed every probe: rect equal to the monitor rect, 90/255 alpha tint over the desktop, HTTRANSPARENT when idle, foreground unchanged, no taskbar entry, above normal windows, and a 55 microsecond switch to tile hits [agent]. Evidence: `docs/spikes/overlay-approach.md`.
 - Rejected: option (a), eframe viewport with Win32 extended styles - failed transparency and per-tile hit testing on the test machine [agent].
 - Not covered: secondary and mixed-DPI displays (single display only) and the wgpu renderer for egui; mixed-DPI stays open in Phase 2; the end-to-end drag test (`docs/spikes/switcher-e2e.md`) confirmed the overlay and placement on one display only.
