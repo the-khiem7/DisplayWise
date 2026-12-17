@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0-rc.2] - 2026-12-17
+
+### Added
+
+- The executable has an icon (the split-screen mark at 16, 24, 32, 48 and 256 px) and version information (product name, description, version and licence).
+
+### Fixed
+
+- The settings window no longer shows at start. The app starts with only its tray icon, and the window opens from the tray menu and hides when closed. The framework showed the window after the first painted frame, so the first frame now hides it.
+
 ## [0.1.0-rc.1] - 2026-12-17
 
 ### Added
