@@ -9,6 +9,7 @@ use std::sync::mpsc::Receiver;
 pub use drag::{DragEvent, DragWatch, WindowId};
 use geometry::PxRect;
 
+pub mod cmdline;
 pub mod drag;
 pub mod geometry;
 pub mod targets;

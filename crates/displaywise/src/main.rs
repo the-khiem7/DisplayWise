@@ -2,6 +2,7 @@
 
 mod app;
 mod config;
+mod groups;
 mod switcher;
 
 use config::Config;

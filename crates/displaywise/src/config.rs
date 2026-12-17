@@ -1,12 +1,14 @@
 //! User configuration stored as TOML.
 
+use crate::groups::Group;
 use crate::switcher::SwitcherSettings;
 use displaywise_platform::targets::TileLayout;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
 /// Current version of the configuration file layout.
-pub const CONFIG_VERSION: u32 = 1;
+/// Version 2 added app groups.
+pub const CONFIG_VERSION: u32 = 2;
 
 /// Errors from reading or writing the configuration.
 #[derive(Debug, thiserror::Error)]
@@ -76,6 +78,22 @@ impl SwitcherConfig {
     }
 }
 
+/// App groups: settings that apply to every group.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct AppGroupsConfig {
+    /// Seconds to wait for the window of each application after it started.
+    pub launch_timeout_secs: u32,
+}
+
+impl Default for AppGroupsConfig {
+    fn default() -> Self {
+        Self {
+            launch_timeout_secs: 15,
+        }
+    }
+}
+
 /// Application configuration.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -86,6 +104,10 @@ pub struct Config {
     pub hotkeys: Hotkeys,
     /// Window switcher.
     pub switcher: SwitcherConfig,
+    /// Settings of app groups.
+    pub app_groups: AppGroupsConfig,
+    /// Saved app groups; there is no limit on their number.
+    pub groups: Vec<Group>,
 }
 
 impl Default for Config {
@@ -94,6 +116,8 @@ impl Default for Config {
             version: CONFIG_VERSION,
             hotkeys: Hotkeys::default(),
             switcher: SwitcherConfig::default(),
+            app_groups: AppGroupsConfig::default(),
+            groups: Vec::new(),
         }
     }
 }
@@ -105,10 +129,20 @@ impl Config {
         dirs::config_dir().map(|dir| dir.join("DisplayWise").join("config.toml"))
     }
 
+    /// Brings a file written by an older version up to the current layout.
+    /// Sections added later are filled with their defaults while parsing, so
+    /// only the version number changes.
+    fn migrated(mut self) -> Self {
+        if self.version < CONFIG_VERSION {
+            self.version = CONFIG_VERSION;
+        }
+        self
+    }
+
     /// Loads the configuration; a missing file yields the defaults.
     pub fn load_from(path: &Path) -> Result<Self, ConfigError> {
         match std::fs::read_to_string(path) {
-            Ok(text) => Ok(toml::from_str(&text)?),
+            Ok(text) => Ok(toml::from_str::<Self>(&text)?.migrated()),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Self::default()),
             Err(e) => Err(e.into()),
         }
@@ -203,5 +237,90 @@ mod tests {
             Config::load_from(&path),
             Err(ConfigError::Parse(_))
         ));
+    }
+
+    fn sample_group(id: u64, name: &str) -> Group {
+        use crate::groups::{DisplayKey, Entry, RelRect, ShowState};
+        let entry = |exe: &str, state: ShowState, x: i32| Entry {
+            exe_path: exe.to_owned(),
+            args: vec!["--new-window".to_owned(), "my file.txt".to_owned()],
+            show_state: state,
+            dpi: 144,
+            display: DisplayKey {
+                name: "DISPLAY2".to_owned(),
+                index: 1,
+                width: 2560,
+                height: 1440,
+            },
+            rect: RelRect {
+                x,
+                y: -20,
+                width: 800,
+                height: 600,
+            },
+        };
+        Group {
+            id,
+            name: name.to_owned(),
+            entries: vec![
+                entry("C:\\Apps\\editor.exe", ShowState::Normal, 10),
+                entry("C:\\Apps\\browser.exe", ShowState::Maximized, -30),
+            ],
+        }
+    }
+
+    #[test]
+    fn groups_round_trip() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("config.toml");
+        let mut config = Config::default();
+        config.app_groups.launch_timeout_secs = 25;
+        config.groups = vec![sample_group(1, "Code"), sample_group(7, "Meeting \"A\"")];
+        config.groups.push(Group {
+            id: 9,
+            name: "Empty".to_owned(),
+            entries: Vec::new(),
+        });
+        config.save_to(&path).unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(text.contains("[[groups]]") && text.contains("[[groups.entries]]"));
+        assert_eq!(Config::load_from(&path).unwrap(), config);
+    }
+
+    #[test]
+    fn old_version_one_file_is_migrated() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("config.toml");
+        std::fs::write(
+            &path,
+            "version = 1\n[hotkeys]\nlock_cursor = \"F9\"\n[switcher]\nquarters = false\n",
+        )
+        .unwrap();
+        let loaded = Config::load_from(&path).unwrap();
+        assert_eq!(loaded.version, CONFIG_VERSION);
+        assert!(loaded.groups.is_empty());
+        assert_eq!(loaded.app_groups.launch_timeout_secs, 15);
+        assert_eq!(loaded.hotkeys.lock_cursor, "F9");
+        assert!(!loaded.switcher.quarters);
+        loaded.save_to(&path).unwrap();
+        let again = Config::load_from(&path).unwrap();
+        assert_eq!(again, loaded);
+    }
+
+    #[test]
+    fn group_fields_missing_in_the_file_use_defaults() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("config.toml");
+        std::fs::write(
+            &path,
+            "[[groups]]\nid = 3\nname = \"Min\"\n[[groups.entries]]\nexe_path = \"a.exe\"\n",
+        )
+        .unwrap();
+        let g = &Config::load_from(&path).unwrap().groups[0];
+        assert_eq!((g.id, g.name.as_str()), (3, "Min"));
+        let e = &g.entries[0];
+        assert!(e.args.is_empty() && e.dpi == 0);
+        assert_eq!(e.show_state, crate::groups::ShowState::Normal);
+        assert_eq!(e.rect, crate::groups::RelRect::default());
     }
 }
