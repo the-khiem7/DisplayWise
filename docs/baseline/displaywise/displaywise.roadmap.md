@@ -4,7 +4,7 @@ pack: "displaywise"
 document: "roadmap"
 status: "active"
 updated: "2026-12-17"
-code_ref: "344cdcc"
+code_ref: "100001e"
 ---
 
 # DisplayWise - Roadmap
@@ -16,7 +16,7 @@ code_ref: "344cdcc"
 | Phase 1 | Project scaffold | done |
 | Phase 2 | Window Switcher overlay | done |
 | Phase 3 | App Groups | done |
-| Phase 4 | Quick Panel | planned |
+| Phase 4 | Quick Panel | implemented, checks pending |
 | Phase 5 | Cursor tools | planned |
 | Phase 6 | Brand, README and landing | planned |
 | Phase 7 | MVP v0.1 release candidate | planned |
@@ -82,7 +82,24 @@ Execution: phases run in order and every step ends with its own commit. Nothing 
 - Depends on: Phase 1
 - Work: small touch-friendly panel docked on a display chosen in settings; actions: show desktop, mic mute toggle (Core Audio), projection mode, screenshot, screen recording (via OS tools), launch App Groups.
 - Acceptance: each action works from the panel with mouse and touch.
-
+- Status note: implemented and checked with the mouse on one display; the phase is not closed because touch and the real effect of three actions are unverified (below). The panel (`displaywise-platform::panel_host`, `panel_layout`; `displaywise::panel`) opens from the tray entry `Quick panel`, from the configurable hotkey (default `Ctrl+Alt+P`) and from a button in the settings window; the settings hold enabled, dock display, hotkey and screenshot folder. The decisions are recorded as DW-D10 (window approach and docking) and DW-D11 (how each action is carried out). An end-to-end test (`crates/displaywise/src/panel/e2e.rs`, ignored by default; results in `docs/spikes/quick-panel-e2e.md`) presses every button with the real mouse on the panel only and passed all 6 cases in the last full run (each case also passed on its own).
+- Verified on 2026-12-17 (Windows 11 build 10.0.22631, one display 1920x1080 at 114 percent):
+  - the panel sits at its computed dock rectangle inside the work area of the primary display (also for an explicit device name and for a display that is not connected), is top-most, has no taskbar entry and is the foreground window; it closes on Esc, on focus loss and on a click outside, and the foreground stays with the test process;
+  - each button with the real mouse: microphone, show desktop, screen recorder, the four display modes, screenshot and the group button reach their action (the show desktop, display mode and recorder calls are faked in the test); the group button started the test program and its window was placed;
+  - microphone: the real default capture device was muted and unmuted from the panel and read back each time; the state before the test (live) was restored on a normal end, after a panic and on the timeout path;
+  - screenshot: one real PNG file in a temporary folder, with a valid signature and a non-zero size, deleted at once and never opened;
+  - hotkey registration: accepted, refused when the combination is taken, released on exit.
+- Not verified:
+  - touch: the touch and pen pointer messages call the same press and release functions and the same hit test as the mouse, but no touch device was present and no touch was injected, so the acceptance wording "with mouse and touch" is not met yet;
+  - the real show desktop call, the real display mode change and the real opening of the screen capture app: each acts on other programs' windows or on the display mode, so the tests fake them (the shell object is created, the display switch program is found, neither is started);
+  - the press of the hotkey itself (no key input is sent), a second display, and whether the panel is out of the screenshot picture (it hides for 250 ms before the copy; the picture is never opened).
+- Technical notes:
+  - Window: a native popup on its own thread with its own message loop (DW-D10). The thread also registers the hotkey, because `RegisterHotKey` ties the hotkey to the thread. The controller thread (`displaywise::panel::controller`) joins the window, the model and the platform; the pure model (`displaywise::panel::model`) holds what the buttons show and do.
+  - Layout: 360 px wide at 100 percent, 12 px margin, 8 px gaps, buttons 48 px high, all scaled by the DPI of the dock display; the panel is docked in the bottom right of the work area and clipped to it when larger. The groups list shows six groups at most, then points to the settings.
+  - Closing: Esc and loss of the foreground are window messages; a timer also catches a press outside when the panel never became the foreground window. Destroying the window by the program does not count as a close by the user.
+  - Screenshot: the panel steps aside for 250 ms, the display is copied with GDI including layered windows, and the PNG is written to the configured folder with a time stamped name; the name is shown in the panel.
+  - Recording: opens the system screen capture app; there is no unattended start or stop, so the button only opens it (DW-D11).
+  - Limits: the panel needs the foreground right to close on focus loss; when the system refuses it (no recent input) the panel stays open and Esc does not reach it, and a press outside, the hotkey or the tray entry closes it; an action that opens another program (display mode, recorder) takes the foreground and so closes the panel; the number of groups shown is capped at six.
 ## Phase 5: Cursor tools
 
 - Depends on: Phase 1
@@ -118,4 +135,4 @@ Execution: phases run in order and every step ends with its own commit. Nothing 
 
 ## Next action
 
-Start Phase 4 (Quick Panel). The two-display checks of Phases 1, 2 and 3 stay on the waiting list until a two-display machine is available.
+Close Phase 4: run the touch check on a touch device and, with the maintainer's go, the real show desktop, display mode and recorder presses. Then start Phase 5 (Cursor tools). The two-display checks of Phases 1, 2, 3 and 4 stay on the waiting list until a two-display machine is available.

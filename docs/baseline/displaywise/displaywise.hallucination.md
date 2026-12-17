@@ -4,7 +4,7 @@ pack: "displaywise"
 document: "hallucination"
 status: "active"
 updated: "2026-12-17"
-code_ref: "344cdcc"
+code_ref: "100001e"
 ---
 
 # DisplayWise - Decisions and open questions
@@ -22,6 +22,8 @@ code_ref: "344cdcc"
 | DW-D7 | MVP v0.1 feature scope | closed | DW-D2 |
 | DW-D8 | Drag overlay window approach (was DW-Q1) | closed | DW-D5 |
 | DW-D9 | App group storage and relaunch rules | closed | DW-D7 |
+| DW-D10 | Quick panel window approach and docking | closed | DW-D5, DW-D8 |
+| DW-D11 | How each quick panel action is carried out | closed | DW-D10 |
 
 ## Closed decisions
 
@@ -81,6 +83,27 @@ code_ref: "344cdcc"
 - Rejected: `ShellExecute` or a shell command line - arguments would be interpreted by a shell [agent]. WMI for command lines - slower and heavier than reading the process environment block, which works for processes of the same user [agent]. Matching by window title - titles change [agent].
 - Not covered: two-display runs and relaunching third-party programs (see `docs/spikes/app-groups-e2e.md`).
 
+### DW-D10: Build the quick panel as a native window docked in the corner of the chosen display
+
+- Decision: the panel is a native Win32 popup window (module `displaywise-platform::panel_host`), drawn with GDI from a pure layout (`displaywise-platform::panel_layout`), on its own thread that also owns the global hotkey. It is top-most, has no taskbar entry, and takes the foreground when it opens. It closes on Esc, when another window becomes the foreground window, and on a mouse press outside it. It sits in the bottom right corner of the work area of the display chosen in the settings (device name; empty means the primary display; a display that is not connected falls back to the primary display), 12 px from the edges at 100 percent, laid out at the scale of that display. Buttons are 48 px high at 100 percent and scale with the display DPI; four buttons share a row at no less than 48 px each. Mouse messages and touch or pen pointer messages end in the same two functions and the same pure hit test. Settled while building Phase 4 on 2026-12-17.
+- Why: DW-D8 found that an eframe viewport on the test machine carried the taskbar style, could not be made to skip it, and gave no per-region control of hit testing; the panel needs the same control of styles, an exact physical placement before it is shown on a display of any scale, and a close on focus loss, all of which are plain window calls [agent]. A pure layout makes the 48 px rule, the docking with negative coordinates and mixed scales, and the hit test unit-testable [agent]. The end-to-end test confirmed on one display that the window sits at the computed rectangle inside the work area, has the top-most and tool-window styles, is the foreground window after opening, and closes on Esc, on focus loss and on a click outside (`docs/spikes/quick-panel-e2e.md`) [agent].
+- Rejected: an eframe viewport for the panel - not measured again for the panel; the DW-D8 findings on styles and hit testing were taken as sufficient [agent]. A panel that never takes focus - Esc and the close on focus loss need the window to be active [agent].
+- Not covered: touch (no touch device was available, so the pointer path is unverified), displays other than one, and the wgpu renderer (not used here).
+
+### DW-D11: Carry out each quick panel action with a system call that sends no key input
+
+- Decision: every action is a method of the platform trait with a Windows implementation and a pure core, and the panel logic (`displaywise::panel::model`) is tested with a fake platform. Settled while building Phase 4 on 2026-12-17.
+  - Show desktop: the shell automation object's toggle call (`IShellDispatch4::ToggleDesktop`), which minimizes the windows or brings them back; the panel keeps no list of windows. It keeps no state of its own, so a press after the user changed the windows by hand toggles whatever the shell holds.
+  - Microphone: Core Audio, `IAudioEndpointVolume` of the default capture device (console role). The panel reads the state when it opens, flips it on a press, and reads it back to show what the system holds. No device shows `Mic: none` with a message; other errors show a message in the panel.
+  - Display mode: the display switch program of the system folder with `/internal`, `/clone`, `/extend` or `/external`, started without a shell (`projection::command` builds the command and is the part that is unit-tested). Pressing it changes how the displays are used at once.
+  - Screenshot: the whole display where the panel sits, copied with GDI (`BitBlt` with layered windows included), encoded as an RGB PNG, and written to the configured folder (default `DisplayWise` inside the pictures folder) as `DisplayWise-YYYY-MM-DD_HH-MM-SS.png`, with `-2`, `-3` after it when the name exists. The panel hides for 250 ms before the copy and shows the file name afterwards. Nothing goes to the clipboard.
+  - Screen recording: there is no way found to start and stop a recording without an interface, and recording through the graphics capture API would need an own video encoder; the panel therefore opens the system's screen capture app, where the user starts and stops the recording. The panel cannot see or end that recording; its button shows `Recorder open` until the panel is opened again.
+  - App groups: the panel lists up to six groups and starts one through the Phase 3 runner; it shows how many windows were placed and the first problem.
+  - Hotkey: `RegisterHotKey` on the panel thread (text like `Ctrl+Alt+P`, parsed by the pure `hotkey` module; default `Ctrl+Alt+P`; it must differ from the other configured hotkeys and a refused registration is shown in the settings window). No hotkey crate is used.
+  - Configuration: `[panel]` has `enabled`, `display` and `screenshot_dir`; the hotkey is `hotkeys.quick_panel`; layout version 3, older files load with these defaults.
+- Why: each call works without key input, so the actions do not depend on which window has the keyboard [agent]. Core Audio is the documented way to mute a capture device without a driver [agent]. The display switch program is the system's own tool for the four modes [agent].
+- Rejected: sending the show desktop key combination - the task rules out key input [agent]. Minimizing each window and saving its state - the shell call does the same without a window list and keeps the user's own order [agent]. A clipboard copy of the screenshot - ruled out for the panel [agent].
+- Not covered: the real show desktop call, the real display mode change and the real opening of the capture app were not run by the tests, because each acts on other programs' windows or on the display mode.
 ## Open questions
 
 None.

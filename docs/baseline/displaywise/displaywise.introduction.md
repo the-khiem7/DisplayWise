@@ -4,7 +4,7 @@ pack: "displaywise"
 document: "introduction"
 status: "active"
 updated: "2026-12-17"
-code_ref: "344cdcc"
+code_ref: "100001e"
 ---
 
 # DisplayWise - Introduction
@@ -65,3 +65,10 @@ Apps that run as administrator, and packaged apps shown through the application 
 - Phase 1 (scaffold) is done: tray icon, settings window, TOML config, autostart. Phase 2 (Window Switcher) is implemented: drag detection, per-display overlay with tiles, placement on drop, and settings to turn it off or limit the tiles; an end-to-end drag test with real mouse input passes on one display. The runs on two displays (overlay on every display, display left of or above the primary, mixed scale, drop outside every tile) wait for a two-display machine.
 - Phase 3 (App Groups) is done: open windows can be saved as a named group (executable, arguments, display, rectangle, normal or maximized), and a group starts its apps again and places each window, from the settings window or from the tray menu. An end-to-end test with its own test windows passes on one display; the two-display cases wait for a two-display machine (`docs/spikes/app-groups-e2e.md`).
 - Branding, README and landing page are not started; they are produced in the execution flow (`displaywise.roadmap.md` Phase 6).
+
+## Using the quick panel
+
+1. Open the panel from the tray menu entry `Quick panel`, with the hotkey (default `Ctrl+Alt+P`), or with `Open the panel now` in the settings window. It appears in the bottom right corner of the dock display, which is the primary display unless the settings name another one (a display that is not connected falls back to the primary display).
+2. Press a button: `Show desktop` minimizes the windows or brings them back; `Mic` mutes or unmutes the default microphone and shows its state; `Screenshot` saves the display the panel sits on as a PNG named `DisplayWise-<date>_<time>.png` in the screenshot folder (default: `DisplayWise` in the pictures folder) and shows the file name; `Record screen` opens the system screen recording tool, where you start and stop the recording; `Display mode` buttons switch between PC only, duplicate, extend and second only; an app group button starts that group and shows how many windows were placed.
+3. Close the panel with Esc, by clicking outside it, or with the hotkey or tray entry again. Pressing `Display mode` or `Record screen` also closes it, because another program takes the foreground.
+4. Change the dock display, the hotkey (it must differ from the other hotkeys) and the screenshot folder, or turn the panel off, in the `Quick panel` section of the settings window.
