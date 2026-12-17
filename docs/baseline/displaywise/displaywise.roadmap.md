@@ -4,7 +4,7 @@ pack: "displaywise"
 document: "roadmap"
 status: "active"
 updated: "2026-12-17"
-code_ref: "ae86d52"
+code_ref: "1232119"
 ---
 
 # DisplayWise - Roadmap
@@ -19,7 +19,7 @@ code_ref: "ae86d52"
 | Phase 4 | Quick Panel | done |
 | Phase 5 | Cursor tools | done |
 | Phase 6 | Brand, README and landing | built, awaiting review |
-| Phase 7 | MVP v0.1 release candidate | planned |
+| Phase 7 | MVP v0.1 release candidate | ready for publish decision |
 
 Execution: phases run in order and every step ends with its own commit. Nothing is pushed or published without an explicit go.
 
@@ -134,7 +134,39 @@ Execution: phases run in order and every step ends with its own commit. Nothing 
 - Depends on: Phase 2, Phase 3, Phase 4, Phase 5, Phase 6
 - Work: release build, installer or portable zip, changelog, leak check that no other vendor or product is named anywhere (DW-D6).
 - Acceptance: approval recorded; publish only on an explicit go.
+- Status: ready for publish decision. Version `0.1.0-rc.1` is committed, the changelog has its section, the portable zip and its SHA-256 are built in `dist/` (kept out of git). Nothing is pushed, tagged or published.
 
+### Release notes: 0.1.0-rc.1
+
+- Package: `dist/DisplayWise-0.1.0-rc.1-windows-x64.zip`, 6688469 bytes, SHA-256 `986503359671bf9894b68875dd0c6a6a7037bfe644fbc32f2a56b402268a47df`, with `DisplayWise/displaywise.exe`, `README.md`, `LICENSE`, `CHANGELOG.md` and `RUN.txt`. The hash is also in `dist/DisplayWise-0.1.0-rc.1-windows-x64.zip.sha256`.
+- Build: `cargo build --release -p displaywise` with the shared `target` and the path prefixes remapped through `RUSTFLAGS` for that one command. A scan of the executable bytes (ASCII and UTF-16) found none of the user name, machine name, home path, repository path or a user-prefixed cargo or registry path.
+- Gates: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings` and `cargo test --workspace` pass (97 and 113 tests, 26 end-to-end tests ignored by default).
+- Smoke test of the unpacked executable: the process starts, creates its tray window (class `tray_icon_app`), the settings window shows at start and hides when closed, the tray `Settings` command shows it again, the tray `Quick panel` command opens and closes the panel, and the tray `Quit` command ends the process. The user configuration file was not changed and no file was created; autostart was not turned on.
+
+Verified:
+
+- One display (Windows 11 build 10.0.22631, 1920x1080 at 114 percent): window switcher drag and drop on all 9 targets, groups of three windows placed within 1 px, the quick panel with the real mouse, microphone mute and unmute, a real screenshot file, the cursor lock against the real clip, the shake ring. Details are in the phase notes above and in `docs/spikes/`.
+- The packaged executable starts, shows its tray window, and quits through its own tray command.
+
+Not verified:
+
+- A second display: the overlay on every display, a display left of or above the primary one, mixed scales, groups over two displays, the lock with several displays.
+- Touch and pen input.
+- The real show desktop call, the real display mode change and the real screen recording tool (faked in tests).
+- The real press of every hotkey.
+- The real Windows lock screen and a real display configuration change (only injected inputs).
+- Windows of elevated programs, and packaged apps hosted by the application frame host.
+- The tray icon on a real taskbar, and the tray menu opened by hand (the smoke test sent the menu commands to the tray window).
+- The executable has no icon and no version resource (adding either needs a resource compiler or a new crate; left out).
+- At start the settings window shows although the viewport asks for it hidden; the app is usable and the window hides when closed. Decide whether to fix before a final release.
+
+Publish later (steps only, none executed):
+
+1. Decide the date and confirm the version `0.1.0-rc.1` (or move to `0.1.0`).
+2. Create a remote repository and push the branch.
+3. Tag the release commit, for example `v0.1.0-rc.1`.
+4. Create a release for the tag, mark it as a pre-release, attach the zip and the `.sha256` file, and paste the changelog section.
+5. Check the downloaded zip against the hash.
 ## Backlog (v0.2)
 
 - Swap apps between two displays.
@@ -152,4 +184,4 @@ Execution: phases run in order and every step ends with its own commit. Nothing 
 
 ## Next action
 
-Phase 4 verification waiting list: touch input, the real show desktop call, the real projection mode change, the real screen recording app, real global hotkey presses and a second display. Phase 5 (Cursor tools) is done; Phase 6 (brand, README and landing) is built and awaits the review. The two-display checks of Phases 1, 2, 3 and 4 stay on the waiting list until a two-display machine is available.
+Phase 4 verification waiting list: touch input, the real show desktop call, the real projection mode change, the real screen recording app, real global hotkey presses and a second display. Phase 5 (Cursor tools) is done; Phase 6 (brand, README and landing) is built and awaits the review. Phase 7 is ready for the publish decision. The two-display checks of Phases 1, 2, 3 and 4 stay on the waiting list until a two-display machine is available.
