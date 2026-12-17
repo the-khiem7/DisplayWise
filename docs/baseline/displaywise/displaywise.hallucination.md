@@ -4,7 +4,7 @@ pack: "displaywise"
 document: "hallucination"
 status: "active"
 updated: "2026-12-17"
-code_ref: "254a517"
+code_ref: "3ec2956"
 ---
 
 # DisplayWise - Decisions and open questions

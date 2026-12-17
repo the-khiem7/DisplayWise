@@ -4,7 +4,7 @@ pack: "displaywise"
 document: "roadmap"
 status: "active"
 updated: "2026-12-17"
-code_ref: "254a517"
+code_ref: "3ec2956"
 ---
 
 # DisplayWise - Roadmap
@@ -135,21 +135,21 @@ Execution: phases run in order and every step ends with its own commit. Nothing 
 - Depends on: Phase 2, Phase 3, Phase 4, Phase 5, Phase 6
 - Work: release build, installer or portable executable, changelog, leak check that no other vendor or product is named anywhere (DW-D6).
 - Acceptance: approval recorded; publish only on an explicit go.
-- Status: ready for publish decision. Version `0.1.0-rc.2` is committed, the changelog has its section, the single executable and its SHA-256 are built in `dist/` (kept out of git). Nothing is pushed, tagged or published.
+- Status: ready for publish decision. Version `0.1.0-rc.3` is committed, the changelog has its section, the single executable and its SHA-256 are built in `dist/` (kept out of git). Nothing is pushed, tagged or published.
 
-### Release notes: 0.1.0-rc.2
+### Release notes: 0.1.0-rc.3
 
-- Package: `dist/DisplayWise-0.1.0-rc.2-windows-x64.exe`, 16556032 bytes, SHA-256 `308f35f761b656d476d441ef59bb190d2b6cb6ed683f1554dba688464def605f`, one standalone file (no zip, no companion files). The hash is in `dist/DisplayWise-0.1.0-rc.2-windows-x64.exe.sha256`. The rc.1 zip and its hash stay in `dist/` and are superseded. README, LICENSE and CHANGELOG stay in the repository.
+- Package: `dist/DisplayWise-0.1.0-rc.3-windows-x64.exe`, 16566272 bytes, SHA-256 `1487261d839b85abc53f74343cd044cd756e0795ec0d81347b4887bf92ad1402`, one standalone file (no zip, no companion files). The hash is in `dist/DisplayWise-0.1.0-rc.3-windows-x64.exe.sha256`. The rc.1 and rc.2 files stay in `dist/` and are superseded. README, LICENSE and CHANGELOG stay in the repository.
 - Standalone: built with the static C runtime (`-C target-feature=+crt-static` through `RUSTFLAGS` for that one command). The import table lists only system libraries and api-set names of the operating system; no C runtime redistributable library is imported. Icon and version information are embedded.
 - Build: `cargo build --release -p displaywise` with the shared `target` and the path prefixes remapped through `RUSTFLAGS` for that one command. A scan of the executable bytes (ASCII and UTF-16) found none of the user name, machine name, home path, repository path or a user-prefixed cargo or registry path.
-- Gates: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings` and `cargo test --workspace` pass (101 and 113 tests, 26 end-to-end tests ignored by default).
+- Gates: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings` and `cargo test --workspace` pass (106 and 147 tests, 28 end-to-end tests ignored by default; the switcher end-to-end tests were run twice, see Phase 8).
 - Smoke test of the executable run from an empty temporary folder: the process starts, creates its tray window (class `tray_icon_app`), no window of the process is on screen at start (the settings window exists but sits far off screen), the tray `Settings` command shows it centred, closing it hides it, the tray `Settings` command shows it again, the tray `Quick panel` command opens and closes the panel, and the tray `Quit` command ends the process. The user configuration file was not changed and no file was created; autostart was not turned on.
 
 Verified:
 
 - One display (Windows 11 build 10.0.22631, 1920x1080 at 114 percent): window switcher drag and drop on all 9 targets, groups of three windows placed within 1 px, the quick panel with the real mouse, microphone mute and unmute, a real screenshot file, the cursor lock against the real clip, the shake ring. Details are in the phase notes above and in `docs/spikes/`.
 - The standalone executable starts, shows its tray window, and quits through its own tray command.
-- The executable carries the icon (16, 24, 32, 48, 64, 128 and 256 px) and version information (product DisplayWise, file version 0.1.0.2, product version 0.1.0-rc.2, licence string), read back from its resource table.
+- The executable carries the icon (16, 24, 32, 48, 64, 128 and 256 px) and version information (product DisplayWise, file version 0.1.0.3, product version 0.1.0-rc.3, licence string), read back from its resource table.
 
 Not verified:
 
@@ -164,7 +164,7 @@ Not verified:
 
 How to run (same text as the README):
 
-The release candidate is one file, `DisplayWise-0.1.0-rc.2-windows-x64.exe`. It needs nothing next to it and has no installer.
+The release candidate is one file, `DisplayWise-0.1.0-rc.3-windows-x64.exe`. It needs nothing next to it and has no installer.
 
 - Start: run the file. No window opens at start. Look for the DisplayWise icon in the notification area of the taskbar (it may be under the hidden icons arrow) and open `Settings` from its menu.
 - Settings file: `config.toml` in the `DisplayWise` folder of your roaming application data. It is created at the first start. Delete it to return to the defaults.
@@ -173,6 +173,8 @@ The release candidate is one file, `DisplayWise-0.1.0-rc.2-windows-x64.exe`. It 
 - Check the download: compare the SHA-256 of the file with the one in the `.sha256` file next to it.
 - Known limits: see the verified and unverified lists below.
 
+Changes in rc.3: the Window Switcher is the drag panel of Phase 8 (see the Phase 8 section and DW-D17); the settings no longer have halves and quarters; the pictures, README and landing page show the panel. Its unverified items (display buttons, badges and the move to another display on a real second display, mixed scales, touch) are listed in Phase 8.
+
 Changes since rc.1 (technical notes):
 
 - Settings window at start: eframe shows the root window itself after the first painted frame (`post_rendering` calls `set_visible(true)`), which overrides `with_visible(false)`. The first frame now sends the hide command (`displaywise::visibility::WindowVisibility`, covered by unit tests) and the window is created far off screen (-32000) so that the single frame before the hide cannot be seen. The first show from the tray centres it on the screen; later shows keep its position. Closing the window hides it.
@@ -180,9 +182,9 @@ Changes since rc.1 (technical notes):
 
 Publish later (steps only, none executed):
 
-1. Decide the date and confirm the version `0.1.0-rc.2` (or move to `0.1.0`).
+1. Decide the date and confirm the version `0.1.0-rc.3` (or move to `0.1.0`).
 2. Create a remote repository and push the branch.
-3. Tag the release commit, for example `v0.1.0-rc.2`.
+3. Tag the release commit, for example `v0.1.0-rc.3`.
 4. Create a release for the tag, mark it as a pre-release, attach the executable and the `.sha256` file, and paste the changelog section.
 5. Check the downloaded file against the hash.
 ## Phase 8: Window Switcher rework (drag panel)
