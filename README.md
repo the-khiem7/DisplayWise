@@ -7,7 +7,7 @@
 
 DisplayWise is a small Windows tray app for people who work with more than one display. It places windows on tiles as you drag them. It reopens a set of apps in one click. It keeps everyday actions in a small panel, and it helps you find the cursor.
 
-It is in early development and has no release yet. You build it from source.
+This is release candidate 0.1.0-rc.1. It is not published yet. You can build it from source.
 
 **Jump to:** [Features](#features) · [How it works](#how-it-works) · [Build](#build-and-run) · [Configuration](#configuration) · [Hotkeys](#hotkeys) · [Limits](#limits-and-unverified-items) · [License](#license)
 
@@ -93,7 +93,7 @@ DisplayWise lives in the tray. The tray menu and the settings window reach every
 
 ## Build and run
 
-Requires a stable Rust toolchain on Windows. There is no installer or release build yet.
+Requires a stable Rust toolchain on Windows. There is no installer. The release candidate is a portable zip with the executable.
 
 ```
 cargo build --release

@@ -8,3 +8,4 @@ Cargo.lock.bak
 Thumbs.db
 .kiro/
 .frontdoor/
+dist/
