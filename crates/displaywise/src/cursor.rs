@@ -7,6 +7,8 @@
 
 #[cfg(windows)]
 mod controller;
+#[cfg(all(test, windows))]
+mod e2e;
 pub mod engine;
 
 use crate::config::Config;
