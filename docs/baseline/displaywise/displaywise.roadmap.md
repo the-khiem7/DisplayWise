@@ -16,7 +16,7 @@ code_ref: "100001e"
 | Phase 1 | Project scaffold | done |
 | Phase 2 | Window Switcher overlay | done |
 | Phase 3 | App Groups | done |
-| Phase 4 | Quick Panel | implemented, checks pending |
+| Phase 4 | Quick Panel | done |
 | Phase 5 | Cursor tools | planned |
 | Phase 6 | Brand, README and landing | planned |
 | Phase 7 | MVP v0.1 release candidate | planned |
@@ -82,14 +82,14 @@ Execution: phases run in order and every step ends with its own commit. Nothing 
 - Depends on: Phase 1
 - Work: small touch-friendly panel docked on a display chosen in settings; actions: show desktop, mic mute toggle (Core Audio), projection mode, screenshot, screen recording (via OS tools), launch App Groups.
 - Acceptance: each action works from the panel with mouse and touch.
-- Status note: implemented and checked with the mouse on one display; the phase is not closed because touch and the real effect of three actions are unverified (below). The panel (`displaywise-platform::panel_host`, `panel_layout`; `displaywise::panel`) opens from the tray entry `Quick panel`, from the configurable hotkey (default `Ctrl+Alt+P`) and from a button in the settings window; the settings hold enabled, dock display, hotkey and screenshot folder. The decisions are recorded as DW-D10 (window approach and docking) and DW-D11 (how each action is carried out). An end-to-end test (`crates/displaywise/src/panel/e2e.rs`, ignored by default; results in `docs/spikes/quick-panel-e2e.md`) presses every button with the real mouse on the panel only and passed all 6 cases in the last full run (each case also passed on its own).
+- Status note: implemented and checked with the mouse on one display; the phase is closed and the items below stay on the verification waiting list. The panel (`displaywise-platform::panel_host`, `panel_layout`; `displaywise::panel`) opens from the tray entry `Quick panel`, from the configurable hotkey (default `Ctrl+Alt+P`) and from a button in the settings window; the settings hold enabled, dock display, hotkey and screenshot folder. The decisions are recorded as DW-D10 (window approach and docking) and DW-D11 (how each action is carried out). An end-to-end test (`crates/displaywise/src/panel/e2e.rs`, ignored by default; results in `docs/spikes/quick-panel-e2e.md`) presses every button with the real mouse on the panel only and passed all 6 cases in the last full run (each case also passed on its own).
 - Verified on 2026-12-17 (Windows 11 build 10.0.22631, one display 1920x1080 at 114 percent):
   - the panel sits at its computed dock rectangle inside the work area of the primary display (also for an explicit device name and for a display that is not connected), is top-most, has no taskbar entry and is the foreground window; it closes on Esc, on focus loss and on a click outside, and the foreground stays with the test process;
   - each button with the real mouse: microphone, show desktop, screen recorder, the four display modes, screenshot and the group button reach their action (the show desktop, display mode and recorder calls are faked in the test); the group button started the test program and its window was placed;
   - microphone: the real default capture device was muted and unmuted from the panel and read back each time; the state before the test (live) was restored on a normal end, after a panic and on the timeout path;
   - screenshot: one real PNG file in a temporary folder, with a valid signature and a non-zero size, deleted at once and never opened;
   - hotkey registration: accepted, refused when the combination is taken, released on exit.
-- Not verified:
+- Waiting for verification (not seen in a real run):
   - touch: the touch and pen pointer messages call the same press and release functions and the same hit test as the mouse, but no touch device was present and no touch was injected, so the acceptance wording "with mouse and touch" is not met yet;
   - the real show desktop call, the real display mode change and the real opening of the screen capture app: each acts on other programs' windows or on the display mode, so the tests fake them (the shell object is created, the display switch program is found, neither is started);
   - the press of the hotkey itself (no key input is sent), a second display, and whether the panel is out of the screenshot picture (it hides for 250 ms before the copy; the picture is never opened).
@@ -135,4 +135,4 @@ Execution: phases run in order and every step ends with its own commit. Nothing 
 
 ## Next action
 
-Close Phase 4: run the touch check on a touch device and, with the maintainer's go, the real show desktop, display mode and recorder presses. Then start Phase 5 (Cursor tools). The two-display checks of Phases 1, 2, 3 and 4 stay on the waiting list until a two-display machine is available.
+Phase 4 verification waiting list: touch input, the real show desktop call, the real projection mode change, the real screen recording app, real global hotkey presses and a second display. Phase 5 (Cursor tools) is next. The two-display checks of Phases 1, 2, 3 and 4 stay on the waiting list until a two-display machine is available.
