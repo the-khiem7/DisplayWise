@@ -4,7 +4,7 @@ pack: "displaywise"
 document: "hallucination"
 status: "active"
 updated: "2026-12-17"
-code_ref: "100001e"
+code_ref: "c59ff02"
 ---
 
 # DisplayWise - Decisions and open questions
@@ -24,6 +24,7 @@ code_ref: "100001e"
 | DW-D9 | App group storage and relaunch rules | closed | DW-D7 |
 | DW-D10 | Quick panel window approach and docking | closed | DW-D5, DW-D8 |
 | DW-D11 | How each quick panel action is carried out | closed | DW-D10 |
+| DW-D12 | Cursor lock rectangle, release paths and shake detection | closed | DW-D11 |
 
 ## Closed decisions
 
@@ -104,6 +105,20 @@ code_ref: "100001e"
 - Why: each call works without key input, so the actions do not depend on which window has the keyboard [agent]. Core Audio is the documented way to mute a capture device without a driver [agent]. The display switch program is the system's own tool for the four modes [agent].
 - Rejected: sending the show desktop key combination - the task rules out key input [agent]. Minimizing each window and saving its state - the shell call does the same without a window list and keeps the user's own order [agent]. A clipboard copy of the screenshot - ruled out for the panel [agent].
 - Not covered: the real show desktop call, the real display mode change and the real opening of the capture app were not run by the tests, because each acts on other programs' windows or on the display mode.
+### DW-D12: Hold the cursor on the full display rectangle, release it on every path, detect shakes from polled positions
+
+- Decision: settled while building Phase 5 on 2026-12-17.
+  - Rectangle: the cursor is clipped to the full rectangle of the display under it when the lock starts (`rcMonitor`), not the work area. The taskbar and its tray stay reachable on that display. The display is stored by device name; a display change (`WM_DISPLAYCHANGE`) clips the new rectangle of the same name, and releases when the name is gone.
+  - Controls: a configurable hotkey (`hotkeys.lock_cursor`, default `Ctrl+Alt+L`, registered on its own window thread), a `Cursor lock` button on the quick panel that shows `on`, `off` or `disabled`, and a check item in the tray menu whose tooltip names the locked display. `[cursor] lock_enabled` turns the whole lock off and releases it.
+  - Release: on session lock and unlock (`WTSRegisterSessionNotification`, `WM_WTSSESSION_CHANGE`), on a display change that removes the display, when the settings turn the lock off, when the cursor thread ends (tray Quit, window close), from a drop guard, and from a panic hook. Only a clip this process set is released.
+  - State machine: `CursorLock` is pure: unlocked or locked(display name), with inputs toggle, session locked, session unlocked, display change and release, and the actions clip, release or nothing.
+  - Shake: the cursor is read with `GetCursorPos` every 16 ms; no hook and no input is sent. The pure detector counts direction reversals per axis inside a 600 ms window with a minimum swing in logical pixels, rejects circular movement (both axes swing alike and are out of step), and waits 1.5 s after a detection. `[cursor] shake_enabled` (default on) and `shake_sensitivity` (1 to 10, default 5) are the settings.
+  - Highlight: a layered, click-through, top-most, no-activate window with a colour key around the cursor, cut at the edges of the cursor's display, which draws a ring that shrinks from 90 to 18 logical pixels and fades over 600 ms and is then destroyed.
+  - Configuration: `[cursor]` with `lock_enabled`, `shake_enabled`, `shake_sensitivity`; layout version 4, older files load with these defaults.
+- Why: a clip to the work area would shut the cursor out of the taskbar of its own display, which people use all the time [agent]. Looking the display up by name survives a changed display list, where an index or a stored rectangle would not [agent]. The clip belongs to the whole desktop session and outlives a window, so a guard, a panic hook and an exit release are needed, and only the clip this process set may be removed [agent]. Polling at 16 ms needs no hook and no input injection, and the reversal count with a swing measured in logical pixels works the same on displays of any scale [agent]. The end-to-end run on one display showed one ring for a real shake and none for slow movement, a line, a circle and a still cursor [agent].
+- Rejected: clipping to the work area - cuts off the taskbar [agent]. A low level mouse hook for shake detection - needs a hook and raises the risk of input delay [agent]. Following the cursor to another display with the lock on - not asked for; the lock stays on the display it started on [agent].
+- Not covered: the real clip against the real cursor (the five lock cases wait for a yes), a second display, the real session lock screen and a real display configuration change, the real hotkey press, and the tray tooltip refresh while the settings window is hidden.
+
 ## Open questions
 
 None.

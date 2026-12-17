@@ -4,7 +4,7 @@ pack: "displaywise"
 document: "roadmap"
 status: "active"
 updated: "2026-12-17"
-code_ref: "100001e"
+code_ref: "c59ff02"
 ---
 
 # DisplayWise - Roadmap
@@ -17,7 +17,7 @@ code_ref: "100001e"
 | Phase 2 | Window Switcher overlay | done |
 | Phase 3 | App Groups | done |
 | Phase 4 | Quick Panel | done |
-| Phase 5 | Cursor tools | planned |
+| Phase 5 | Cursor tools | implemented, checks pending |
 | Phase 6 | Brand, README and landing | planned |
 | Phase 7 | MVP v0.1 release candidate | planned |
 
@@ -105,6 +105,22 @@ Execution: phases run in order and every step ends with its own commit. Nothing 
 - Depends on: Phase 1
 - Work: lock cursor to the current display (ClipCursor) via hotkey and panel toggle, auto-release on lock/unlock of the session; shake-to-locate highlight.
 - Acceptance: cursor cannot leave the locked display; shaking shows the highlight on the cursor's display.
+- Status note: implemented and covered by unit tests; the shake and highlight acceptance passed on one display; the lock acceptance is not yet run against the real cursor (below), so the phase is not closed. Pieces: the lock state machine and clip rectangle (`displaywise-platform::cursor_lock`), the clip calls and guards (`windows_cursor`), the window that reports the hotkey, session and display changes (`cursor_host`), the shake detector and ring geometry (`shake`), the ring window (`highlight`), the engine and thread (`displaywise::cursor`), a `[cursor]` section in the configuration file (layout version 4), a `Cursor tools` section in the settings window, a `Cursor lock` button on the quick panel and a check item with a tooltip in the tray menu. The decisions are recorded as DW-D12. End-to-end tests are in `crates/displaywise/src/cursor/e2e.rs` (ignored by default; results in `docs/spikes/cursor-tools-e2e.md`).
+- Verified on 2026-12-17 (Windows 11 build 10.0.22631, one display 1920x1080 at 114 percent):
+  - the ring window is layered, click-through, top-most, no-activate, has no taskbar entry, is centred on the cursor and stays inside its display; across 37 screen copies taken while it was up, the pixels outside the ring never changed, the ring was seen sweeping inwards over 89 pixel positions, and the picture was identical after the window went away;
+  - a real shake of the cursor (6 swings per second, 500 px wide, inside a window of the test) showed exactly one ring; slow back and forth, a straight line, a circle of three turns per second and a still cursor showed none; with shake off none appeared.
+- Not run, waiting for a yes to clip the real cursor: the five lock cases of the end-to-end test (toggle and release; session lock and unlock inputs; display change and a removed display; settings turning the lock off; end of the tool, drop guard and panic hook). They are written and skip themselves unless `DISPLAYWISE_E2E_LOCK=yes` is set; the plan for them (what moves, what is clipped, the five release paths and the final `GetClipCursor` readback) is in `docs/spikes/cursor-tools-e2e.md`.
+- Waiting for other conditions (pure-logic tests cover the arithmetic):
+  - a second display (lock to the display under the cursor, lock on a display left of or above the primary, the ring on a display of another scale);
+  - the real session lock and unlock (the Windows lock screen) and a real change of the display configuration, which the tests only inject as inputs;
+  - the real global hotkey press;
+  - the tray tooltip and check mark while the settings window is hidden (the tray is refreshed from the window's logic step; not looked at in a real run).
+- Technical notes:
+  - Lock: `ClipCursor` to the full rectangle of the display under the cursor when the lock starts, taskbar included (DW-D12). The display is remembered by its device name; a display change looks it up again, clips the new rectangle when it still exists and releases when it does not. A session lock or unlock, turning the lock off, and the end of the program release it.
+  - Release safety: the clip belongs to the desktop session. `ClipGuard` releases on drop, `install_panic_release` releases from a panic hook, the cursor thread holds a guard, and `main` holds one; only a clip set by this process is released.
+  - Shake: the cursor is read with `GetCursorPos` every 16 ms (no hook, no input sent). The pure detector counts direction reversals per axis with a minimum swing over a 600 ms window, rejects circles (both axes swing alike and are out of step) and waits 1.5 s after a detection. The swing is measured in logical pixels, so a high-scale display needs a longer swing in physical pixels. `shake_sensitivity` 1 to 10 maps to a swing of 120 down to 39 logical pixels and 4 or 3 reversals; the default is 5 (84 pixels, 3 reversals).
+  - Ring: a layered window with a colour key around the cursor, cut at the edges of the cursor's display, drawn at 16 ms steps for 600 ms; the ring shrinks from 90 to 18 logical pixels and fades, then the window is destroyed.
+  - Limits: the lock does not follow the cursor to another display; the lock is system wide, so another program that sets its own clip replaces it; full screen programs that clip the cursor themselves can override it while they run.
 
 ## Phase 6: Brand, README and landing
 
@@ -135,4 +151,4 @@ Execution: phases run in order and every step ends with its own commit. Nothing 
 
 ## Next action
 
-Phase 4 verification waiting list: touch input, the real show desktop call, the real projection mode change, the real screen recording app, real global hotkey presses and a second display. Phase 5 (Cursor tools) is next. The two-display checks of Phases 1, 2, 3 and 4 stay on the waiting list until a two-display machine is available.
+Phase 4 verification waiting list: touch input, the real show desktop call, the real projection mode change, the real screen recording app, real global hotkey presses and a second display. Phase 5 (Cursor tools) is implemented; its lock cases wait for a yes to clip the real cursor, then Phase 6 (brand, README and landing) follows. The two-display checks of Phases 1, 2, 3 and 4 stay on the waiting list until a two-display machine is available.

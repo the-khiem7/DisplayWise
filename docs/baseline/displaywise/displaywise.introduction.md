@@ -4,7 +4,7 @@ pack: "displaywise"
 document: "introduction"
 status: "active"
 updated: "2026-12-17"
-code_ref: "100001e"
+code_ref: "c59ff02"
 ---
 
 # DisplayWise - Introduction
@@ -64,6 +64,7 @@ Apps that run as administrator, and packaged apps shown through the application 
 
 - Phase 1 (scaffold) is done: tray icon, settings window, TOML config, autostart. Phase 2 (Window Switcher) is implemented: drag detection, per-display overlay with tiles, placement on drop, and settings to turn it off or limit the tiles; an end-to-end drag test with real mouse input passes on one display. The runs on two displays (overlay on every display, display left of or above the primary, mixed scale, drop outside every tile) wait for a two-display machine.
 - Phase 3 (App Groups) is done: open windows can be saved as a named group (executable, arguments, display, rectangle, normal or maximized), and a group starts its apps again and places each window, from the settings window or from the tray menu. An end-to-end test with its own test windows passes on one display; the two-display cases wait for a two-display machine (`docs/spikes/app-groups-e2e.md`).
+- Phase 4 (Quick Panel) is done; Phase 5 (Cursor tools) is implemented: lock the cursor to its display and a ring that shows where the cursor is after a shake. The ring runs end to end on one display; the lock is covered by unit tests and its real-cursor cases wait for a yes (`docs/spikes/cursor-tools-e2e.md`).
 - Branding, README and landing page are not started; they are produced in the execution flow (`displaywise.roadmap.md` Phase 6).
 
 ## Using the quick panel
@@ -72,3 +73,10 @@ Apps that run as administrator, and packaged apps shown through the application 
 2. Press a button: `Show desktop` minimizes the windows or brings them back; `Mic` mutes or unmutes the default microphone and shows its state; `Screenshot` saves the display the panel sits on as a PNG named `DisplayWise-<date>_<time>.png` in the screenshot folder (default: `DisplayWise` in the pictures folder) and shows the file name; `Record screen` opens the system screen recording tool, where you start and stop the recording; `Display mode` buttons switch between PC only, duplicate, extend and second only; an app group button starts that group and shows how many windows were placed.
 3. Close the panel with Esc, by clicking outside it, or with the hotkey or tray entry again. Pressing `Display mode` or `Record screen` also closes it, because another program takes the foreground.
 4. Change the dock display, the hotkey (it must differ from the other hotkeys) and the screenshot folder, or turn the panel off, in the `Quick panel` section of the settings window.
+
+## Using the cursor tools
+
+1. Lock the cursor to its display with the hotkey (default `Ctrl+Alt+L`), the `Cursor lock` button on the quick panel, the `Lock cursor to this display` entry of the tray menu, or `Lock or release now` in the settings window. The cursor then cannot leave the display it was on when you started the lock, taskbar included. Do the same again to release.
+2. The lock also ends when the Windows session is locked or unlocked, when the display is removed from the system, when you turn the lock off in the settings, and when DisplayWise quits. The tray tooltip names the locked display.
+3. Shake the mouse quickly side to side (or up and down) to see a ring close in on the cursor on its display. Slow movement, straight lines and circles do not trigger it; after a ring there is a short pause before the next one.
+4. In the `Cursor tools` section of the settings window: turn the lock on or off, change the lock hotkey (it must differ from the other hotkeys), turn the shake ring on or off and set its sensitivity from 1 (hard to trigger) to 10 (easy).

@@ -17,6 +17,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Platform layer: list open application windows with their program and arguments, start a program without a shell or elevation, and maximize a window.
 - Configuration file layout version 2 with `[app_groups]` and `[[groups]]`; version 1 files load unchanged.
 
+- Cursor lock: hold the cursor on the display it is on with a hotkey (default `Ctrl+Alt+L`), a quick panel button or a tray entry; released on session lock and unlock, when the display goes away, when turned off and on exit, including after a panic.
+- Shake to locate: shaking the mouse shows a ring around the cursor on its display; sensitivity and on/off are in the settings.
+- Platform layer: cursor clip calls, a window for hotkey, session and display change messages, and the highlight ring window.
+- Configuration file layout version 4 with a `[cursor]` section; older files load unchanged.
+
 ### Fixed
 
 - Window switcher: dragging a maximized window now shows the overlay and places the window; before, the restore at the start of the drag was taken for a resize.
