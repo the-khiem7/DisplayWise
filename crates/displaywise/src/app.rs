@@ -1,17 +1,19 @@
 //! Tray icon and settings window.
 
 use crate::config::Config;
+use crate::cursor::{other_hotkeys as cursor_other_hotkeys, CursorHandle, CursorSettings};
 use crate::groups::runner::GroupRunner;
 use crate::groups_ui::GroupsPanel;
 use crate::panel::{other_hotkeys, PanelHandle, PanelSettings};
 use crate::switcher::SwitcherHandle;
+use displaywise_platform::shake;
 use displaywise_platform::Platform;
 use eframe::egui;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
-use tray_icon::menu::{Menu, MenuEvent, MenuId, MenuItem, Submenu};
+use tray_icon::menu::{CheckMenuItem, Menu, MenuEvent, MenuId, MenuItem, Submenu};
 use tray_icon::{Icon, TrayIcon, TrayIconBuilder};
 
 /// Builds a simple round tray icon.
@@ -62,8 +64,13 @@ pub struct DisplayWiseApp {
     switcher: SwitcherHandle,
     groups_panel: GroupsPanel,
     panel: PanelHandle,
+    cursor: CursorHandle,
+    lock_item: CheckMenuItem,
+    shown_lock: (bool, Option<String>),
     hotkey_text: String,
     hotkey_error: String,
+    lock_hotkey_text: String,
+    lock_hotkey_error: String,
     group_menu: Submenu,
     group_items: Arc<Mutex<HashMap<MenuId, u64>>>,
     shown_groups: Vec<(u64, String)>,
@@ -81,11 +88,23 @@ impl DisplayWiseApp {
         switcher: SwitcherHandle,
     ) -> Result<Self, Box<dyn std::error::Error + Send + Sync>> {
         let panel_item = MenuItem::new("Quick panel", true, None);
+        let lock_item = CheckMenuItem::new(
+            "Lock cursor to this display",
+            config.cursor.lock_enabled,
+            false,
+            None,
+        );
         let settings_item = MenuItem::new("Settings", true, None);
         let quit_item = MenuItem::new("Quit", true, None);
         let menu = Menu::new();
         let group_menu = Submenu::new("Launch group", false);
-        menu.append_items(&[&panel_item, &group_menu, &settings_item, &quit_item])?;
+        menu.append_items(&[
+            &panel_item,
+            &lock_item,
+            &group_menu,
+            &settings_item,
+            &quit_item,
+        ])?;
 
         let tray = TrayIconBuilder::new()
             .with_menu(Box::new(menu))
@@ -97,18 +116,27 @@ impl DisplayWiseApp {
         let handler_ctx = ctx.clone();
         let handler_quitting = Arc::clone(&quitting);
         let panel_id = panel_item.id().clone();
+        let lock_id = lock_item.id().clone();
         let settings_id = settings_item.id().clone();
         let quit_id = quit_item.id().clone();
         let repaint_ctx = ctx.clone();
         let runner = GroupRunner::new(Arc::clone(&platform), move || repaint_ctx.request_repaint());
         runner.sync(&config.groups, config.app_groups.launch_timeout_secs);
-        let panel = PanelHandle::spawn(
+        let cursor_ctx = ctx.clone();
+        let cursor = CursorHandle::spawn(
+            Arc::clone(&platform),
+            CursorSettings::from_config(&config),
+            move || cursor_ctx.request_repaint(),
+        );
+        let panel = PanelHandle::spawn_with_cursor(
             Arc::clone(&platform),
             runner.clone(),
             PanelSettings::from_config(&config),
             group_list(&config),
+            Some(cursor.clone()),
         );
         let handler_panel = panel.clone();
+        let handler_cursor = cursor.clone();
         let group_items: Arc<Mutex<HashMap<MenuId, u64>>> = Arc::default();
         let handler_items = Arc::clone(&group_items);
         let handler_runner = runner.clone();
@@ -123,6 +151,8 @@ impl DisplayWiseApp {
                 }
             } else if event.id == panel_id {
                 handler_panel.toggle();
+            } else if event.id == lock_id {
+                handler_cursor.toggle();
             } else if event.id == settings_id {
                 handler_ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
                 handler_ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
@@ -139,6 +169,7 @@ impl DisplayWiseApp {
         };
         let groups_panel = GroupsPanel::new(Arc::clone(&platform), runner);
         let hotkey_text = config.hotkeys.quick_panel.clone();
+        let lock_hotkey_text = config.hotkeys.lock_cursor.clone();
         let mut app = Self {
             platform,
             config_path,
@@ -148,8 +179,13 @@ impl DisplayWiseApp {
             switcher,
             groups_panel,
             panel,
+            cursor,
+            lock_item,
+            shown_lock: (false, None),
             hotkey_text,
             hotkey_error: String::new(),
+            lock_hotkey_text,
+            lock_hotkey_error: String::new(),
             group_menu,
             group_items,
             shown_groups: Vec::new(),
@@ -282,6 +318,81 @@ impl DisplayWiseApp {
         self.config.panel != before || self.config.hotkeys.quick_panel != hotkey_before
     }
 
+    /// Shows the lock state in the tray: the check mark and the tooltip.
+    fn sync_tray(&mut self) {
+        let info = self.cursor.info();
+        let now = (info.lock_enabled, info.locked_display.clone());
+        if now == self.shown_lock {
+            return;
+        }
+        self.shown_lock = now;
+        self.lock_item.set_enabled(info.lock_enabled);
+        self.lock_item.set_checked(info.locked());
+        let _ = self._tray.set_tooltip(Some(info.tooltip()));
+    }
+
+    /// The cursor tools section; true when a setting changed.
+    fn draw_cursor_settings(&mut self, ui: &mut egui::Ui) -> bool {
+        let before = self.config.cursor.clone();
+        let hotkey_before = self.config.hotkeys.lock_cursor.clone();
+        let info = self.cursor.info();
+        ui.heading("Cursor tools");
+        ui.checkbox(
+            &mut self.config.cursor.lock_enabled,
+            "Enable the cursor lock (hotkey, panel button and tray entry)",
+        );
+        ui.add_enabled_ui(self.config.cursor.lock_enabled, |ui| {
+            ui.horizontal(|ui| {
+                ui.label("Lock hotkey");
+                if ui
+                    .text_edit_singleline(&mut self.lock_hotkey_text)
+                    .changed()
+                {
+                    match displaywise_platform::hotkey::validate(
+                        &self.lock_hotkey_text,
+                        &cursor_other_hotkeys(&self.config),
+                    ) {
+                        Ok(h) => {
+                            self.config.hotkeys.lock_cursor = h.canonical();
+                            self.lock_hotkey_error.clear();
+                        }
+                        Err(e) => self.lock_hotkey_error = e,
+                    }
+                }
+            });
+            if ui.button("Lock or release now").clicked() {
+                self.cursor.toggle();
+            }
+        });
+        ui.label(match &info.locked_display {
+            Some(name) => format!("Cursor locked to {name}"),
+            None => "Cursor is free".to_owned(),
+        });
+        ui.checkbox(
+            &mut self.config.cursor.shake_enabled,
+            "Show a ring around the cursor after a shake",
+        );
+        ui.add_enabled(
+            self.config.cursor.shake_enabled,
+            egui::Slider::new(
+                &mut self.config.cursor.shake_sensitivity,
+                shake::SENSITIVITY_MIN..=shake::SENSITIVITY_MAX,
+            )
+            .text("Shake sensitivity"),
+        );
+        let note = if !self.lock_hotkey_error.is_empty() {
+            self.lock_hotkey_error.clone()
+        } else if !info.hotkey_status.is_empty() {
+            info.hotkey_status.clone()
+        } else {
+            info.lock_error.clone()
+        };
+        if !note.is_empty() {
+            ui.colored_label(egui::Color32::LIGHT_RED, note);
+        }
+        self.config.cursor != before || self.config.hotkeys.lock_cursor != hotkey_before
+    }
+
     fn draw_settings(&mut self, ui: &mut egui::Ui) {
         ui.heading("DisplayWise settings");
         ui.add_space(8.0);
@@ -327,6 +438,12 @@ impl DisplayWiseApp {
         }
 
         ui.add_space(8.0);
+        if self.draw_cursor_settings(ui) {
+            self.cursor.apply(CursorSettings::from_config(&self.config));
+            self.save_config();
+        }
+
+        ui.add_space(8.0);
         if self.groups_panel.show(ui, &mut self.config) {
             self.refresh_group_menu();
             self.save_config();
@@ -352,6 +469,7 @@ impl DisplayWiseApp {
 
 impl eframe::App for DisplayWiseApp {
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        self.sync_tray();
         if ctx.input(|i| i.viewport().close_requested()) && !self.quitting.load(Ordering::SeqCst) {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
             ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));

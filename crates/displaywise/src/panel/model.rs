@@ -93,6 +93,28 @@ impl Message {
     }
 }
 
+/// What the cursor lock button shows.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub enum CursorView {
+    /// The lock is turned off in the settings or not available.
+    Disabled,
+    /// The cursor is free.
+    #[default]
+    Off,
+    /// The cursor is held on this display.
+    On(String),
+}
+
+impl CursorView {
+    fn label(&self) -> &'static str {
+        match self {
+            CursorView::Disabled => "Cursor lock: disabled",
+            CursorView::Off => "Cursor lock: off",
+            CursorView::On(_) => "Cursor lock: on",
+        }
+    }
+}
+
 /// What the controller has to do after a press that needs the window.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Effect {
@@ -103,6 +125,8 @@ pub enum Effect {
     Screenshot,
     /// Start the app group with this id.
     LaunchGroup(u64),
+    /// Lock the display under the cursor, or release the lock.
+    ToggleCursorLock,
 }
 
 /// The state behind the panel.
@@ -111,6 +135,7 @@ pub struct Model {
     pub mic: MicState,
     pub recorder: RecorderState,
     pub message: Message,
+    pub cursor: CursorView,
 }
 
 impl Default for Model {
@@ -125,7 +150,19 @@ impl Model {
             mic: MicState::Unknown,
             recorder: RecorderState::Idle,
             message: Message::default(),
+            cursor: CursorView::default(),
         }
+    }
+
+    /// Takes the state of the cursor lock and says what changed.
+    pub fn set_cursor(&mut self, shown: CursorView) {
+        self.message = match (&self.cursor, &shown) {
+            (_, CursorView::On(name)) => Message::info(format!("Cursor locked to {name}")),
+            (CursorView::On(_), CursorView::Off) => Message::info("Cursor released"),
+            (_, CursorView::Disabled) => Message::info("Cursor lock is turned off"),
+            _ => self.message.clone(),
+        };
+        self.cursor = shown;
     }
 
     /// Reads the microphone state.
@@ -172,6 +209,7 @@ impl Model {
                 Effect::None
             }
             PanelItem::Screenshot => Effect::Screenshot,
+            PanelItem::CursorLock => Effect::ToggleCursorLock,
             PanelItem::Group(id) => Effect::LaunchGroup(id),
         }
     }
@@ -259,6 +297,15 @@ impl Model {
                 button(PanelItem::Screenshot, "Screenshot", ItemState::Normal),
                 button(PanelItem::Record, record_label, record_state),
             ]),
+            Row::Buttons(vec![button(
+                PanelItem::CursorLock,
+                self.cursor.label(),
+                match self.cursor {
+                    CursorView::Disabled => ItemState::Disabled,
+                    CursorView::Off => ItemState::Normal,
+                    CursorView::On(_) => ItemState::Active,
+                },
+            )]),
             Row::Heading("Display mode".to_owned()),
             Row::Buttons(
                 ProjectionMode::ALL
@@ -418,7 +465,7 @@ mod tests {
         assert_eq!(m.mic, MicState::NoDevice);
         m.press(PanelItem::Mic, &p);
         assert_eq!(m.message, Message::error("No microphone found"));
-        assert_eq!(m.view(&[], false).rows.len(), 5);
+        assert_eq!(m.view(&[], false).rows.len(), 6);
     }
 
     #[test]
@@ -509,15 +556,48 @@ mod tests {
             .collect();
         assert_eq!(group_buttons.len(), MAX_GROUPS);
         assert!(group_buttons.iter().all(|b| b.state == ItemState::Normal));
-        assert!(matches!(&view.rows[4], Row::Heading(h) if h.contains("6 of 8")));
+        assert!(matches!(&view.rows[5], Row::Heading(h) if h.contains("6 of 8")));
         let busy = m.view(&groups, true);
         assert!(busy
             .rows
             .iter()
             .any(|r| matches!(r, Row::Buttons(b) if b[0].state == ItemState::Disabled)));
         let none = m.view(&[], false);
-        assert!(matches!(&none.rows[4], Row::Heading(h) if h.contains("none")));
-        assert_eq!(none.rows.len(), 5);
+        assert!(matches!(&none.rows[5], Row::Heading(h) if h.contains("none")));
+        assert_eq!(none.rows.len(), 6);
+    }
+
+    #[test]
+    fn the_cursor_lock_button_shows_its_state() {
+        let mut m = Model::new();
+        let button = |m: &Model| {
+            let view = m.view(&[], false);
+            let Row::Buttons(row) = &view.rows[2] else {
+                panic!("buttons")
+            };
+            row[0].clone()
+        };
+        let b = button(&m);
+        assert_eq!(
+            (b.item, b.label.as_str(), b.state),
+            (PanelItem::CursorLock, "Cursor lock: off", ItemState::Normal)
+        );
+        m.cursor = CursorView::On("D1".to_owned());
+        let b = button(&m);
+        assert_eq!(
+            (b.label.as_str(), b.state),
+            ("Cursor lock: on", ItemState::Active)
+        );
+        m.cursor = CursorView::Disabled;
+        assert_eq!(button(&m).state, ItemState::Disabled);
+    }
+
+    #[test]
+    fn the_cursor_lock_press_is_an_effect() {
+        let p = FakePlatform::new();
+        let mut m = Model::new();
+        assert_eq!(m.press(PanelItem::CursorLock, &p), Effect::ToggleCursorLock);
+        assert!(p.calls().is_empty());
     }
 
     #[test]

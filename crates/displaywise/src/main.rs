@@ -2,6 +2,7 @@
 
 mod app;
 mod config;
+mod cursor;
 mod groups;
 mod groups_ui;
 mod panel;
@@ -32,6 +33,14 @@ fn main() -> eframe::Result {
             }
         }
     }
+
+    // the cursor clip belongs to the desktop session, not to a window: make sure
+    // it never outlives this process, also after a panic
+    #[cfg(windows)]
+    let _clip_guard = {
+        displaywise_platform::windows_cursor::install_panic_release();
+        displaywise_platform::windows_cursor::ClipGuard::new()
+    };
 
     let switcher = SwitcherHandle::spawn(config.switcher.settings());
 

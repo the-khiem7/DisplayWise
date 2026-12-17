@@ -1,7 +1,8 @@
 //! The thread that joins the panel window, the model and the platform.
 
-use super::model::{monitor_rect, pick_display, screenshot_folder, Effect, Model};
+use super::model::{monitor_rect, pick_display, screenshot_folder, CursorView, Effect, Model};
 use super::PanelSettings;
+use crate::cursor::CursorHandle;
 use crate::groups::runner::{GroupRunner, RunState};
 use displaywise_platform::geometry::PxRect;
 use displaywise_platform::hotkey;
@@ -68,18 +69,40 @@ pub struct PanelHandle(Arc<Inner>);
 impl PanelHandle {
     /// Starts the panel thread. When the window thread cannot start, the
     /// handle does nothing.
+    #[cfg_attr(not(test), allow(dead_code))]
     pub fn spawn(
         platform: Arc<dyn Platform>,
         runner: GroupRunner,
         settings: PanelSettings,
         groups: Vec<(u64, String)>,
     ) -> PanelHandle {
+        Self::spawn_with_cursor(platform, runner, settings, groups, None)
+    }
+
+    /// Like [PanelHandle::spawn], with the cursor tools the lock button drives.
+    pub fn spawn_with_cursor(
+        platform: Arc<dyn Platform>,
+        runner: GroupRunner,
+        settings: PanelSettings,
+        groups: Vec<(u64, String)>,
+        cursor: Option<CursorHandle>,
+    ) -> PanelHandle {
         let (commands, receiver) = channel();
         let info = Arc::new(Mutex::new(PanelInfo::default()));
         let thread_info = Arc::clone(&info);
         let thread = std::thread::Builder::new()
             .name("displaywise-panel-control".to_owned())
-            .spawn(move || run(receiver, platform, runner, settings, groups, thread_info))
+            .spawn(move || {
+                run(
+                    receiver,
+                    platform,
+                    runner,
+                    settings,
+                    groups,
+                    cursor,
+                    thread_info,
+                )
+            })
             .map_err(|e| eprintln!("panel thread not started: {e}"))
             .ok();
         PanelHandle(Arc::new(Inner {
@@ -133,6 +156,7 @@ struct Controller {
     watching: Option<u64>,
     last_run: Option<RunState>,
     hotkey_applied: Option<(bool, String)>,
+    cursor: Option<CursorHandle>,
 }
 
 fn run(
@@ -141,6 +165,7 @@ fn run(
     runner: GroupRunner,
     settings: PanelSettings,
     groups: Vec<(u64, String)>,
+    cursor: Option<CursorHandle>,
     info: Arc<Mutex<PanelInfo>>,
 ) {
     let (host, events) = match PanelHost::start() {
@@ -166,6 +191,7 @@ fn run(
         watching: None,
         last_run: None,
         hotkey_applied: None,
+        cursor,
     };
     c.apply_hotkey();
     loop {
@@ -182,6 +208,7 @@ fn run(
             c.event(event);
         }
         c.poll_group();
+        c.poll_cursor();
         c.sync_window();
     }
     c.host.hide();
@@ -267,6 +294,7 @@ impl Controller {
         self.work = display.work;
         self.dpi = display.dpi;
         self.model.on_panel_opened(self.platform.as_ref());
+        self.model.cursor = self.cursor_view();
         let view = self.model.view(&self.groups, self.runner.is_running());
         let l = layout(&view, self.dpi);
         self.rect = dock_rect(self.work, (l.width, l.height), dock_margin(self.dpi));
@@ -314,6 +342,11 @@ impl Controller {
                     Effect::None => {}
                     Effect::Screenshot => self.screenshot(),
                     Effect::LaunchGroup(id) => self.launch_group(id),
+                    Effect::ToggleCursorLock => {
+                        if let Some(cursor) = &self.cursor {
+                            cursor.toggle();
+                        }
+                    }
                 }
                 self.refresh();
             }
@@ -331,6 +364,33 @@ impl Controller {
                 self.publish(|i| i.hotkey_status = why);
             }
         }
+    }
+
+    /// What the lock button shows now.
+    fn cursor_view(&self) -> CursorView {
+        let Some(cursor) = &self.cursor else {
+            return CursorView::Disabled;
+        };
+        let info = cursor.info();
+        match info.locked_display {
+            Some(name) => CursorView::On(name),
+            None if info.lock_enabled => CursorView::Off,
+            None => CursorView::Disabled,
+        }
+    }
+
+    /// Shows a change of the lock made by the hotkey, the settings or a
+    /// session change while the panel is open.
+    fn poll_cursor(&mut self) {
+        if !self.open {
+            return;
+        }
+        let shown = self.cursor_view();
+        if shown == self.model.cursor {
+            return;
+        }
+        self.model.set_cursor(shown);
+        self.refresh();
     }
 
     /// Publishes the window handle of the open panel.

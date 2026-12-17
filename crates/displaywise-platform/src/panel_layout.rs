@@ -23,6 +23,8 @@ pub enum PanelItem {
     Mic,
     Screenshot,
     Record,
+    /// Lock the cursor to its display, or release it.
+    CursorLock,
     Projection(ProjectionMode),
     /// An app group, by its id.
     Group(u64),

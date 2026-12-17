@@ -2,13 +2,14 @@
 
 use crate::groups::Group;
 use crate::switcher::SwitcherSettings;
+use displaywise_platform::shake;
 use displaywise_platform::targets::TileLayout;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
 /// Current version of the configuration file layout.
-/// Version 2 added app groups, version 3 the quick panel.
-pub const CONFIG_VERSION: u32 = 3;
+/// Version 2 added app groups, version 3 the quick panel, version 4 the cursor tools.
+pub const CONFIG_VERSION: u32 = 4;
 
 /// Errors from reading or writing the configuration.
 #[derive(Debug, thiserror::Error)]
@@ -120,6 +121,36 @@ impl Default for PanelConfig {
     }
 }
 
+/// Cursor tools: the display lock and shake to locate.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct CursorConfig {
+    /// Allow the lock (hotkey, panel button, tray entry). Turning it off releases a lock.
+    pub lock_enabled: bool,
+    /// Show a ring around the cursor after the mouse is shaken.
+    pub shake_enabled: bool,
+    /// How easily a shake is noticed, from 1 (hard) to 10 (easy).
+    pub shake_sensitivity: u32,
+}
+
+impl Default for CursorConfig {
+    fn default() -> Self {
+        Self {
+            lock_enabled: true,
+            shake_enabled: true,
+            shake_sensitivity: shake::SENSITIVITY_DEFAULT,
+        }
+    }
+}
+
+impl CursorConfig {
+    /// The sensitivity kept inside its range.
+    pub fn sensitivity(&self) -> u32 {
+        self.shake_sensitivity
+            .clamp(shake::SENSITIVITY_MIN, shake::SENSITIVITY_MAX)
+    }
+}
+
 /// Application configuration.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
@@ -134,6 +165,8 @@ pub struct Config {
     pub app_groups: AppGroupsConfig,
     /// The quick panel.
     pub panel: PanelConfig,
+    /// Cursor lock and shake to locate.
+    pub cursor: CursorConfig,
     /// Saved app groups; there is no limit on their number.
     pub groups: Vec<Group>,
 }
@@ -146,6 +179,7 @@ impl Default for Config {
             switcher: SwitcherConfig::default(),
             app_groups: AppGroupsConfig::default(),
             panel: PanelConfig::default(),
+            cursor: CursorConfig::default(),
             groups: Vec::new(),
         }
     }
@@ -372,7 +406,7 @@ mod tests {
         config.hotkeys.quick_panel = "Ctrl+Shift+F9".to_owned();
         config.save_to(&path).unwrap();
         let text = std::fs::read_to_string(&path).unwrap();
-        assert!(text.contains("[panel]") && text.contains("version = 3"));
+        assert!(text.contains("[panel]") && text.contains("version = 4"));
         assert_eq!(Config::load_from(&path).unwrap(), config);
     }
 
@@ -391,5 +425,67 @@ mod tests {
         assert_eq!(loaded.hotkeys.quick_panel, "Ctrl+Alt+P");
         assert_eq!(loaded.hotkeys.lock_cursor, "F9");
         assert_eq!(loaded.app_groups.launch_timeout_secs, 20);
+    }
+
+    #[test]
+    fn cursor_defaults_are_on_with_middle_sensitivity() {
+        let c = Config::default().cursor;
+        assert!(c.lock_enabled && c.shake_enabled);
+        assert_eq!(c.shake_sensitivity, 5);
+        assert_eq!(Config::default().hotkeys.lock_cursor, "Ctrl+Alt+L");
+    }
+
+    #[test]
+    fn cursor_settings_round_trip() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("config.toml");
+        let mut config = Config::default();
+        config.cursor.lock_enabled = false;
+        config.cursor.shake_enabled = false;
+        config.cursor.shake_sensitivity = 9;
+        config.hotkeys.lock_cursor = "Ctrl+Shift+F8".to_owned();
+        config.save_to(&path).unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(text.contains("[cursor]") && text.contains("shake_sensitivity = 9"));
+        assert_eq!(Config::load_from(&path).unwrap(), config);
+    }
+
+    #[test]
+    fn version_three_file_gets_the_cursor_defaults() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("config.toml");
+        std::fs::write(
+            &path,
+            "version = 3\n[hotkeys]\nlock_cursor = \"F8\"\n[panel]\nenabled = false\n",
+        )
+        .unwrap();
+        let loaded = Config::load_from(&path).unwrap();
+        assert_eq!(loaded.version, CONFIG_VERSION);
+        assert_eq!(loaded.cursor, CursorConfig::default());
+        assert_eq!(loaded.hotkeys.lock_cursor, "F8");
+        assert!(!loaded.panel.enabled);
+    }
+
+    #[test]
+    fn partial_cursor_section_fills_the_other_fields() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("config.toml");
+        std::fs::write(&path, "[cursor]\nshake_enabled = false\n").unwrap();
+        let c = Config::load_from(&path).unwrap().cursor;
+        assert!(c.lock_enabled && !c.shake_enabled);
+        assert_eq!(c.shake_sensitivity, 5);
+    }
+
+    #[test]
+    fn sensitivity_outside_the_range_is_clamped_when_used() {
+        let low = CursorConfig {
+            shake_sensitivity: 0,
+            ..CursorConfig::default()
+        };
+        let high = CursorConfig {
+            shake_sensitivity: 400,
+            ..CursorConfig::default()
+        };
+        assert_eq!((low.sensitivity(), high.sensitivity()), (1, 10));
     }
 }
