@@ -1023,7 +1023,7 @@ impl Rig {
         self.press_grab(&win);
         thread::sleep(Duration::from_millis(60));
         let c0 = cursor();
-        self.path((c0.0 + 10, c0.1 + 4), 3, || {});
+        self.path((c0.0 + 6, c0.1 + 2), 3, || {});
         if !wait_until(600, || {
             win.visible() != start_frame || win.zoomed() != was_zoomed
         }) {
@@ -1039,7 +1039,17 @@ impl Rig {
             self.need_fg.set(false);
             return None;
         }
-        let up = wait_until(1000, || panel_windows().len() == 1);
+        // A maximized window is restored by the first move; the panel waits for the
+        // next move, so keep moving in tiny steps until it is up.
+        let mut up = wait_until(250, || panel_windows().len() == 1);
+        let mut nudge = 0;
+        while !up && nudge < 20 {
+            let c = cursor();
+            self.path((c.0 + 2, c.1 + 1), 2, || {});
+            up = wait_until(120, || panel_windows().len() == 1);
+            nudge += 1;
+        }
+        // Let the window settle so its frame is the one the panel was built on, give or take the nudges.
         thread::sleep(Duration::from_millis(150));
         Some(Drag {
             win,
@@ -1081,9 +1091,11 @@ impl Rig {
         let want_top = (frame_now.top
             - displaywise_platform::geometry::logical_to_physical(model::OVERLAP, dpi))
         .max(work.top);
-        let anchored = (card_top - want_top).abs() <= 2 || card_top == work.top;
+        // The panel is built on the first frame that showed a move; the window may have moved a few pixels since.
+        let slack = if maximized { 40 } else { 8 };
+        let anchored = (card_top - want_top).abs() <= slack || card_top == work.top;
         let centred = ((card_left + card_right) / 2 - (frame_now.left + frame_now.right) / 2).abs()
-            <= 3
+            <= slack
             || card_left == work.left
             || card_right == work.right;
         let inside = card_left >= work.left && card_right <= work.right && card_top >= work.top;
