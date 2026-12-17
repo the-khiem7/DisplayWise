@@ -13,7 +13,7 @@
 
 use crate::geometry::PxRect;
 use crate::panel_render::{
-    badge_surface, panel_surface, render_badge, render_panel, PanelView, Theme,
+    badge_surface, panel_surface, render_badge, render_panel, render_preview, PanelView, Theme,
 };
 use crate::raster::{Canvas, Mask};
 use crate::switcher_panel::PanelGeometry;
@@ -367,6 +367,17 @@ pub fn draw_badge(
     surface.set_image(badge_surface(badge, dpi), &canvas)
 }
 
+/// Draws a target preview filling `rect` (screen pixels) on a surface and shows it.
+pub fn draw_preview(surface: &Surface, rect: PxRect, dpi: u32, theme: &Theme) -> Result<()> {
+    let canvas = render_preview(
+        rect.width().max(1) as u32,
+        rect.height().max(1) as u32,
+        dpi,
+        theme,
+    );
+    surface.set_image(rect, &canvas)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -395,7 +406,7 @@ mod tests {
             work: PxRect::from_size(0, 0, 1920, 1080),
             dpi: 96,
         };
-        let g = panel_geometry(&[area], PxRect::from_size(600, 400, 700, 500)).unwrap();
+        let g = panel_geometry(&[area], (900, 300), PxRect::from_size(600, 400, 700, 500)).unwrap();
         let view = PanelView {
             numbers: vec![1],
             target: 0,

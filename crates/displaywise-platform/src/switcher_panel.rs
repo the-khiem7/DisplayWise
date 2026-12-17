@@ -570,8 +570,6 @@ mod tests {
         }
         assert_eq!(g.buttons[0].1.width(), 88);
         assert_eq!(g.buttons[0].1.height(), 50);
-        // The previous build had boxes of 64 x 40 and buttons of 68 x 40 at 100 percent.
-        assert!(78.0 / 64.0 > 1.2 && 50.0 / 40.0 > 1.2);
         // At 150 percent every size grows by the scale.
         let g = panel_geometry(&one_at(144), (900, 300), W).unwrap();
         assert_eq!((g.boxes[0].width(), g.boxes[0].height()), (117, 71));

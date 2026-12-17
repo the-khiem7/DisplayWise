@@ -85,7 +85,7 @@ pub type TextFn<'a> = &'a dyn Fn(&str, i32) -> Mask;
 
 /// Margin around the cards for the shadow, in pixels, for a display scale.
 pub fn shadow_margin(dpi: u32) -> i32 {
-    (44.0 * scale(dpi)).round() as i32
+    (57.0 * scale(dpi)).round() as i32
 }
 
 fn rf(r: PxRect, dx: i32, dy: i32) -> RectF {
@@ -118,23 +118,17 @@ pub fn render_panel(geom: &PanelGeometry, view: &PanelView, theme: &Theme, text:
         surface.height().max(1) as usize,
     );
     let s = scale(geom.dpi);
-    let radius = 16.0 * s;
+    let radius = 21.0 * s;
     let line_w = (1.0 * s).max(1.0);
-    let thick = (1.5 * s).max(1.0);
+    let thick = (2.0 * s).max(1.0);
 
-    let cards: Vec<PxRect> = geom
-        .display_card
-        .into_iter()
-        .chain(std::iter::once(geom.layout_card))
-        .collect();
+    let cards = [geom.display_card, geom.layout_card];
     for card in &cards {
         let r = rf(*card, ox, oy);
-        canvas.shadow_rrect(r, radius, 10.0 * s, 28.0 * s, theme.shadow);
-        canvas.shadow_rrect(r, radius, 1.0 * s, 3.0 * s, theme.shadow_near);
+        canvas.shadow_rrect(r, radius, 13.0 * s, 34.0 * s, theme.shadow);
+        canvas.shadow_rrect(r, radius, 1.0 * s, 4.0 * s, theme.shadow_near);
     }
-    if let Some(stem) = geom.stem {
-        canvas.fill_rrect(rf(stem, ox, oy), 2.0 * s, theme.line);
-    }
+    canvas.fill_rrect(rf(geom.stem, ox, oy), 2.5 * s, theme.line);
     for card in &cards {
         let r = rf(*card, ox, oy);
         canvas.fill_rrect(r, radius, theme.surface);
@@ -146,7 +140,7 @@ pub fn render_panel(geom: &PanelGeometry, view: &PanelView, theme: &Theme, text:
         let r = rf(*rect, ox, oy);
         let selected = *index == view.target;
         let hovered = view.hot == Some(Hit::Display(*index));
-        let br = 11.0 * s;
+        let br = 14.0 * s;
         if selected {
             canvas.fill_rrect(r, br, theme.accent);
         } else {
@@ -154,7 +148,7 @@ pub fn render_panel(geom: &PanelGeometry, view: &PanelView, theme: &Theme, text:
             canvas.stroke_rrect(r, br, thick, theme.line);
         }
         if hovered {
-            canvas.glow_rrect(r, br, 3.0 * s, theme.accent_soft);
+            canvas.glow_rrect(r, br, 4.0 * s, theme.accent_soft);
             canvas.stroke_rrect(r, br, thick, theme.accent);
         }
         let fg = if selected {
@@ -167,13 +161,13 @@ pub fn render_panel(geom: &PanelGeometry, view: &PanelView, theme: &Theme, text:
             .get(*index)
             .copied()
             .unwrap_or(*index as u32 + 1);
-        let label = text(&number.to_string(), (17.0 * s).round() as i32);
-        let (iw, ih, gap) = (18.0 * s, 12.0 * s, 7.0 * s);
+        let label = text(&number.to_string(), (22.0 * s).round() as i32);
+        let (iw, ih, gap) = (23.0 * s, 16.0 * s, 9.0 * s);
         let total = iw + gap + label.width as f32;
         let x0 = r.left + (r.width() - total) * 0.5;
         let cy = (r.top + r.bottom) * 0.5;
         let icon = RectF::new(x0, cy - ih * 0.5, x0 + iw, cy + ih * 0.5);
-        canvas.stroke_rrect(icon, 3.0 * s, thick, fg.faded(0.6));
+        canvas.stroke_rrect(icon, 4.0 * s, thick, fg.faded(0.6));
         canvas.draw_mask(
             &label,
             (x0 + iw + gap).round() as i32,
@@ -185,7 +179,7 @@ pub fn render_panel(geom: &PanelGeometry, view: &PanelView, theme: &Theme, text:
     // Layout boxes: small screens with their regions.
     for (i, rect) in geom.boxes.iter().enumerate() {
         let r = rf(*rect, ox, oy);
-        let br = 8.0 * s;
+        let br = 10.0 * s;
         canvas.fill_rrect(r, br, theme.box_fill);
         if let Some(Hit::Region(region)) = view.hot {
             if region.box_index() == i {
@@ -213,9 +207,24 @@ pub fn render_panel(geom: &PanelGeometry, view: &PanelView, theme: &Theme, text:
     canvas
 }
 
+/// Draws a target preview: a rounded rectangle of the given size with a soft
+/// accent fill (about 18 percent) and a 2 point accent border. The canvas is
+/// exactly the preview rectangle.
+pub fn render_preview(width: u32, height: u32, dpi: u32, theme: &Theme) -> Canvas {
+    let s = scale(dpi);
+    let mut canvas = Canvas::new(width.max(1) as usize, height.max(1) as usize);
+    canvas.fill_frame(
+        12.0 * s,
+        (2.0 * s).max(1.0),
+        theme.accent.faded(0.18),
+        theme.accent,
+    );
+    canvas
+}
+
 /// Margin around a badge for its glow, in pixels.
 pub fn badge_margin(dpi: u32) -> i32 {
-    (8.0 * scale(dpi)).round() as i32
+    (10.0 * scale(dpi)).round() as i32
 }
 
 /// The surface that holds a badge and its glow, from the badge rectangle.
@@ -239,17 +248,17 @@ pub fn render_badge(number: u32, lit: bool, dpi: u32, theme: &Theme, text: TextF
         (h + 2.0 * m).round() as usize,
     );
     let r = RectF::new(m, m, m + w, m + h);
-    let radius = 14.0 * s;
-    canvas.shadow_rrect(r, radius, 1.0 * s, 3.0 * s, theme.shadow_near);
+    let radius = 18.0 * s;
+    canvas.shadow_rrect(r, radius, 1.0 * s, 4.0 * s, theme.shadow_near);
     let fg = if lit {
         canvas.fill_rrect(r, radius, theme.accent);
-        canvas.glow_rrect(r, radius, 4.0 * s, theme.accent_soft);
+        canvas.glow_rrect(r, radius, 5.0 * s, theme.accent_soft);
         theme.on_accent
     } else {
         canvas.fill_rrect(r, radius, theme.badge);
         theme.badge_text
     };
-    let label = text(&number.to_string(), (40.0 * s).round() as i32);
+    let label = text(&number.to_string(), (52.0 * s).round() as i32);
     canvas.draw_mask(
         &label,
         (r.left + (w - label.width as f32) * 0.5).round() as i32,
@@ -303,16 +312,18 @@ mod tests {
 
     #[test]
     fn surface_has_a_margin_around_the_cards() {
-        let g = panel_geometry(&areas(1), PxRect::from_size(600, 400, 700, 500)).unwrap();
+        let g =
+            panel_geometry(&areas(1), (900, 300), PxRect::from_size(600, 400, 700, 500)).unwrap();
         let s = panel_surface(&g);
-        assert_eq!(g.bounds.left - s.left, 44);
+        assert_eq!(g.bounds.left - s.left, 57);
         let c = render_panel(&g, &view(1, 0, None), &Theme::LIGHT, &blocks);
         assert_eq!((c.width as i32, c.height as i32), (s.width(), s.height()));
     }
 
     #[test]
     fn cards_are_opaque_white_and_the_margin_is_soft() {
-        let g = panel_geometry(&areas(2), PxRect::from_size(600, 400, 700, 500)).unwrap();
+        let g =
+            panel_geometry(&areas(2), (900, 300), PxRect::from_size(600, 400, 700, 500)).unwrap();
         let c = render_panel(&g, &view(2, 0, None), &Theme::LIGHT, &blocks);
         let lc = g.layout_card;
         // A point of the layout card between two boxes is the card colour.
@@ -327,7 +338,8 @@ mod tests {
 
     #[test]
     fn the_hot_region_is_filled_with_the_accent_and_others_are_not() {
-        let g = panel_geometry(&areas(1), PxRect::from_size(600, 400, 700, 500)).unwrap();
+        let g =
+            panel_geometry(&areas(1), (900, 300), PxRect::from_size(600, 400, 700, 500)).unwrap();
         let hot = Some(Hit::Region(Region::Right));
         let c = render_panel(&g, &view(1, 0, hot), &Theme::LIGHT, &blocks);
         let cell = g.region_cell(Region::Right);
@@ -354,7 +366,8 @@ mod tests {
 
     #[test]
     fn the_target_button_is_accent_and_the_other_is_soft() {
-        let g = panel_geometry(&areas(2), PxRect::from_size(600, 400, 700, 500)).unwrap();
+        let g =
+            panel_geometry(&areas(2), (900, 300), PxRect::from_size(600, 400, 700, 500)).unwrap();
         let c = render_panel(
             &g,
             &view(2, 1, Some(Hit::Display(1))),
@@ -373,7 +386,8 @@ mod tests {
 
     #[test]
     fn dark_look_uses_the_bright_accent_and_dark_cards() {
-        let g = panel_geometry(&areas(2), PxRect::from_size(600, 400, 700, 500)).unwrap();
+        let g =
+            panel_geometry(&areas(2), (900, 300), PxRect::from_size(600, 400, 700, 500)).unwrap();
         let c = render_panel(&g, &view(2, 0, None), &Theme::DARK, &blocks);
         let lc = g.layout_card;
         let (x, y) = local(&g, g.boxes[0].right + 3, lc.top + 4);
@@ -387,25 +401,64 @@ mod tests {
     fn scaled_panel_grows_with_dpi() {
         let mut a = areas(1);
         a[0].dpi = 144;
-        let g = panel_geometry(&a, PxRect::from_size(600, 400, 700, 500)).unwrap();
+        let g = panel_geometry(&a, (900, 300), PxRect::from_size(600, 400, 700, 500)).unwrap();
         let c = render_panel(&g, &view(1, 0, None), &Theme::LIGHT, &blocks);
         assert_eq!(c.width as i32, panel_surface(&g).width());
-        assert_eq!(g.layout_card.width(), 336);
+        assert_eq!(g.layout_card.width(), 411);
     }
 
     #[test]
     fn badge_is_light_or_lit_and_scales() {
         let plain = render_badge(2, false, 96, &Theme::LIGHT, &blocks);
         let lit = render_badge(2, true, 96, &Theme::LIGHT, &blocks);
-        assert_eq!((plain.width, plain.height), (78 + 16, 60 + 16));
+        assert_eq!((plain.width, plain.height), (101 + 20, 78 + 20));
         // A corner of the badge body, away from the numeral.
-        let p = plain.get(14, 14).unwrap();
-        let l = lit.get(14, 14).unwrap();
+        let p = plain.get(18, 18).unwrap();
+        let l = lit.get(18, 18).unwrap();
         assert!(p.0 > 200 && p.3 > 150, "{p:?}");
         assert_eq!((l.0, l.1, l.2, l.3), (0x0a, 0x7f, 0x70, 255));
         let big = render_badge(2, false, 144, &Theme::LIGHT, &blocks);
-        assert_eq!((big.width, big.height), (117 + 24, 90 + 24));
+        assert_eq!((big.width, big.height), (152 + 30, 117 + 30));
         let dark = render_badge(1, false, 96, &Theme::DARK, &blocks);
-        assert!(dark.get(14, 14).unwrap().0 < 60);
+        assert!(dark.get(18, 18).unwrap().0 < 60);
+    }
+    #[test]
+    fn one_display_panel_has_a_lit_button() {
+        let g =
+            panel_geometry(&areas(1), (900, 300), PxRect::from_size(600, 400, 700, 500)).unwrap();
+        let c = render_panel(&g, &view(1, 0, None), &Theme::LIGHT, &blocks);
+        let b = g.buttons[0].1;
+        let (x, y) = local(&g, b.left + 8, b.top + 8);
+        assert_eq!(c.get(x, y), Some((0x0a, 0x7f, 0x70, 255)));
+    }
+
+    #[test]
+    fn preview_is_a_soft_accent_fill_with_a_border() {
+        let c = render_preview(400, 300, 96, &Theme::LIGHT);
+        assert_eq!((c.width, c.height), (400, 300));
+        let inner = c.get(200, 150).unwrap();
+        let near = |a: u8, b: u8| (a as i32 - b as i32).abs() <= 3;
+        assert!(
+            near(inner.0, 0x0a) && near(inner.1, 0x7f) && near(inner.2, 0x70),
+            "{inner:?}"
+        );
+        assert!(
+            (40..=52).contains(&inner.3),
+            "about 18 percent: {}",
+            inner.3
+        );
+        assert_eq!(c.get(200, 0).unwrap().3, 255);
+        assert_eq!(c.get(0, 0).unwrap().3, 0);
+        let dark = render_preview(400, 300, 144, &Theme::DARK);
+        assert_eq!(
+            dark.get(200, 2).unwrap().3,
+            255,
+            "3 px border at 150 percent"
+        );
+        let p = dark.get(200, 150).unwrap();
+        assert!(
+            near(p.0, 0x2d) && near(p.1, 0xd4) && near(p.2, 0xbf),
+            "{p:?}"
+        );
     }
 }

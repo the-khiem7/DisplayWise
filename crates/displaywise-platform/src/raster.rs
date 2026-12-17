@@ -207,6 +207,64 @@ impl Canvas {
         });
     }
 
+    /// Fills the whole canvas with a rounded frame: `fill` inside, a `border`
+    /// pixels wide ring of `stroke` along the edge, transparent outside the
+    /// rounded corners. Only the corners are computed per pixel, so a large
+    /// canvas is filled quickly.
+    pub fn fill_frame(&mut self, radius: f32, border: f32, fill: Color, stroke: Color) {
+        let (w, h) = (self.width, self.height);
+        if w == 0 || h == 0 {
+            return;
+        }
+        let rect = RectF::new(0.0, 0.0, w as f32, h as f32);
+        let r = radius.min(w.min(h) as f32 * 0.5).max(0.0);
+        let corner = (r.ceil() as usize + 1).min(w / 2).min(h / 2);
+        let edge = (border.ceil() as usize).max(1);
+        let premul = |c: Color, cover: f32| -> u32 {
+            let a = (c.a as f32 / 255.0) * cover.clamp(0.0, 1.0);
+            let ch = |v: u8| (v as f32 * a).round() as u32;
+            (((a * 255.0).round() as u32) << 24) | (ch(c.r) << 16) | (ch(c.g) << 8) | ch(c.b)
+        };
+        let fill_px = premul(fill, 1.0);
+        let stroke_px = premul(stroke, 1.0);
+        for y in 0..h {
+            let in_corner_rows = y < corner || y >= h - corner;
+            for x in 0..w {
+                let in_corner = in_corner_rows && (x < corner || x >= w - corner);
+                let px = if in_corner {
+                    let d = sdf_rrect(x as f32 + 0.5, y as f32 + 0.5, rect, r);
+                    let inside = (0.5 - d).clamp(0.0, 1.0);
+                    if inside <= 0.0 {
+                        0
+                    } else {
+                        let ring =
+                            (0.5 - ((d + border * 0.5).abs() - border * 0.5)).clamp(0.0, 1.0);
+                        let s = ring.min(inside);
+                        let f = (inside - s).max(0.0);
+                        // composite stroke over fill, both with their coverage
+                        let a_s = (stroke.a as f32 / 255.0) * s;
+                        let a_f = (fill.a as f32 / 255.0) * f;
+                        let a = a_s + a_f * (1.0 - a_s);
+                        let mix = |cs: u8, cf: u8| -> u32 {
+                            (cs as f32 * a_s + cf as f32 * a_f * (1.0 - a_s))
+                                .round()
+                                .min(255.0) as u32
+                        };
+                        (((a * 255.0).round().min(255.0) as u32) << 24)
+                            | (mix(stroke.r, fill.r) << 16)
+                            | (mix(stroke.g, fill.g) << 8)
+                            | mix(stroke.b, fill.b)
+                    }
+                } else if x < edge || x >= w - edge || y < edge || y >= h - edge {
+                    stroke_px
+                } else {
+                    fill_px
+                };
+                self.pixels[y * w + x] = px;
+            }
+        }
+    }
+
     /// Draws a coverage mask with its top left corner at (x, y).
     pub fn draw_mask(&mut self, mask: &Mask, x: i32, y: i32, color: Color) {
         for my in 0..mask.height {
@@ -345,5 +403,22 @@ mod tests {
     fn faded_scales_alpha() {
         assert_eq!(Color::rgb(1, 2, 3).faded(0.5).a, 128);
         assert_eq!(Color::rgb(1, 2, 3).faded(2.0).a, 255);
+    }
+    #[test]
+    fn frame_has_a_border_a_soft_fill_and_cut_corners() {
+        let mut c = Canvas::new(200, 120);
+        c.fill_frame(
+            12.0,
+            2.0,
+            Color::rgba(10, 127, 112, 46),
+            Color::rgb(10, 127, 112),
+        );
+        assert_eq!(c.get(100, 0), Some((10, 127, 112, 255)));
+        assert_eq!(c.get(100, 1).unwrap().3, 255);
+        let inner = c.get(100, 60).unwrap();
+        assert_eq!(inner.3, 46);
+        assert_eq!(c.get(0, 0).unwrap().3, 0, "corner is cut");
+        assert_eq!(c.get(199, 119).unwrap().3, 0, "corner is cut");
+        assert_eq!(c.get(0, 60).unwrap().3, 255, "left border");
     }
 }
