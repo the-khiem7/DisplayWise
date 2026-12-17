@@ -38,25 +38,25 @@ code_ref: "1de5cca"
 
 - Decision: the first releases target Windows only; all OS-specific calls go behind a platform trait/module so other platforms can be added later. Decided 2026-12-17.
 - Why: the developer works on Windows daily and wants a path to other platforms without a rewrite [user].
-- Rejected: Windows only with no platform layer - the user chose to leave room for Linux/macOS [user]. Cross-platform from v0.1 - the user chose Windows first [user].
+- Rejected: Windows only with no platform layer - room for Linux and macOS was wanted [user]. Cross-platform from v0.1 - Windows first was chosen [user].
 
 ### DW-D2: Multi-finger touch gestures go to v0.2
 
 - Decision: gestures are out of MVP v0.1 and planned for v0.2. Decided 2026-12-17.
 - Why: they only apply to touch displays and are not needed for the core multi-display workflow [agent].
-- Rejected: gestures in MVP - the user chose v0.2 [user].
+- Rejected: gestures in MVP - v0.2 was chosen [user].
 
 ### DW-D3: License the project under AGPL-3.0
 
 - Decision: AGPL-3.0. Decided 2026-12-17.
-- Why: the user chose it [user].
-- Rejected: MIT OR Apache-2.0 dual license - the user chose AGPL [user].
+- Why: it was chosen for the project [user].
+- Rejected: MIT OR Apache-2.0 dual license - AGPL was chosen [user].
 
 ### DW-D4: Name the product DisplayWise
 
 - Decision: product, repository and crate name is DisplayWise (`displaywise` crate). Decided 2026-12-17.
 - Why: the project wanted a common-word name with the -wise suffix; `displaywise` was free on crates.io and had no matching GitHub repository on 2026-12-17 [user].
-- Rejected: Twinpane, Paneo, Screenwright, Monidock, Panehub, Splitdeck, Helmdesk, ScreenSpan, DeskSpan, DualDesk, SpanWise, DeskWise, ScreenWise - the user chose DisplayWise and found the earlier lists too niche [user].
+- Rejected: Twinpane, Paneo, Screenwright, Monidock, Panehub, Splitdeck, Helmdesk, ScreenSpan, DeskSpan, DualDesk, SpanWise, DeskWise, ScreenWise - DisplayWise was chosen and the earlier lists were found too niche [user].
 
 ### DW-D5: Build with Rust, eframe/egui and windows-rs
 
