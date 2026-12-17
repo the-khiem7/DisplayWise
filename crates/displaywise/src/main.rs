@@ -7,6 +7,7 @@ mod groups;
 mod groups_ui;
 mod panel;
 mod switcher;
+mod visibility;
 
 use config::Config;
 use eframe::egui;

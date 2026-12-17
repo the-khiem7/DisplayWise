@@ -6,6 +6,7 @@ use crate::groups::runner::GroupRunner;
 use crate::groups_ui::GroupsPanel;
 use crate::panel::{other_hotkeys, PanelHandle, PanelSettings};
 use crate::switcher::SwitcherHandle;
+use crate::visibility::{Action, WindowVisibility};
 use displaywise_platform::shake;
 use displaywise_platform::Platform;
 use eframe::egui;
@@ -122,6 +123,7 @@ pub struct DisplayWiseApp {
     group_items: Arc<Mutex<HashMap<MenuId, u64>>>,
     shown_groups: Vec<(u64, String)>,
     quitting: Arc<AtomicBool>,
+    visibility: WindowVisibility,
     _tray: TrayIcon,
 }
 
@@ -237,6 +239,7 @@ impl DisplayWiseApp {
             group_items,
             shown_groups: Vec::new(),
             quitting,
+            visibility: WindowVisibility::new(),
             _tray: tray,
         };
         app.refresh_group_menu();
@@ -517,9 +520,15 @@ impl DisplayWiseApp {
 impl eframe::App for DisplayWiseApp {
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.sync_tray();
-        if ctx.input(|i| i.viewport().close_requested()) && !self.quitting.load(Ordering::SeqCst) {
-            ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
-            ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
+        let close_requested = ctx.input(|i| i.viewport().close_requested());
+        let quitting = self.quitting.load(Ordering::SeqCst);
+        match self.visibility.frame(close_requested, quitting) {
+            Action::None => {}
+            Action::Hide => ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false)),
+            Action::CancelCloseAndHide => {
+                ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+                ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
+            }
         }
     }
 
