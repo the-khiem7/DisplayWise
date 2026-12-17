@@ -125,7 +125,7 @@ Execution: phases run in order and every step ends with its own commit. Nothing 
 ## Phase 6: Brand, README and landing
 
 - Depends on: Phase 2
-- Work: brand signature, README with illustrations (light and dark), landing page when it fits, using the frontdoor stack. Original identity only (DW-D6).
+- Work: brand signature, README with illustrations (light and dark), landing page when it fits, using a headless browser for the images. Original identity only (DW-D6).
 - Acceptance: README and assets reviewed.
 - Status note: built, awaiting review. The look is a clean, calm one with a single teal accent and a split-screen mark (DW-D13). The sources are in `assets/source/`, the light and dark images in `assets/`, the README is rewritten, the landing page is `docs/index.html` (no network request, follows the system theme, checked in a headless browser at desktop and phone width; speed and accessibility scores not run) and the tray icon is drawn in code from the mark. Open: the executable has no icon resource, the images were not seen on a hosting site or a phone, the tray icon was not seen on a real taskbar, and nothing is published (no Pages setting, no push).
 

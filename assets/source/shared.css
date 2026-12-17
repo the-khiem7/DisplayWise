@@ -1,4 +1,4 @@
-/* DisplayWise illustration tokens and parts. Contract with `fd render`: .sheet > .item (zoom 2),
+/* DisplayWise illustration tokens and parts. Contract with the render step: .sheet > .item (zoom 2),
    theming through html[data-theme="dark"], --cardline for the border of the finished image. */
 :root {
   --bg: #ffffff; --surface: #ffffff; --soft: #f5f6f8; --text: #14161a; --muted: #5b6370; --line: #e4e7ec;
