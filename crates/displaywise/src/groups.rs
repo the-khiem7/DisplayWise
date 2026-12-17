@@ -9,6 +9,7 @@ pub mod capture;
 #[cfg(test)]
 mod fake;
 pub mod launch;
+pub mod runner;
 
 use displaywise_platform::geometry::PxRect;
 use displaywise_platform::DisplayInfo;
@@ -174,7 +175,7 @@ pub struct Resolved {
 }
 
 /// Finds the saved display by device name.
-pub fn find_display<'a>(displays: &'a [DisplayInfo], key: &DisplayKey) -> Option<usize> {
+pub fn find_display(displays: &[DisplayInfo], key: &DisplayKey) -> Option<usize> {
     displays
         .iter()
         .position(|d| !key.name.is_empty() && d.name.eq_ignore_ascii_case(&key.name))

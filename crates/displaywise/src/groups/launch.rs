@@ -481,7 +481,7 @@ mod tests {
     fn handoff_to_a_running_instance_finds_the_new_window_by_executable() {
         let host = FakeHost::new(two_displays());
         host.add_existing("browser.exe", 7_001, 9_999);
-        host.script("browser.exe", Script::appear(600).from_other_process());
+        host.script("browser.exe", Script::appear(600).owned_by_other_process());
         let g = group(vec![entry("browser.exe", "D1", 5, 5, ShowState::Normal)]);
         assert_eq!(run(&host, &g), vec![EntryResult::Placed]);
         let placed = host.placed();

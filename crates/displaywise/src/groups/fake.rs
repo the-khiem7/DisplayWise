@@ -39,7 +39,7 @@ impl Script {
     }
 
     /// The window belongs to a process other than the one started.
-    pub fn from_other_process(mut self) -> Self {
+    pub fn owned_by_other_process(mut self) -> Self {
         self.other_process = true;
         self
     }

@@ -3,6 +3,7 @@
 mod app;
 mod config;
 mod groups;
+mod groups_ui;
 mod switcher;
 
 use config::Config;
@@ -36,7 +37,7 @@ fn main() -> eframe::Result {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("DisplayWise Settings")
-            .with_inner_size([440.0, 380.0])
+            .with_inner_size([560.0, 620.0])
             .with_visible(false),
         ..Default::default()
     };
@@ -44,8 +45,13 @@ fn main() -> eframe::Result {
         "DisplayWise",
         options,
         Box::new(move |cc| {
-            let app =
-                app::DisplayWiseApp::new(&cc.egui_ctx, platform, config_path, config, switcher)?;
+            let app = app::DisplayWiseApp::new(
+                &cc.egui_ctx,
+                std::sync::Arc::from(platform),
+                config_path,
+                config,
+                switcher,
+            )?;
             Ok(Box::new(app))
         }),
     )
