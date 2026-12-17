@@ -127,6 +127,9 @@ pub struct DisplayWiseApp {
     _tray: TrayIcon,
 }
 
+/// Position of the window before it is first shown from the tray.
+pub const OFFSCREEN: f32 = -32000.0;
+
 impl DisplayWiseApp {
     /// Creates the tray icon and wires its menu to the window.
     pub fn new(
@@ -167,6 +170,7 @@ impl DisplayWiseApp {
         let panel_id = panel_item.id().clone();
         let lock_id = lock_item.id().clone();
         let settings_id = settings_item.id().clone();
+        let placed = AtomicBool::new(false);
         let quit_id = quit_item.id().clone();
         let repaint_ctx = ctx.clone();
         let runner = GroupRunner::new(Arc::clone(&platform), move || repaint_ctx.request_repaint());
@@ -203,6 +207,11 @@ impl DisplayWiseApp {
             } else if event.id == lock_id {
                 handler_cursor.toggle();
             } else if event.id == settings_id {
+                if !placed.swap(true, Ordering::SeqCst) {
+                    let pos = egui::ViewportCommand::center_on_screen(&handler_ctx)
+                        .unwrap_or(egui::ViewportCommand::OuterPosition([120.0, 120.0].into()));
+                    handler_ctx.send_viewport_cmd(pos);
+                }
                 handler_ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
                 handler_ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
             } else if event.id == quit_id {

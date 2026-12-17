@@ -49,7 +49,10 @@ fn main() -> eframe::Result {
         viewport: egui::ViewportBuilder::default()
             .with_title("DisplayWise Settings")
             .with_inner_size([560.0, 620.0])
-            .with_visible(false),
+            .with_visible(false)
+            // the framework shows the window after its first frame; keeping it far
+            // off screen until the first show from the tray avoids a visible flash
+            .with_position([app::OFFSCREEN, app::OFFSCREEN]),
         ..Default::default()
     };
     eframe::run_native(
