@@ -19,10 +19,11 @@ pub mod drag;
 pub mod geometry;
 pub mod hotkey;
 pub mod panel_layout;
+pub mod panel_render;
 pub mod projection;
+pub mod raster;
 pub mod shake;
 pub mod switcher_panel;
-pub mod targets;
 
 #[cfg(windows)]
 pub mod cursor_host;
@@ -92,16 +93,17 @@ pub struct DisplayInfo {
 }
 
 impl DisplayInfo {
-    /// The display as the switcher target model sees it.
-    pub fn area(&self) -> targets::MonitorArea {
-        targets::MonitorArea {
+    /// The display as the switcher panel model sees it. `index` is the position
+    /// in the display list and gives the number when the device name has none.
+    pub fn panel_area(&self, index: usize) -> switcher_panel::DisplayArea {
+        switcher_panel::DisplayArea {
+            number: switcher_panel::display_number(&self.name).unwrap_or(index as u32 + 1),
             monitor: PxRect::from_size(self.x, self.y, self.width, self.height),
             work: self.work,
             dpi: self.dpi,
         }
     }
 }
-
 /// Operating system services used by the application.
 pub trait Platform: Send + Sync {
     /// Prepares the process, for example per-monitor DPI awareness.
@@ -120,6 +122,11 @@ pub trait Platform: Send + Sync {
     fn cursor_position(&self) -> Result<(i32, i32)>;
     /// Rectangle of a window, including its invisible border.
     fn window_rect(&self, window: WindowId) -> Result<PxRect>;
+    /// Visible frame of a window, without the invisible border the system adds.
+    /// Falls back to the window rectangle when the system does not report it.
+    fn window_frame(&self, window: WindowId) -> Result<PxRect> {
+        self.window_rect(window)
+    }
     /// Tells whether the window is maximized.
     fn is_maximized(&self, window: WindowId) -> Result<bool>;
     /// Restores the window when maximized and places it so its visible frame

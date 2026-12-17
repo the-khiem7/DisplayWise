@@ -4,8 +4,8 @@ use crate::drag::{
     route_event, DragEvent, DragWatch, WindowFacts, WindowId, EVENT_MOVESIZE_END,
     EVENT_MOVESIZE_START,
 };
+use crate::geometry::outer_for_visible;
 use crate::geometry::PxRect;
-use crate::targets::outer_for_visible;
 use crate::{PlatformError, Result};
 use std::ffi::c_void;
 use std::sync::mpsc::{channel, Receiver, Sender};
@@ -332,9 +332,8 @@ mod tests {
 
     #[test]
     fn overlay_window_is_not_trackable() {
-        use crate::overlay::OverlayWindow;
-        let area = PxRect::from_size(100, 100, 200, 150);
-        let o = OverlayWindow::new(area, 0x00c8_6414, 90).unwrap();
+        use crate::overlay::Surface;
+        let o = Surface::new("DisplayWise test surface").unwrap();
         o.show();
         let facts = window_facts(o.hwnd().0 as WindowId);
         assert_eq!(facts.class, OVERLAY_CLASS);

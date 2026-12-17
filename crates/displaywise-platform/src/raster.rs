@@ -1,0 +1,349 @@
+//! A tiny software canvas for the switcher panel: anti-aliased rounded
+//! rectangles, soft shadows and coverage masks (for text), composited onto a
+//! premultiplied 32-bit canvas that a layered window can show with per-pixel
+//! alpha. No OS calls.
+
+/// A colour with straight (not premultiplied) alpha.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Color {
+    pub r: u8,
+    pub g: u8,
+    pub b: u8,
+    pub a: u8,
+}
+
+impl Color {
+    pub const fn rgb(r: u8, g: u8, b: u8) -> Self {
+        Self { r, g, b, a: 255 }
+    }
+
+    pub const fn rgba(r: u8, g: u8, b: u8, a: u8) -> Self {
+        Self { r, g, b, a }
+    }
+
+    /// The same colour with its alpha multiplied by `factor` (0 to 1).
+    pub fn faded(self, factor: f32) -> Self {
+        Self {
+            a: (self.a as f32 * factor.clamp(0.0, 1.0)).round() as u8,
+            ..self
+        }
+    }
+}
+
+/// A rectangle with fractional edges, in canvas pixels.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct RectF {
+    pub left: f32,
+    pub top: f32,
+    pub right: f32,
+    pub bottom: f32,
+}
+
+impl RectF {
+    pub fn new(left: f32, top: f32, right: f32, bottom: f32) -> Self {
+        Self {
+            left,
+            top,
+            right,
+            bottom,
+        }
+    }
+
+    pub fn width(&self) -> f32 {
+        self.right - self.left
+    }
+
+    pub fn height(&self) -> f32 {
+        self.bottom - self.top
+    }
+
+    /// The rectangle grown by `d` on every side (negative shrinks).
+    pub fn grow(&self, d: f32) -> Self {
+        Self::new(self.left - d, self.top - d, self.right + d, self.bottom + d)
+    }
+
+    fn offset(&self, dx: f32, dy: f32) -> Self {
+        Self::new(
+            self.left + dx,
+            self.top + dy,
+            self.right + dx,
+            self.bottom + dy,
+        )
+    }
+}
+
+/// Coverage values (0 to 255) of a drawn shape, for example a text string.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Mask {
+    pub width: usize,
+    pub height: usize,
+    pub data: Vec<u8>,
+}
+
+/// Premultiplied canvas, one `u32` per pixel as 0xAARRGGBB.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Canvas {
+    pub width: usize,
+    pub height: usize,
+    pub pixels: Vec<u32>,
+}
+
+/// Signed distance from a point to a rounded rectangle (negative inside).
+fn sdf_rrect(px: f32, py: f32, r: RectF, radius: f32) -> f32 {
+    let (cx, cy) = ((r.left + r.right) * 0.5, (r.top + r.bottom) * 0.5);
+    let radius = radius.min(r.width().min(r.height()) * 0.5).max(0.0);
+    let (hx, hy) = (r.width() * 0.5 - radius, r.height() * 0.5 - radius);
+    let (qx, qy) = ((px - cx).abs() - hx, (py - cy).abs() - hy);
+    let outside = (qx.max(0.0).powi(2) + qy.max(0.0).powi(2)).sqrt();
+    outside + qx.max(qy).min(0.0) - radius
+}
+
+impl Canvas {
+    /// A fully transparent canvas.
+    pub fn new(width: usize, height: usize) -> Self {
+        Self {
+            width,
+            height,
+            pixels: vec![0; width * height],
+        }
+    }
+
+    /// The pixel at a position as straight (r, g, b, a), or None outside.
+    pub fn get(&self, x: usize, y: usize) -> Option<(u8, u8, u8, u8)> {
+        if x >= self.width || y >= self.height {
+            return None;
+        }
+        let p = self.pixels[y * self.width + x];
+        let a = (p >> 24) as u8;
+        let un = |c: u32| -> u8 {
+            if a == 0 {
+                0
+            } else {
+                ((c as f32 * 255.0 / a as f32).round().min(255.0)) as u8
+            }
+        };
+        Some((un((p >> 16) & 255), un((p >> 8) & 255), un(p & 255), a))
+    }
+
+    /// Composites a colour with the given coverage over one pixel.
+    fn blend(&mut self, x: usize, y: usize, color: Color, coverage: f32) {
+        let a = (color.a as f32 / 255.0) * coverage.clamp(0.0, 1.0);
+        if a <= 0.0 {
+            return;
+        }
+        let dst = self.pixels[y * self.width + x];
+        let inv = 1.0 - a;
+        let ch =
+            |c: u8, d: u32| -> u32 { ((c as f32 * a) + d as f32 * inv).round().min(255.0) as u32 };
+        let na = ((a * 255.0) + (dst >> 24) as f32 * inv).round().min(255.0) as u32;
+        let nr = ch(color.r, (dst >> 16) & 255);
+        let ng = ch(color.g, (dst >> 8) & 255);
+        let nb = ch(color.b, dst & 255);
+        self.pixels[y * self.width + x] = (na << 24) | (nr << 16) | (ng << 8) | nb;
+    }
+
+    /// Runs `coverage` over the pixels of a box and blends the colour.
+    fn paint(&mut self, area: RectF, color: Color, coverage: impl Fn(f32, f32) -> f32) {
+        let x0 = (area.left.floor().max(0.0)) as usize;
+        let y0 = (area.top.floor().max(0.0)) as usize;
+        let x1 = (area.right.ceil().max(0.0) as usize).min(self.width);
+        let y1 = (area.bottom.ceil().max(0.0) as usize).min(self.height);
+        for y in y0..y1 {
+            for x in x0..x1 {
+                let c = coverage(x as f32 + 0.5, y as f32 + 0.5);
+                if c > 0.0 {
+                    self.blend(x, y, color, c);
+                }
+            }
+        }
+    }
+
+    /// Fills a rounded rectangle with anti-aliased edges.
+    pub fn fill_rrect(&mut self, rect: RectF, radius: f32, color: Color) {
+        self.paint(rect.grow(1.0), color, |x, y| {
+            (0.5 - sdf_rrect(x, y, rect, radius)).clamp(0.0, 1.0)
+        });
+    }
+
+    /// Fills the part of `cell` that lies inside the rounded rectangle `clip`.
+    pub fn fill_rect_in_rrect(&mut self, cell: RectF, clip: RectF, radius: f32, color: Color) {
+        self.paint(cell.grow(1.0), color, |x, y| {
+            let inside_cell = (0.5 - sdf_rrect(x, y, cell, 0.0)).clamp(0.0, 1.0);
+            let inside_clip = (0.5 - sdf_rrect(x, y, clip, radius)).clamp(0.0, 1.0);
+            inside_cell * inside_clip
+        });
+    }
+
+    /// Draws a border of the given width on the inside of a rounded rectangle.
+    pub fn stroke_rrect(&mut self, rect: RectF, radius: f32, width: f32, color: Color) {
+        self.paint(rect.grow(1.0), color, |x, y| {
+            let d = sdf_rrect(x, y, rect, radius);
+            (0.5 - ((d + width * 0.5).abs() - width * 0.5)).clamp(0.0, 1.0)
+        });
+    }
+
+    /// Draws a ring outside a rounded rectangle, `width` thick, for a focus glow.
+    pub fn glow_rrect(&mut self, rect: RectF, radius: f32, width: f32, color: Color) {
+        self.paint(rect.grow(width + 1.0), color, |x, y| {
+            let d = sdf_rrect(x, y, rect, radius);
+            let outer = (0.5 - (d - width)).clamp(0.0, 1.0);
+            let inner = (0.5 - d).clamp(0.0, 1.0);
+            (outer - inner).max(0.0)
+        });
+    }
+
+    /// Draws a soft shadow under a rounded rectangle: the shape moved down by
+    /// `dy`, blurred over about `blur` pixels. It is never drawn inside the
+    /// shape, so a translucent card keeps its own colour.
+    pub fn shadow_rrect(&mut self, rect: RectF, radius: f32, dy: f32, blur: f32, color: Color) {
+        let moved = rect.offset(0.0, dy);
+        let spread = blur * 1.6;
+        let k = (blur * 0.35).max(0.5);
+        self.paint(moved.grow(spread), color, |x, y| {
+            let hidden = (0.5 - sdf_rrect(x, y, rect, radius)).clamp(0.0, 1.0);
+            let d = sdf_rrect(x, y, moved, radius);
+            let falloff = 1.0 / (1.0 + (d / k).exp());
+            falloff * (1.0 - hidden)
+        });
+    }
+
+    /// Draws a coverage mask with its top left corner at (x, y).
+    pub fn draw_mask(&mut self, mask: &Mask, x: i32, y: i32, color: Color) {
+        for my in 0..mask.height {
+            let cy = y + my as i32;
+            if cy < 0 || cy as usize >= self.height {
+                continue;
+            }
+            for mx in 0..mask.width {
+                let cx = x + mx as i32;
+                if cx < 0 || cx as usize >= self.width {
+                    continue;
+                }
+                let c = mask.data[my * mask.width + mx];
+                if c > 0 {
+                    self.blend(cx as usize, cy as usize, color, c as f32 / 255.0);
+                }
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn filled_rrect_is_opaque_inside_clear_outside_and_soft_on_the_edge() {
+        let mut c = Canvas::new(40, 30);
+        c.fill_rrect(
+            RectF::new(5.0, 5.0, 35.0, 25.0),
+            6.0,
+            Color::rgb(10, 127, 112),
+        );
+        assert_eq!(c.get(20, 15), Some((10, 127, 112, 255)));
+        assert_eq!(c.get(1, 1), Some((0, 0, 0, 0)));
+        // The corner pixel is cut by the radius.
+        let corner = c.get(5, 5).unwrap();
+        assert!(corner.3 < 128, "corner alpha {}", corner.3);
+        // A straight edge is crisp.
+        assert_eq!(c.get(20, 5).unwrap().3, 255);
+        assert_eq!(c.get(20, 4).unwrap().3, 0);
+    }
+
+    #[test]
+    fn translucent_colour_composites_over_what_is_below() {
+        let mut c = Canvas::new(10, 10);
+        c.fill_rrect(
+            RectF::new(0.0, 0.0, 10.0, 10.0),
+            0.0,
+            Color::rgb(255, 255, 255),
+        );
+        c.fill_rrect(
+            RectF::new(0.0, 0.0, 10.0, 10.0),
+            0.0,
+            Color::rgba(0, 0, 0, 128),
+        );
+        let p = c.get(5, 5).unwrap();
+        assert_eq!(p.3, 255);
+        assert!((p.0 as i32 - 127).abs() <= 2, "{p:?}");
+    }
+
+    #[test]
+    fn stroke_is_a_ring_on_the_inside_edge() {
+        let mut c = Canvas::new(40, 40);
+        c.stroke_rrect(
+            RectF::new(4.0, 4.0, 36.0, 36.0),
+            6.0,
+            2.0,
+            Color::rgb(0, 0, 255),
+        );
+        assert_eq!(c.get(20, 4).unwrap().3, 255);
+        assert_eq!(c.get(20, 5).unwrap().3, 255);
+        assert_eq!(c.get(20, 8).unwrap().3, 0);
+        assert_eq!(c.get(20, 3).unwrap().3, 0);
+    }
+
+    #[test]
+    fn glow_is_outside_the_shape_only() {
+        let mut c = Canvas::new(60, 60);
+        c.glow_rrect(
+            RectF::new(15.0, 15.0, 45.0, 45.0),
+            6.0,
+            4.0,
+            Color::rgb(0, 200, 180),
+        );
+        assert_eq!(c.get(30, 30).unwrap().3, 0);
+        assert_eq!(c.get(30, 13).unwrap().3, 255);
+        assert_eq!(c.get(30, 5).unwrap().3, 0);
+    }
+
+    #[test]
+    fn shadow_is_dark_below_the_card_and_absent_under_it() {
+        let mut c = Canvas::new(80, 80);
+        let card = RectF::new(20.0, 20.0, 60.0, 50.0);
+        c.shadow_rrect(card, 8.0, 6.0, 10.0, Color::rgba(0, 0, 0, 120));
+        assert_eq!(
+            c.get(40, 35).unwrap().3,
+            0,
+            "no shadow under the card itself"
+        );
+        let below = c.get(40, 54).unwrap().3;
+        let far = c.get(40, 75).unwrap().3;
+        assert!(below > 20, "below {below}");
+        assert!(far < below / 2, "far {far} below {below}");
+    }
+
+    #[test]
+    fn clipped_cell_follows_the_box_corner() {
+        let mut c = Canvas::new(60, 40);
+        let boxr = RectF::new(4.0, 4.0, 56.0, 36.0);
+        let cell = RectF::new(4.0, 4.0, 30.0, 20.0);
+        c.fill_rect_in_rrect(cell, boxr, 8.0, Color::rgb(0, 128, 112));
+        assert_eq!(c.get(20, 12).unwrap().3, 255);
+        assert!(c.get(4, 4).unwrap().3 < 40, "corner stays cut");
+        assert_eq!(c.get(40, 12).unwrap().3, 0, "outside the cell");
+    }
+
+    #[test]
+    fn mask_is_drawn_with_its_coverage() {
+        let mut c = Canvas::new(8, 8);
+        let mask = Mask {
+            width: 2,
+            height: 1,
+            data: vec![255, 64],
+        };
+        c.draw_mask(&mask, 3, 4, Color::rgb(255, 255, 255));
+        assert_eq!(c.get(3, 4).unwrap().3, 255);
+        let half = c.get(4, 4).unwrap().3;
+        assert!((half as i32 - 64).abs() <= 1);
+        // Out of range positions are ignored.
+        c.draw_mask(&mask, -1, -1, Color::rgb(1, 2, 3));
+        c.draw_mask(&mask, 7, 7, Color::rgb(1, 2, 3));
+    }
+
+    #[test]
+    fn faded_scales_alpha() {
+        assert_eq!(Color::rgb(1, 2, 3).faded(0.5).a, 128);
+        assert_eq!(Color::rgb(1, 2, 3).faded(2.0).a, 255);
+    }
+}

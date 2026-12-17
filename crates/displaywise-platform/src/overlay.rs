@@ -1,168 +1,67 @@
-//! Native layered overlay window (Windows only).
+//! Native layered windows of the window switcher (Windows only).
 //!
-//! The window is borderless, topmost, never activated, absent from the
-//! taskbar, and covers one display in physical pixels. While idle it lets all
-//! clicks through. While a drag is active (`set_interactive(true)`) only the
-//! configured tile rectangles accept hits; everything else still passes through.
+//! A [`Surface`] is a borderless, top-most window that is never activated, has
+//! no taskbar entry and lets every click through. It shows a premultiplied
+//! image with per-pixel alpha (`UpdateLayeredWindow`), so rounded cards and
+//! soft shadows blend with the desktop. One surface carries the panel next to
+//! the dragged window and one carries the number badge of each display.
 //!
-//! The window belongs to the thread that creates it. That thread must pump
-//! messages (see [`pump_messages`]) and drop the overlay.
+//! A surface belongs to the thread that creates it. That thread must pump
+//! messages (see [`pump_messages`]) and drop the surface. The windows exist
+//! only while a window is being dragged, so nothing here can block a click
+//! while idle.
 
-use crate::geometry::{hit_tile, PxRect};
+use crate::geometry::PxRect;
+use crate::panel_render::{
+    badge_surface, panel_surface, render_badge, render_panel, PanelView, Theme,
+};
+use crate::raster::{Canvas, Mask};
+use crate::switcher_panel::PanelGeometry;
 use crate::{PlatformError, Result};
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
-use std::sync::Mutex;
 use windows::core::w;
-use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, RECT, WPARAM};
+use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, POINT, SIZE, WPARAM};
 use windows::Win32::Graphics::Gdi::{
-    BeginPaint, BitBlt, CreateCompatibleBitmap, CreateCompatibleDC, CreateSolidBrush, DeleteDC,
-    DeleteObject, EndPaint, FillRect, InvalidateRect, SelectObject, HDC, PAINTSTRUCT, SRCCOPY,
+    CreateCompatibleDC, CreateDIBSection, CreateFontW, DeleteDC, DeleteObject, GetDC,
+    GetTextExtentPoint32W, ReleaseDC, SelectObject, SetBkMode, SetTextColor, TextOutW,
+    AC_SRC_ALPHA, AC_SRC_OVER, ANTIALIASED_QUALITY, BITMAPINFO, BITMAPINFOHEADER, BI_RGB,
+    BLENDFUNCTION, CLIP_DEFAULT_PRECIS, DEFAULT_CHARSET, DIB_RGB_COLORS, FF_DONTCARE, FW_BOLD,
+    OUT_DEFAULT_PRECIS, TRANSPARENT, VARIABLE_PITCH,
 };
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows::Win32::System::Registry::{RegGetValueW, HKEY_CURRENT_USER, RRF_RT_REG_DWORD};
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetClientRect,
-    GetWindowLongPtrW, PeekMessageW, RegisterClassExW, SetLayeredWindowAttributes,
-    SetWindowLongPtrW, SetWindowPos, ShowWindow, TranslateMessage, GWLP_USERDATA, GWL_EXSTYLE,
-    HTCLIENT, HTTRANSPARENT, HWND_TOPMOST, LWA_ALPHA, LWA_COLORKEY, MSG, PM_REMOVE, SWP_NOACTIVATE,
-    SWP_NOMOVE, SWP_NOSIZE, SW_HIDE, SW_SHOWNOACTIVATE, WM_ERASEBKGND, WM_NCDESTROY, WM_NCHITTEST,
-    WM_PAINT, WNDCLASSEXW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
-    WS_EX_TRANSPARENT, WS_POPUP,
+    CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, PeekMessageW,
+    RegisterClassExW, SetWindowPos, ShowWindow, TranslateMessage, UpdateLayeredWindow,
+    HTTRANSPARENT, HWND_TOPMOST, MSG, PM_REMOVE, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SW_HIDE,
+    SW_SHOWNOACTIVATE, ULW_ALPHA, WM_NCHITTEST, WNDCLASSEXW, WS_EX_LAYERED, WS_EX_NOACTIVATE,
+    WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT, WS_POPUP,
 };
 
-/// State read by the window procedure.
-struct State {
-    interactive: AtomicBool,
-    tiles: Mutex<Vec<PxRect>>,
-    /// Top-left of the window in screen pixels, to turn screen rectangles into client ones.
-    origin: (i32, i32),
-    /// Overall opacity, 0 to 255.
-    alpha: u8,
-    /// True once tile drawing is on (see `OverlayWindow::enable_tile_paint`).
-    painting: AtomicBool,
-    /// Colour (0x00BBGGRR) that is fully transparent while painting.
-    key: AtomicU32,
-    /// Rectangles (client pixels) with their fill colour (0x00BBGGRR).
-    scene: Mutex<Vec<(PxRect, u32)>>,
-}
-
-/// Fills `rect` on `dc` with a solid colour.
-///
-/// # Safety
-/// `dc` must be a valid device context.
-unsafe fn fill(dc: HDC, rect: PxRect, color: u32) {
-    let brush = CreateSolidBrush(COLORREF(color));
-    let r = RECT {
-        left: rect.left,
-        top: rect.top,
-        right: rect.right,
-        bottom: rect.bottom,
-    };
-    FillRect(dc, &r, brush);
-    let _ = DeleteObject(brush.into());
-}
-
-/// Draws the scene double buffered: key colour everywhere, then each tile.
-///
-/// # Safety
-/// `dc` must be a valid device context for the window of `state`.
-unsafe fn paint_scene(dc: HDC, h: HWND, state: &State) {
-    let mut rc = RECT::default();
-    let _ = GetClientRect(h, &mut rc);
-    let (w, ht) = (rc.right, rc.bottom);
-    let mem = CreateCompatibleDC(Some(dc));
-    let bmp = CreateCompatibleBitmap(dc, w, ht);
-    let old = SelectObject(mem, bmp.into());
-    fill(
-        mem,
-        PxRect::from_size(0, 0, w.max(0) as u32, ht.max(0) as u32),
-        state.key.load(Ordering::Relaxed),
-    );
-    if let Ok(scene) = state.scene.lock() {
-        for (rect, color) in scene.iter() {
-            fill(mem, *rect, *color);
-        }
-    }
-    let _ = BitBlt(dc, 0, 0, w, ht, Some(mem), 0, 0, SRCCOPY);
-    SelectObject(mem, old);
-    let _ = DeleteObject(bmp.into());
-    let _ = DeleteDC(mem);
-}
-
-/// One overlay window covering one display.
-pub struct OverlayWindow {
-    hwnd: HWND,
-    state: *mut State,
-}
+/// Window class of every window this module creates. The drag watcher ignores it.
+pub const CLASS_NAME: &str = crate::drag::OVERLAY_CLASS;
 
 fn os_err(what: &str, e: impl std::fmt::Display) -> PlatformError {
     PlatformError::Os(format!("{what} failed: {e}"))
 }
 
 unsafe extern "system" fn wndproc(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
-    match msg {
-        WM_NCHITTEST => {
-            let state = GetWindowLongPtrW(h, GWLP_USERDATA) as *const State;
-            if state.is_null() || !(*state).interactive.load(Ordering::Relaxed) {
-                return LRESULT(HTTRANSPARENT as isize);
-            }
-            let x = (lp.0 & 0xffff) as i16 as i32;
-            let y = ((lp.0 >> 16) & 0xffff) as i16 as i32;
-            let hit = (*state)
-                .tiles
-                .lock()
-                .map(|t| hit_tile(&t, x, y).is_some())
-                .unwrap_or(false);
-            LRESULT(if hit {
-                HTCLIENT as isize
-            } else {
-                HTTRANSPARENT as isize
-            })
-        }
-        WM_ERASEBKGND => {
-            let state = GetWindowLongPtrW(h, GWLP_USERDATA) as *const State;
-            if !state.is_null() && (*state).painting.load(Ordering::Relaxed) {
-                return LRESULT(1);
-            }
-            DefWindowProcW(h, msg, wp, lp)
-        }
-        WM_PAINT => {
-            let state = GetWindowLongPtrW(h, GWLP_USERDATA) as *const State;
-            if state.is_null() || !(*state).painting.load(Ordering::Relaxed) {
-                return DefWindowProcW(h, msg, wp, lp);
-            }
-            if wp.0 != 0 {
-                // Printed into a caller supplied context.
-                paint_scene(HDC(wp.0 as *mut _), h, &*state);
-            } else {
-                let mut ps = PAINTSTRUCT::default();
-                let dc = BeginPaint(h, &mut ps);
-                paint_scene(dc, h, &*state);
-                let _ = EndPaint(h, &ps);
-            }
-            LRESULT(0)
-        }
-        WM_NCDESTROY => {
-            SetWindowLongPtrW(h, GWLP_USERDATA, 0);
-            DefWindowProcW(h, msg, wp, lp)
-        }
-        _ => DefWindowProcW(h, msg, wp, lp),
+    if msg == WM_NCHITTEST {
+        return LRESULT(HTTRANSPARENT as isize);
     }
+    DefWindowProcW(h, msg, wp, lp)
 }
 
-impl OverlayWindow {
-    /// Creates a hidden, click-through overlay over `area` (physical pixels).
-    /// `alpha` is the overall opacity, 0 to 255, and `color` is 0x00BBGGRR.
-    pub fn new(area: PxRect, color: u32, alpha: u8) -> Result<Self> {
-        let state = Box::into_raw(Box::new(State {
-            interactive: AtomicBool::new(false),
-            tiles: Mutex::new(Vec::new()),
-            origin: (area.left, area.top),
-            alpha,
-            painting: AtomicBool::new(false),
-            key: AtomicU32::new(0),
-            scene: Mutex::new(Vec::new()),
-        }));
-        // SAFETY: plain Win32 window creation; on failure the state is freed.
+/// A click-through layered window that shows a premultiplied image.
+pub struct Surface {
+    hwnd: HWND,
+}
+
+impl Surface {
+    /// Creates a hidden surface with a window title (used by tests and
+    /// diagnostics to tell the surfaces apart).
+    pub fn new(title: &str) -> Result<Self> {
+        let title: Vec<u16> = title.encode_utf16().chain(std::iter::once(0)).collect();
+        // SAFETY: plain Win32 window creation with a class registered here.
         unsafe {
             let hi = GetModuleHandleW(None).map_err(|e| os_err("GetModuleHandle", e))?;
             let class = w!("DisplayWiseOverlay");
@@ -171,39 +70,30 @@ impl OverlayWindow {
                 lpfnWndProc: Some(wndproc),
                 hInstance: hi.into(),
                 lpszClassName: class,
-                hbrBackground: CreateSolidBrush(COLORREF(color)),
                 ..Default::default()
             };
             // A second registration of the same class fails harmlessly.
             RegisterClassExW(&wc);
-            let created = CreateWindowExW(
+            let hwnd = CreateWindowExW(
                 WS_EX_LAYERED
                     | WS_EX_TRANSPARENT
                     | WS_EX_TOPMOST
                     | WS_EX_NOACTIVATE
                     | WS_EX_TOOLWINDOW,
                 class,
-                w!("DisplayWise overlay"),
+                windows::core::PCWSTR(title.as_ptr()),
                 WS_POPUP,
-                area.left,
-                area.top,
-                area.width(),
-                area.height(),
+                0,
+                0,
+                1,
+                1,
                 None,
                 None,
                 Some(hi.into()),
                 None,
-            );
-            let hwnd = match created {
-                Ok(h) => h,
-                Err(e) => {
-                    drop(Box::from_raw(state));
-                    return Err(os_err("CreateWindowEx", e));
-                }
-            };
-            SetWindowLongPtrW(hwnd, GWLP_USERDATA, state as isize);
-            let _ = SetLayeredWindowAttributes(hwnd, COLORREF(0), alpha, LWA_ALPHA);
-            Ok(Self { hwnd, state })
+            )
+            .map_err(|e| os_err("CreateWindowEx", e))?;
+            Ok(Self { hwnd })
         }
     }
 
@@ -212,7 +102,80 @@ impl OverlayWindow {
         self.hwnd
     }
 
-    /// Shows the overlay without taking focus and keeps it topmost.
+    /// Puts the image at `rect` (screen pixels) and shows the result. The
+    /// canvas must have the size of the rectangle.
+    pub fn set_image(&self, rect: PxRect, canvas: &Canvas) -> Result<()> {
+        let (w, h) = (canvas.width as i32, canvas.height as i32);
+        if w <= 0 || h <= 0 {
+            return Ok(());
+        }
+        // SAFETY: a memory bitmap is created, filled from the canvas, handed to
+        // the layered window and released again; every handle is freed.
+        unsafe {
+            let screen = GetDC(None);
+            let mem = CreateCompatibleDC(Some(screen));
+            let info = BITMAPINFO {
+                bmiHeader: BITMAPINFOHEADER {
+                    biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
+                    biWidth: w,
+                    biHeight: -h,
+                    biPlanes: 1,
+                    biBitCount: 32,
+                    biCompression: BI_RGB.0,
+                    ..Default::default()
+                },
+                ..Default::default()
+            };
+            let mut bits: *mut std::ffi::c_void = std::ptr::null_mut();
+            let bmp = CreateDIBSection(Some(mem), &info, DIB_RGB_COLORS, &mut bits, None, 0);
+            let result = match bmp {
+                Ok(bmp) if !bits.is_null() => {
+                    std::ptr::copy_nonoverlapping(
+                        canvas.pixels.as_ptr(),
+                        bits as *mut u32,
+                        canvas.pixels.len(),
+                    );
+                    let old = SelectObject(mem, bmp.into());
+                    let dst = POINT {
+                        x: rect.left,
+                        y: rect.top,
+                    };
+                    let size = SIZE { cx: w, cy: h };
+                    let src = POINT { x: 0, y: 0 };
+                    let blend = BLENDFUNCTION {
+                        BlendOp: AC_SRC_OVER as u8,
+                        BlendFlags: 0,
+                        SourceConstantAlpha: 255,
+                        AlphaFormat: AC_SRC_ALPHA as u8,
+                    };
+                    let r = UpdateLayeredWindow(
+                        self.hwnd,
+                        Some(screen),
+                        Some(&dst),
+                        Some(&size),
+                        Some(mem),
+                        Some(&src),
+                        COLORREF(0),
+                        Some(&blend),
+                        ULW_ALPHA,
+                    );
+                    SelectObject(mem, old);
+                    let _ = DeleteObject(bmp.into());
+                    r.map_err(|e| os_err("UpdateLayeredWindow", e))
+                }
+                Ok(bmp) => {
+                    let _ = DeleteObject(bmp.into());
+                    Err(PlatformError::Os("no pixel memory for the surface".into()))
+                }
+                Err(e) => Err(os_err("CreateDIBSection", e)),
+            };
+            let _ = DeleteDC(mem);
+            ReleaseDC(None, screen);
+            result
+        }
+    }
+
+    /// Shows the surface without taking focus and keeps it top-most.
     pub fn show(&self) {
         // SAFETY: our own window.
         unsafe {
@@ -229,88 +192,20 @@ impl OverlayWindow {
         }
     }
 
-    /// Hides the overlay.
+    /// Hides the surface.
     pub fn hide(&self) {
         // SAFETY: our own window.
         unsafe {
             let _ = ShowWindow(self.hwnd, SW_HIDE);
         }
     }
-
-    /// Sets the tiles (screen pixels) that accept hits while interactive.
-    pub fn set_tiles(&self, tiles: Vec<PxRect>) {
-        // SAFETY: `state` lives as long as `self`.
-        if let Ok(mut t) = unsafe { &*self.state }.tiles.lock() {
-            *t = tiles;
-        }
-    }
-
-    /// Turns on tile drawing. Pixels of colour `key` (0x00BBGGRR) are fully
-    /// transparent; everything drawn with [`OverlayWindow::set_scene`] is
-    /// blended with the overlay opacity.
-    pub fn enable_tile_paint(&self, key: u32) {
-        // SAFETY: `state` lives as long as `self`; attributes of our own window.
-        unsafe {
-            (*self.state).key.store(key, Ordering::Relaxed);
-            (*self.state).painting.store(true, Ordering::Relaxed);
-            let _ = SetLayeredWindowAttributes(
-                self.hwnd,
-                COLORREF(key),
-                (*self.state).alpha,
-                LWA_ALPHA | LWA_COLORKEY,
-            );
-        }
-    }
-
-    /// Sets the rectangles to draw, in screen pixels, each with a fill colour
-    /// (0x00BBGGRR), and repaints. Needs [`OverlayWindow::enable_tile_paint`].
-    pub fn set_scene(&self, tiles: &[(PxRect, u32)]) {
-        // SAFETY: `state` lives as long as `self`; repaint of our own window.
-        unsafe {
-            let (ox, oy) = (*self.state).origin;
-            if let Ok(mut scene) = (*self.state).scene.lock() {
-                *scene = tiles
-                    .iter()
-                    .map(|(r, c)| {
-                        (
-                            PxRect {
-                                left: r.left - ox,
-                                top: r.top - oy,
-                                right: r.right - ox,
-                                bottom: r.bottom - oy,
-                            },
-                            *c,
-                        )
-                    })
-                    .collect();
-            }
-            let _ = InvalidateRect(Some(self.hwnd), None, false);
-        }
-    }
-
-    /// Switches between click-through (false) and tiles accepting hits (true).
-    pub fn set_interactive(&self, on: bool) {
-        // SAFETY: `state` lives as long as `self`; style update on our own window.
-        unsafe {
-            (*self.state).interactive.store(on, Ordering::Relaxed);
-            let mut ex = GetWindowLongPtrW(self.hwnd, GWL_EXSTYLE);
-            if on {
-                ex &= !(WS_EX_TRANSPARENT.0 as isize);
-            } else {
-                ex |= WS_EX_TRANSPARENT.0 as isize;
-            }
-            SetWindowLongPtrW(self.hwnd, GWL_EXSTYLE, ex);
-        }
-    }
 }
 
-impl Drop for OverlayWindow {
+impl Drop for Surface {
     fn drop(&mut self) {
-        // SAFETY: destroys our window on its thread, then frees the state the
-        // window procedure can no longer reach.
+        // SAFETY: destroys our window on its own thread.
         unsafe {
             let _ = DestroyWindow(self.hwnd);
-            drop(Box::from_raw(self.state));
         }
     }
 }
@@ -327,58 +222,224 @@ pub fn pump_messages() {
     }
 }
 
+/// True when the system app mode is light (`AppsUseLightTheme`). Light when the
+/// value cannot be read.
+pub fn apps_use_light_theme() -> bool {
+    let mut value = 1u32;
+    let mut size = std::mem::size_of::<u32>() as u32;
+    // SAFETY: out pointers are valid for the call.
+    let status = unsafe {
+        RegGetValueW(
+            HKEY_CURRENT_USER,
+            w!("Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize"),
+            w!("AppsUseLightTheme"),
+            RRF_RT_REG_DWORD,
+            None,
+            Some(&mut value as *mut u32 as *mut _),
+            Some(&mut size),
+        )
+    };
+    status.is_err() || value != 0
+}
+
+/// Coverage mask of a text line in the system font, bold, `px` pixels tall.
+/// The mask is cropped to the ink so centring it centres what is seen.
+pub fn text_mask(text: &str, px: i32) -> Mask {
+    let empty = Mask {
+        width: 0,
+        height: 0,
+        data: Vec::new(),
+    };
+    let wide: Vec<u16> = text.encode_utf16().collect();
+    if wide.is_empty() || px <= 0 {
+        return empty;
+    }
+    // SAFETY: a private memory device context and a DIB section, all released.
+    unsafe {
+        let mem = CreateCompatibleDC(None);
+        let font = CreateFontW(
+            -px,
+            0,
+            0,
+            0,
+            FW_BOLD.0 as i32,
+            0,
+            0,
+            0,
+            DEFAULT_CHARSET,
+            OUT_DEFAULT_PRECIS,
+            CLIP_DEFAULT_PRECIS,
+            ANTIALIASED_QUALITY,
+            (VARIABLE_PITCH.0 | FF_DONTCARE.0) as u32,
+            w!("Segoe UI"),
+        );
+        let old_font = SelectObject(mem, font.into());
+        let mut extent = SIZE::default();
+        let _ = GetTextExtentPoint32W(mem, &wide, &mut extent);
+        let (w, h) = (extent.cx + 4, extent.cy + 4);
+        let info = BITMAPINFO {
+            bmiHeader: BITMAPINFOHEADER {
+                biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
+                biWidth: w,
+                biHeight: -h,
+                biPlanes: 1,
+                biBitCount: 32,
+                biCompression: BI_RGB.0,
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let mut bits: *mut std::ffi::c_void = std::ptr::null_mut();
+        let mask = match CreateDIBSection(Some(mem), &info, DIB_RGB_COLORS, &mut bits, None, 0) {
+            Ok(bmp) if !bits.is_null() && w > 0 && h > 0 => {
+                let old = SelectObject(mem, bmp.into());
+                SetBkMode(mem, TRANSPARENT);
+                SetTextColor(mem, COLORREF(0x00ff_ffff));
+                let _ = TextOutW(mem, 2, 2, &wide);
+                let pixels = std::slice::from_raw_parts(bits as *const u32, (w * h) as usize);
+                let cov = |x: i32, y: i32| (pixels[(y * w + x) as usize] & 0xff) as u8;
+                let (mut x0, mut y0, mut x1, mut y1) = (w, h, -1, -1);
+                for y in 0..h {
+                    for x in 0..w {
+                        if cov(x, y) > 0 {
+                            x0 = x0.min(x);
+                            y0 = y0.min(y);
+                            x1 = x1.max(x);
+                            y1 = y1.max(y);
+                        }
+                    }
+                }
+                let out = if x1 < x0 {
+                    empty.clone()
+                } else {
+                    let (cw, ch) = ((x1 - x0 + 1) as usize, (y1 - y0 + 1) as usize);
+                    let mut data = Vec::with_capacity(cw * ch);
+                    for y in y0..=y1 {
+                        for x in x0..=x1 {
+                            data.push(cov(x, y));
+                        }
+                    }
+                    Mask {
+                        width: cw,
+                        height: ch,
+                        data,
+                    }
+                };
+                SelectObject(mem, old);
+                let _ = DeleteObject(bmp.into());
+                out
+            }
+            Ok(bmp) => {
+                let _ = DeleteObject(bmp.into());
+                empty.clone()
+            }
+            Err(_) => empty.clone(),
+        };
+        SelectObject(mem, old_font);
+        let _ = DeleteObject(font.into());
+        let _ = DeleteDC(mem);
+        mask
+    }
+}
+
+/// Draws the panel on a surface and shows it.
+pub fn draw_panel(
+    surface: &Surface,
+    geom: &PanelGeometry,
+    view: &PanelView,
+    theme: &Theme,
+) -> Result<()> {
+    let canvas = render_panel(geom, view, theme, &text_mask);
+    surface.set_image(panel_surface(geom), &canvas)
+}
+
+/// Draws the number badge of a display on a surface. `badge` is the badge
+/// rectangle (see `switcher_panel::badge_rect`).
+pub fn draw_badge(
+    surface: &Surface,
+    badge: PxRect,
+    number: u32,
+    lit: bool,
+    dpi: u32,
+    theme: &Theme,
+) -> Result<()> {
+    let canvas = render_badge(number, lit, dpi, theme, &text_mask);
+    surface.set_image(badge_surface(badge, dpi), &canvas)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use windows::Win32::UI::WindowsAndMessaging::{SendMessageW, WM_NCHITTEST};
+    use crate::switcher_panel::{panel_geometry, DisplayArea};
+    use windows::Win32::UI::WindowsAndMessaging::{
+        GetWindowLongPtrW, GetWindowRect, IsWindowVisible, GWL_EXSTYLE,
+    };
 
-    fn hit(o: &OverlayWindow, x: i32, y: i32) -> isize {
-        let lp = ((y as u16 as isize) << 16) | (x as u16 as isize);
-        // SAFETY: WM_NCHITTEST carries no pointers; the window is ours.
-        unsafe { SendMessageW(o.hwnd(), WM_NCHITTEST, Some(WPARAM(0)), Some(LPARAM(lp))).0 }
+    #[test]
+    fn text_mask_has_ink_and_is_cropped() {
+        let m = text_mask("8", 40);
+        assert!(m.width > 8 && m.height > 20, "{}x{}", m.width, m.height);
+        assert!(m.data.iter().any(|c| *c > 200));
+        assert!(m.data.iter().any(|c| *c == 0));
+        let wide = text_mask("88", 40);
+        assert!(wide.width > m.width);
+        assert_eq!(text_mask("", 40).width, 0);
     }
 
     #[test]
-    fn idle_is_click_through_and_tiles_hit_when_interactive() {
-        let area = PxRect::from_size(0, 0, 400, 300);
-        let o = OverlayWindow::new(area, 0x00c8_6414, 90).expect("create");
-        o.set_tiles(area.grid(2, 1).into_iter().take(1).collect());
-        assert_eq!(hit(&o, 50, 50), HTTRANSPARENT as isize);
-        o.set_interactive(true);
-        assert_eq!(hit(&o, 50, 50), HTCLIENT as isize);
-        assert_eq!(hit(&o, 350, 50), HTTRANSPARENT as isize);
-        o.set_interactive(false);
-        assert_eq!(hit(&o, 50, 50), HTTRANSPARENT as isize);
-    }
-
-    #[test]
-    fn scene_is_drawn_in_client_coordinates_with_key_elsewhere() {
-        use windows::Win32::Graphics::Gdi::{
-            GetPixel, GetWindowDC, ReleaseDC, SelectObject as Select,
+    fn surface_is_click_through_no_activate_topmost_and_sized_by_its_image() {
+        let s = Surface::new("DisplayWise test surface").expect("create");
+        let area = DisplayArea {
+            number: 1,
+            monitor: PxRect::from_size(0, 0, 1920, 1080),
+            work: PxRect::from_size(0, 0, 1920, 1080),
+            dpi: 96,
         };
-        use windows::Win32::Storage::Xps::{PrintWindow, PRINT_WINDOW_FLAGS};
-        // Window origin is not 0,0 so the screen-to-client shift is exercised.
-        let area = PxRect::from_size(120, 90, 300, 200);
-        let (key, tile) = (0x00ff_00ff_u32, 0x0012_3456_u32);
-        let o = OverlayWindow::new(area, 0x0000_0000, 120).expect("create");
-        o.enable_tile_paint(key);
-        o.set_scene(&[(PxRect::from_size(140, 110, 100, 50), tile)]);
-        o.show();
+        let g = panel_geometry(&[area], PxRect::from_size(600, 400, 700, 500)).unwrap();
+        let view = PanelView {
+            numbers: vec![1],
+            target: 0,
+            hot: None,
+        };
+        draw_panel(&s, &g, &view, &Theme::LIGHT).expect("draw");
+        s.show();
         pump_messages();
-        // SAFETY: prints our own window into a memory bitmap and reads it back.
+        // SAFETY: reads styles and the rectangle of our own window.
         unsafe {
-            let dc = GetWindowDC(Some(o.hwnd()));
-            let mem = CreateCompatibleDC(Some(dc));
-            let bmp = CreateCompatibleBitmap(dc, 300, 200);
-            let old = Select(mem, bmp.into());
-            assert!(PrintWindow(o.hwnd(), mem, PRINT_WINDOW_FLAGS(0)).as_bool());
-            // Tile covers client x 20..120, y 20..70.
-            assert_eq!(GetPixel(mem, 50, 40).0, tile);
-            assert_eq!(GetPixel(mem, 250, 150).0, key);
-            Select(mem, old);
-            let _ = DeleteObject(bmp.into());
-            let _ = DeleteDC(mem);
-            ReleaseDC(Some(o.hwnd()), dc);
+            let ex = GetWindowLongPtrW(s.hwnd(), GWL_EXSTYLE) as u32;
+            for flag in [
+                WS_EX_LAYERED,
+                WS_EX_TRANSPARENT,
+                WS_EX_NOACTIVATE,
+                WS_EX_TOOLWINDOW,
+                WS_EX_TOPMOST,
+            ] {
+                assert!(ex & flag.0 != 0, "missing style {flag:?}");
+            }
+            assert!(IsWindowVisible(s.hwnd()).as_bool());
+            let mut r = windows::Win32::Foundation::RECT::default();
+            GetWindowRect(s.hwnd(), &mut r).unwrap();
+            let want = panel_surface(&g);
+            assert_eq!((r.left, r.top), (want.left, want.top));
+            assert_eq!(
+                (r.right - r.left, r.bottom - r.top),
+                (want.width(), want.height())
+            );
+            let hit = windows::Win32::UI::WindowsAndMessaging::SendMessageW(
+                s.hwnd(),
+                WM_NCHITTEST,
+                Some(WPARAM(0)),
+                Some(LPARAM(0)),
+            );
+            assert_eq!(hit.0, HTTRANSPARENT as isize);
         }
+        s.hide();
+        assert!(!unsafe { IsWindowVisible(s.hwnd()) }.as_bool());
+    }
+
+    #[test]
+    fn theme_value_can_be_read() {
+        // Either mode is fine; the call must not panic.
+        let _ = apps_use_light_theme();
     }
 }

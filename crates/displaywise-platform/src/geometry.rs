@@ -74,11 +74,17 @@ pub fn physical_to_logical(value: i32, dpi: u32) -> f32 {
     value as f32 * BASE_DPI as f32 / dpi as f32
 }
 
-/// Index of the first tile containing the point, if any.
-pub fn hit_tile(tiles: &[PxRect], x: i32, y: i32) -> Option<usize> {
-    tiles.iter().position(|t| t.contains(x, y))
+/// Window rectangle (as `SetWindowPos` takes it) that makes the visible frame
+/// equal `target`. `outer` is the window rectangle and `visible` the visible
+/// frame bounds; their difference is the invisible border the system adds.
+pub fn outer_for_visible(target: PxRect, outer: PxRect, visible: PxRect) -> PxRect {
+    PxRect {
+        left: target.left - (visible.left - outer.left),
+        top: target.top - (visible.top - outer.top),
+        right: target.right + (outer.right - visible.right),
+        bottom: target.bottom + (outer.bottom - visible.bottom),
+    }
 }
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -130,12 +136,12 @@ mod tests {
     }
 
     #[test]
-    fn hit_finds_tile() {
-        let tiles = PxRect::from_size(0, 0, 100, 100).grid(2, 2);
-        assert_eq!(hit_tile(&tiles, 10, 10), Some(0));
-        assert_eq!(hit_tile(&tiles, 90, 10), Some(1));
-        assert_eq!(hit_tile(&tiles, 10, 90), Some(2));
-        assert_eq!(hit_tile(&tiles, 90, 90), Some(3));
-        assert_eq!(hit_tile(&tiles, 100, 100), None);
+    fn outer_rect_compensates_invisible_borders() {
+        let outer = PxRect::from_size(93, 100, 814, 607);
+        let visible = PxRect::from_size(100, 100, 800, 600);
+        let target = PxRect::from_size(0, 0, 960, 540);
+        let want = outer_for_visible(target, outer, visible);
+        assert_eq!(want, PxRect::from_size(-7, 0, 974, 547));
+        assert_eq!(outer_for_visible(target, visible, visible), target);
     }
 }
