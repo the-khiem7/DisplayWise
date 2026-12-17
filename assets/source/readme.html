@@ -82,7 +82,7 @@ const step = (x, n, t, sub, inner) =>
   `<div class="abs sub" style="left:${x + 46}px;top:334px;font-size:19px;width:290px">${sub}</div>`;
 const chev = (x) => `<svg class="abs" style="left:${x}px;top:148px" width="30" height="40" viewBox="0 0 30 40"><path d="M8 8L22 20L8 32" fill="none" stroke="var(--muted)" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" opacity=".6"/></svg>`;
 $("s6").innerHTML =
-  step(72, 1, "Drag a window", "It is placed in the layout box you drop it on.", DW.win(222, 150, 356, 232, "", "app") + DW.panel(400, 150, 5) + DW.cursor(398, 170)) +
+  step(72, 1, "Drag a window", "A panel opens under the cursor. Drop on a layout box.", DW.win(290, 200, 356, 196, "", "app") + DW.preview(12, 12, 376, 410) + DW.panel(466, 196, 4) + DW.cursor(446, 300)) +
   chev(402) +
   step(440, 2, "Start a group", "Each app opens where it was saved.", DW.win(14, 14, 380, 406, "", "code") + DW.win(406, 14, 380, 197, "", "term") + DW.win(406, 223, 380, 197, "", "app")) +
   chev(770) +

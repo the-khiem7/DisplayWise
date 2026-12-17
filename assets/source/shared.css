@@ -36,15 +36,16 @@ html, body { margin: 0; padding: 0; background: #888; }
 .scene { position: absolute; width: 800px; height: 480px; transform-origin: 0 0; border-radius: 22px; overflow: hidden;
   background: linear-gradient(160deg, var(--desk1), var(--desk2)); box-shadow: var(--shadow); border: 1px solid var(--line); }
 /* The drag panel: a display card, a stem and a card of three layout boxes, attached to a window. */
-.scene .pcard { position: absolute; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); z-index: 5; }
-.scene .pstem { position: absolute; width: 4px; height: 8px; border-radius: 2px; background: var(--line); z-index: 4; }
-.scene .pbox { position: absolute; width: 64px; height: 40px; border-radius: 8px; background: var(--box); border: 1.5px solid var(--boxline); overflow: hidden; z-index: 6; }
+.scene .pcard { position: absolute; border-radius: 21px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); z-index: 5; }
+.scene .pstem { position: absolute; width: 5px; height: 10px; border-radius: 2px; background: var(--line); z-index: 4; }
+.scene .pbox { position: absolute; width: 78px; height: 47px; border-radius: 10px; background: var(--box); border: 2px solid var(--boxline); overflow: hidden; z-index: 6; }
 .scene .pbox s { position: absolute; background: var(--boxline); }
 .scene .pbox u { position: absolute; background: var(--accent); }
-.scene .dbtn { position: absolute; width: 68px; height: 40px; border-radius: 11px; background: var(--soft); border: 1.5px solid var(--line); display: flex; align-items: center; justify-content: center; gap: 7px; font-weight: 700; font-size: 16px; z-index: 6; }
-.scene .dbtn i { display: block; width: 18px; height: 12px; border: 1.5px solid currentColor; border-radius: 3px; opacity: .6; }
+.scene .dbtn { position: absolute; width: 88px; height: 50px; border-radius: 14px; background: var(--soft); border: 2px solid var(--line); display: flex; align-items: center; justify-content: center; gap: 9px; font-weight: 700; font-size: 21px; z-index: 6; }
+.scene .dbtn i { display: block; width: 23px; height: 16px; border: 2px solid currentColor; border-radius: 4px; opacity: .6; }
 .scene .dbtn.sel { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-.scene .badge { position: absolute; width: 78px; height: 60px; border-radius: 14px; background: var(--badge); color: var(--badgetext); display: flex; align-items: center; justify-content: center; font-size: 36px; font-weight: 700; box-shadow: 0 1px 3px rgba(0,0,0,.18); z-index: 3; }
+.scene .badge { position: absolute; width: 101px; height: 78px; border-radius: 18px; background: var(--badge); color: var(--badgetext); display: flex; align-items: center; justify-content: center; font-size: 47px; font-weight: 700; box-shadow: 0 1px 3px rgba(0,0,0,.18); z-index: 3; }
+.scene .preview { position: absolute; border-radius: 12px; background: color-mix(in srgb, var(--accent) 18%, transparent); border: 2px solid var(--accent); z-index: 4; }
 .scene .badge.on { background: var(--accent); color: var(--on-accent); box-shadow: 0 0 0 4px var(--accent-soft); }
 .scene .win { position: absolute; border-radius: 14px; background: var(--surface); box-shadow: var(--shadow); border: 1px solid var(--line); overflow: hidden; }
 .scene .win .bar { height: 32px; border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 6px; padding: 0 12px; font-size: 15px; color: var(--muted); }
