@@ -5,7 +5,7 @@
   </picture>
 </p>
 
-DisplayWise is a small Windows tray app for people who work with more than one display. It places windows on tiles as you drag them. It reopens a set of apps in one click. It keeps everyday actions in a small panel, and it helps you find the cursor.
+DisplayWise is a small Windows tray app for people who work with more than one display. It places windows in a layout as you drag them. It reopens a set of apps in one click. It keeps everyday actions in a small panel, and it helps you find the cursor.
 
 This is release candidate 0.1.0-rc.2. Download the single executable and its SHA-256 file from the [Releases](https://github.com/the-khiem7/DisplayWise/releases) page, or build it from source.
 
@@ -17,12 +17,12 @@ This is release candidate 0.1.0-rc.2. Download the single executable and its SHA
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/scene-switcher-dark.webp">
-  <img src="assets/scene-switcher.webp" alt="A window is dragged over a plain desktop. The left half is highlighted as the drop target and the other tiles wait beside it." width="100%">
+  <img src="assets/scene-switcher.webp" alt="A window is dragged over a plain desktop. A small panel attached to its top edge shows a button for each display and three layout boxes, and the right half is lit as the drop target. A number badge sits at the lower left of the display." width="100%">
 </picture>
 
-Drag a window by its title bar. Every display shows a grid of drop zones. Corners select a quarter, the middle of an edge selects a half, and the centre selects the full work area. Drop on a zone and the window moves and resizes to fit.
+Drag a window by its title bar. A small panel appears at the top edge of the window. Its row of three boxes offers eight layouts: four quarters, left or right half, top or bottom half. The box under the cursor lights up. Drop the window on a box and it moves and resizes to fit that part of the display.
 
-Halves and quarters can be turned off in the settings. Resizing a window or clicking its title bar shows nothing.
+With two or more displays the panel also has a button for each display, and every display shows its number in the lower left corner while you drag. The number of the display that holds the window is lit. Hover a button to aim the layouts at that display, or drop the window on the button to move it there with its size and position kept. Drop the window anywhere else and it stays where it is. Esc cancels. Resizing a window or clicking its title bar shows nothing. The panel can be turned off in the settings.
 
 ### App groups
 
@@ -76,7 +76,7 @@ Shake the mouse. A ring shrinks onto the cursor and fades within 0.6 seconds. Sl
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/workflow-dark.webp">
-  <img src="assets/workflow.webp" alt="Three steps: drag a window to a tile, start an app group, lock the cursor or shake to find it." width="100%">
+  <img src="assets/workflow.webp" alt="Three steps: drag a window to a layout box, start an app group, lock the cursor or shake to find it." width="100%">
 </picture>
 
 DisplayWise lives in the tray. The tray menu and the settings window reach every feature. The window switcher reads window move events and the cursor position, and sends no input. Settings are kept in one TOML file.
@@ -84,7 +84,7 @@ DisplayWise lives in the tray. The tray menu and the settings window reach every
 <details>
 <summary>What each feature calls</summary>
 
-- Window switcher: window move events (`SetWinEventHook`) for drag detection, one layered overlay window per display, `SetWindowPos` for placement, per-monitor DPI.
+- Window switcher: window move events (`SetWinEventHook`) for drag detection, one layered window for the panel and one per display for the badge, `SetWindowPos` for placement, per-monitor DPI.
 - App groups: `EnumWindows` to capture, `CreateProcessW` to start, placement with the same code as the switcher.
 - Quick panel: its own popup window and thread, Core Audio for the microphone, GDI for the screenshot.
 - Cursor tools: `ClipCursor` for the lock, the cursor position read every 16 ms for the shake, a layered click-through window for the ring.
@@ -122,7 +122,7 @@ Settings live in `config.toml` inside the `DisplayWise` folder of your roaming a
 | `[hotkeys]` | `overlay_toggle`, `lock_cursor`, `quick_panel` | Global hotkeys written as text, such as `Ctrl+Alt+P`. |
 | `[panel]` | `enabled`, `display`, `screenshot_dir` | Allow the panel. The display it docks on (empty or a missing display means the primary display). The folder for screenshots (default: `DisplayWise` in the pictures folder). |
 | `[cursor]` | `lock_enabled`, `shake_enabled`, `shake_sensitivity` | Allow the lock. Allow the shake ring. Shake sensitivity from 1 to 10 (default 5). |
-| `[switcher]` | `enabled`, `halves`, `quarters` | Turn the switcher or its half and quarter tiles on or off. |
+| `[switcher]` | `enabled` | Turn the drag panel on or off. Older files may hold `halves` and `quarters`; they are ignored. |
 | `[app_groups]` | `launch_timeout_secs` | How long to wait for each app's window (default 15). |
 | `[[groups]]` | per group | The saved groups. Edit them in the settings window. |
 
@@ -138,12 +138,12 @@ A hotkey must differ from the others. If Windows refuses a combination because a
 
 ## Limits and unverified items
 
-- Tested on one display only. Not yet seen on a second display: the overlay on every display, a display left of or above the primary one, mixed scales, groups spread over two displays, the lock with several displays.
+- Tested on one display only. Not yet seen on a second display: the display buttons and the number badges of the drag panel, a display left of or above the primary one, mixed scales, groups spread over two displays, the lock with several displays. The panel's two-display behaviour is covered by unit tests only.
 - Touch input for the quick panel has not been tried. The panel handles touch and pen messages like the mouse, but no touch device was used.
 - The real `Show desktop`, display mode and screen recorder actions were faked in tests because they act on other programs. The real hotkey presses and the real Windows lock screen were not exercised.
 - Windows of programs that run as administrator are not seen by a normal run of DisplayWise and cannot be saved in a group. Packaged apps shown through the application frame host cannot be saved either.
 - The lock is system wide. Another program that sets its own cursor clip replaces it, and a full screen program may override it while it runs.
-- Software that ships with some devices can show its own drop zones during a drag and act on the same drop.
+- Software that ships with some devices can show its own helper windows during a drag and act on the same drop.
 - `Record screen` only opens the system recording tool. You start and stop the recording there.
 
 ## License

@@ -5,15 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <title>DisplayWise: every window in place</title>
-<meta name="description" content="DisplayWise is a small Windows tray app for more than one display. Drop windows on tiles, start app groups in one click, keep everyday actions in a quick panel, lock the cursor to a display and shake to find it.">
+<meta name="description" content="DisplayWise is a small Windows tray app for more than one display. Drop windows on a layout panel, start app groups in one click, keep everyday actions in a quick panel, lock the cursor to a display and shake to find it.">
 <meta property="og:title" content="DisplayWise">
 <meta property="og:description" content="A quiet tray app for more than one display.">
 <meta property="og:image" content="assets/banner-social.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
 <style>
-:root{--bg:#fff;--surface:#fff;--soft:#f5f6f8;--text:#14161a;--muted:#5b6370;--line:#e4e7ec;--accent:#0a7f70;--accent-soft:rgba(10,127,112,.16);--on-accent:#fff;--desk1:#e9ecf1;--desk2:#d9dee7;--shadow:0 1px 2px rgba(20,22,26,.06),0 12px 32px rgba(20,22,26,.10)}
-@media (prefers-color-scheme:dark){:root{--bg:#0e1013;--surface:#1b1e23;--soft:#16181c;--text:#f3f4f6;--muted:#a0a7b2;--line:#2a2e35;--accent:#2dd4bf;--accent-soft:rgba(45,212,191,.2);--on-accent:#0e1013;--desk1:#22262e;--desk2:#15181d;--shadow:0 1px 2px rgba(0,0,0,.4),0 14px 36px rgba(0,0,0,.45)}}
+:root{--bg:#fff;--surface:#fff;--soft:#f5f6f8;--text:#14161a;--muted:#5b6370;--line:#e4e7ec;--accent:#0a7f70;--accent-soft:rgba(10,127,112,.16);--on-accent:#fff;--desk1:#e9ecf1;--desk2:#d9dee7;--box:#eef0f4;--boxline:#b9c0cc;--shadow:0 1px 2px rgba(20,22,26,.06),0 12px 32px rgba(20,22,26,.10)}
+@media (prefers-color-scheme:dark){:root{--bg:#0e1013;--surface:#1b1e23;--soft:#16181c;--text:#f3f4f6;--muted:#a0a7b2;--line:#2a2e35;--accent:#2dd4bf;--accent-soft:rgba(45,212,191,.2);--on-accent:#0e1013;--desk1:#22262e;--desk2:#15181d;--box:#262a31;--boxline:#4a505b;--shadow:0 1px 2px rgba(0,0,0,.4),0 14px 36px rgba(0,0,0,.45)}}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
 body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,sans-serif;font-size:19px;line-height:1.55;letter-spacing:-.005em}
@@ -32,15 +32,19 @@ h1{font-size:clamp(42px,8vw,88px);line-height:1.02;letter-spacing:-.035em;margin
 .btns{display:flex;gap:14px;justify-content:center;flex-wrap:wrap}
 .btn{display:inline-block;padding:13px 28px;border-radius:999px;background:var(--accent);color:var(--on-accent);font-weight:650;font-size:18px;text-decoration:none}
 .btn2{display:inline-block;padding:12px 26px;border-radius:999px;border:1.5px solid var(--line);color:var(--text);font-weight:600;font-size:18px;text-decoration:none;background:var(--surface)}
-.btn:focus-visible,.btn2:focus-visible,.zone:focus-visible,.copy:focus-visible,nav a:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.btn:focus-visible,.btn2:focus-visible,.copy:focus-visible,nav a:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
 .pills{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:28px}
 .pills span{padding:6px 16px;border-radius:999px;background:var(--soft);border:1px solid var(--line);font-size:16px}
 /* demo desktop */
 .demo-wrap{margin:44px auto 0;max-width:820px}
 .demo{position:relative;aspect-ratio:5/3;border-radius:22px;overflow:hidden;background:linear-gradient(160deg,var(--desk1),var(--desk2));box-shadow:var(--shadow);border:1px solid var(--line)}
 .demo .tb{position:absolute;left:0;right:0;bottom:0;height:9%;background:color-mix(in srgb,var(--surface) 70%,transparent);border-top:1px solid var(--line)}
-.zone{position:absolute;width:33.333%;height:30.3%;margin:0;border:0;background:none;cursor:pointer;padding:0}
-.zone:hover,.zone:focus-visible{background:var(--accent-soft)}
+.panel{position:absolute;display:flex;gap:8px;padding:11px 8px;border-radius:16px;background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow);transition:all .38s cubic-bezier(.3,.8,.3,1);z-index:2}
+.box{position:relative;width:64px;height:40px;border-radius:8px;background:var(--box);border:1.5px solid var(--boxline);overflow:hidden}
+.box i{position:absolute;background:var(--boxline);display:block;pointer-events:none}
+.rg{position:absolute;margin:0;border:0;padding:0;background:none;cursor:pointer}
+.rg:hover,.rg:focus-visible{background:var(--accent)}
+.rg:focus-visible{outline:3px solid var(--accent);outline-offset:-3px}
 .win{position:absolute;border-radius:14px;background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow);transition:all .38s cubic-bezier(.3,.8,.3,1);overflow:hidden;pointer-events:none}
 .win .bar{height:9%;min-height:22px;border-bottom:1px solid var(--line);display:flex;gap:6px;align-items:center;padding:0 12px}
 .win .bar i{width:8px;height:8px;border-radius:50%;background:var(--line)}
@@ -83,11 +87,12 @@ footer{padding:56px 0 64px;text-align:center;color:var(--muted);font-size:16px}
   <div class="btns"><a class="btn" href="#build">Build from source</a><a class="btn2" href="#features">See features</a></div>
   <div class="pills"><span>Window switcher</span><span>App groups</span><span>Quick panel</span><span>Cursor tools</span></div>
   <div class="demo-wrap">
-    <div class="demo" id="demo" role="group" aria-label="Demo: choose a drop zone to place the window">
+    <div class="demo" id="demo" role="group" aria-label="Demo: choose a box of the panel to place the window">
       <div class="win" id="win"><div class="bar"><i></i><i></i><i></i></div><div class="ln" style="width:55%"></div><div class="ln" style="width:80%"></div><div class="blk"></div></div>
+      <div class="panel" id="panel"></div>
       <div class="tb"></div>
     </div>
-    <div class="caption" id="cap" aria-live="polite">Pick a zone to drop the window.</div>
+    <div class="caption" id="cap" aria-live="polite">Pick a box of the panel to drop the window there.</div>
   </div>
 </div>
 
@@ -96,8 +101,8 @@ footer{padding:56px 0 64px;text-align:center;color:var(--muted);font-size:16px}
   <p class="sec-sub">Five small tools that stay out of the way.</p>
 
   <figure>
-    <picture><source media="(prefers-color-scheme: dark)" srcset="assets/scene-switcher-dark.webp"><img src="assets/scene-switcher.webp" alt="A window is dragged over a plain desktop. The left half is highlighted as the drop target." width="1200" height="640" loading="lazy"></picture>
-    <figcaption><b>Window switcher.</b> Drag a window and every display shows full, half and quarter drop zones. Drop, and it is placed.</figcaption>
+    <picture><source media="(prefers-color-scheme: dark)" srcset="assets/scene-switcher-dark.webp"><img src="assets/scene-switcher.webp" alt="A window is dragged over a plain desktop. A small panel attached to its top edge shows three layout boxes, and the right half is lit as the drop target." width="1200" height="640" loading="lazy"></picture>
+    <figcaption><b>Window switcher.</b> Drag a window and a small panel appears at its top edge with a row of layout boxes: four quarters, left or right half, top or bottom half. Drop on one and the window is placed. With two displays the panel also has a button per display and every display shows its number.</figcaption>
   </figure>
   <figure>
     <picture><source media="(prefers-color-scheme: dark)" srcset="assets/scene-groups-dark.webp"><img src="assets/scene-groups.webp" alt="A group named Code lists an editor, a terminal and a browser. Its Launch button leads to a desktop where each app sits in its saved place." width="1200" height="540" loading="lazy"></picture>
@@ -152,26 +157,43 @@ footer{padding:56px 0 64px;text-align:center;color:var(--muted);font-size:16px}
 
 <script>
 (function(){
-  var demo=document.getElementById("demo"),win=document.getElementById("win"),cap=document.getElementById("cap");
-  // [label, left, top, width, height] in percent of the work area (92 percent of the height, the rest is the taskbar)
-  var zones=[
-    ["Top left quarter",0,0,50,50],["Top half",0,0,100,50],["Top right quarter",50,0,50,50],
-    ["Left half",0,0,50,100],["Full display",0,0,100,100],["Right half",50,0,50,100],
-    ["Bottom left quarter",0,50,50,50],["Bottom half",0,50,100,50],["Bottom right quarter",50,50,50,50]];
-  var WA=91, GAP=1.6;
+  var demo=document.getElementById("demo"),win=document.getElementById("win"),panel=document.getElementById("panel"),cap=document.getElementById("cap");
+  // [label, left, top, width, height] in percent of the work area (91 percent of the height, the rest is the taskbar)
+  var boxes=[
+    [["Top left quarter",0,0,50,50],["Top right quarter",50,0,50,50],["Bottom left quarter",0,50,50,50],["Bottom right quarter",50,50,50,50]],
+    [["Left half",0,0,50,100],["Right half",50,0,50,100]],
+    [["Top half",0,0,100,50],["Bottom half",0,50,100,50]]];
+  var WA=91, GAP=1.6, cur=["",20,18,50,56];
   function place(z){
+    cur=z;
     win.style.left=(z[1]+GAP)+"%";win.style.width=(z[3]-2*GAP)+"%";
     win.style.top=(z[2]*WA/100+GAP*1.4)+"%";win.style.height=(z[4]*WA/100-GAP*2.8)+"%";
+    attach();
   }
-  place(["",20,14,50,60]);
-  zones.forEach(function(z,i){
-    var b=document.createElement("button");b.type="button";b.className="zone";
-    b.style.left=(i%3)*33.333+"%";b.style.top=Math.floor(i/3)*30.3+"%";
-    b.setAttribute("aria-label",z[0]);
-    b.addEventListener("click",function(){place(z);cap.textContent="Dropped: "+z[0].toLowerCase()+"."});
-    demo.appendChild(b);
+  // The panel sits at the top edge of the window, centred on it, and stays inside the desktop.
+  function attach(){
+    var dw=demo.clientWidth,dh=demo.clientHeight,pw=panel.offsetWidth,ph=panel.offsetHeight;
+    var wl=(cur[1]+GAP)/100*dw,ww=(cur[3]-2*GAP)/100*dw,wt=(cur[2]*WA/100+GAP*1.4)/100*dh;
+    var x=Math.min(Math.max(wl+ww/2-pw/2,6),dw-pw-6),y=Math.min(Math.max(wt-6,6),dh-ph-6);
+    panel.style.left=x+"px";panel.style.top=y+"px";
+  }
+  function line(box,css){var s=document.createElement("i");s.style.cssText=css;box.appendChild(s)}
+  boxes.forEach(function(regions,bi){
+    var box=document.createElement("div");box.className="box";
+    if(bi==0){line(box,"left:50%;top:0;width:1.5px;height:100%");line(box,"left:0;top:50%;width:100%;height:1.5px")}
+    if(bi==1)line(box,"left:50%;top:0;width:1.5px;height:100%");
+    if(bi==2)line(box,"left:0;top:50%;width:100%;height:1.5px");
+    regions.forEach(function(z){
+      var b=document.createElement("button");b.type="button";b.className="rg";
+      b.style.left=z[1]+"%";b.style.top=z[2]+"%";b.style.width=z[3]+"%";b.style.height=z[4]+"%";
+      b.setAttribute("aria-label",z[0]);
+      b.addEventListener("click",function(){place(z);cap.textContent="Dropped: "+z[0].toLowerCase()+"."});
+      box.appendChild(b);
+    });
+    panel.appendChild(box);
   });
-  var copy=document.getElementById("copy");
+  place(cur);
+  window.addEventListener("resize",attach);  var copy=document.getElementById("copy");
   copy.addEventListener("click",function(){
     var t="cargo build --release";
     if(navigator.clipboard){navigator.clipboard.writeText(t).then(function(){copy.textContent="Copied"},function(){copy.textContent="Select it"})}
