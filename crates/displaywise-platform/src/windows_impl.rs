@@ -234,4 +234,21 @@ impl Platform for WindowsPlatform {
     fn open_screen_recorder(&self) -> Result<()> {
         crate::windows_actions::open_screen_recorder()
     }
+
+    fn set_cursor_clip(&self, rect: Option<PxRect>) -> Result<()> {
+        crate::windows_cursor::set_clip(rect)
+    }
+
+    fn cursor_clip(&self) -> Result<PxRect> {
+        crate::windows_cursor::clip()
+    }
+
+    fn virtual_desktop(&self) -> Result<PxRect> {
+        crate::windows_cursor::virtual_desktop()
+    }
+
+    fn show_cursor_highlight(&self, center: (i32, i32), display: PxRect, dpi: u32) -> Result<()> {
+        let _ = (center, display, dpi);
+        Err(PlatformError::Unsupported)
+    }
 }

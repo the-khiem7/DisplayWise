@@ -14,6 +14,7 @@ pub use projection::ProjectionMode;
 pub mod apps;
 pub mod capture;
 pub mod cmdline;
+pub mod cursor_lock;
 pub mod drag;
 pub mod geometry;
 pub mod hotkey;
@@ -22,6 +23,8 @@ pub mod projection;
 pub mod targets;
 
 #[cfg(windows)]
+pub mod cursor_host;
+#[cfg(windows)]
 pub mod overlay;
 #[cfg(windows)]
 pub mod panel_host;
@@ -29,6 +32,8 @@ pub mod panel_host;
 mod windows_actions;
 #[cfg(windows)]
 mod windows_apps;
+#[cfg(windows)]
+pub mod windows_cursor;
 #[cfg(windows)]
 mod windows_drag;
 #[cfg(windows)]
@@ -139,6 +144,29 @@ pub trait Platform: Send + Sync {
     fn screenshot(&self, area: PxRect, dir: &Path) -> Result<std::path::PathBuf>;
     /// Opens the operating system screen recording tool. It cannot be stopped from here.
     fn open_screen_recorder(&self) -> Result<()>;
+    /// Holds the cursor inside the rectangle (physical pixels), or removes the hold with None.
+    /// The hold is system wide and belongs to this process; it ends with it.
+    fn set_cursor_clip(&self, _rect: Option<PxRect>) -> Result<()> {
+        Err(PlatformError::Unsupported)
+    }
+    /// The rectangle the cursor is held in. With no hold this is the whole virtual desktop.
+    fn cursor_clip(&self) -> Result<PxRect> {
+        Err(PlatformError::Unsupported)
+    }
+    /// The bounding rectangle of all displays.
+    fn virtual_desktop(&self) -> Result<PxRect> {
+        Err(PlatformError::Unsupported)
+    }
+    /// Starts the highlight ring around the center point on the given display (with its DPI).
+    /// Returns at once; the ring removes itself after about 600 ms.
+    fn show_cursor_highlight(
+        &self,
+        _center: (i32, i32),
+        _display: PxRect,
+        _dpi: u32,
+    ) -> Result<()> {
+        Err(PlatformError::Unsupported)
+    }
 }
 
 /// Returns the implementation for the operating system this build targets.
