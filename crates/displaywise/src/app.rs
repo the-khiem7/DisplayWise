@@ -8,6 +8,7 @@ use crate::panel::{other_hotkeys, PanelHandle, PanelSettings};
 use crate::switcher::SwitcherHandle;
 use crate::visibility::{Action, WindowVisibility};
 use displaywise_platform::shake;
+use displaywise_platform::shell_open::open_multitasking_settings;
 use displaywise_platform::Platform;
 use eframe::egui;
 use std::collections::HashMap;
@@ -109,6 +110,8 @@ pub struct DisplayWiseApp {
     config: Config,
     autostart: bool,
     status: String,
+    /// Result of the last try to open the Windows multitasking settings.
+    snap_status: String,
     switcher: SwitcherHandle,
     groups_panel: GroupsPanel,
     panel: PanelHandle,
@@ -234,6 +237,7 @@ impl DisplayWiseApp {
             config,
             autostart,
             status,
+            snap_status: String::new(),
             switcher,
             groups_panel,
             panel,
@@ -481,6 +485,17 @@ impl DisplayWiseApp {
             )
             .small(),
         );
+        ui.label(egui::RichText::new(crate::snap_note::SNAP_NOTE).small());
+        if ui.button(crate::snap_note::OPEN_BUTTON).clicked() {
+            self.snap_status =
+                match open_multitasking_settings(&displaywise_platform::shell_open::ShellOpener) {
+                    Ok(()) => String::new(),
+                    Err(e) => format!("Could not open the Windows settings: {e}"),
+                };
+        }
+        if !self.snap_status.is_empty() {
+            ui.colored_label(egui::Color32::LIGHT_RED, &self.snap_status);
+        }
         if self.config.switcher != before {
             self.switcher.apply(self.config.switcher.settings());
             self.save_config();

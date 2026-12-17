@@ -6,6 +6,7 @@ mod cursor;
 mod groups;
 mod groups_ui;
 mod panel;
+mod snap_note;
 mod switcher;
 mod visibility;
 

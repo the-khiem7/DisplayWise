@@ -23,6 +23,7 @@ pub mod panel_render;
 pub mod projection;
 pub mod raster;
 pub mod shake;
+pub mod shell_open;
 pub mod switcher_panel;
 
 #[cfg(windows)]
