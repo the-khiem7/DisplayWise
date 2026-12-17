@@ -143,6 +143,7 @@ A hotkey must differ from the others. If Windows refuses a combination because a
 - The real `Show desktop`, display mode and screen recorder actions were faked in tests because they act on other programs. The real hotkey presses and the real Windows lock screen were not exercised.
 - Windows of programs that run as administrator are not seen by a normal run of DisplayWise and cannot be saved in a group. Packaged apps shown through the application frame host cannot be saved either.
 - The lock is system wide. Another program that sets its own cursor clip replaces it, and a full screen program may override it while it runs.
+- Windows 11 can show its own snap layouts bar at the top of the screen as soon as you start to drag a window, even when the window is far from the top edge. That is a Windows feature, so while it is on, both panels show during a drag. DisplayWise leaves that setting alone and never changes it. To turn the Windows bar off, open Settings > System > Multitasking > Snap windows and switch off "Show snap layouts when I drag a window to the top of my screen". The settings window has a button that opens that page.
 - Software that ships with some devices can show its own helper windows during a drag and act on the same drop.
 - `Record screen` only opens the system recording tool. You start and stop the recording there.
 
