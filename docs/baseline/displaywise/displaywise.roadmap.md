@@ -134,19 +134,20 @@ Execution: phases run in order and every step ends with its own commit. Nothing 
 - Depends on: Phase 2, Phase 3, Phase 4, Phase 5, Phase 6
 - Work: release build, installer or portable zip, changelog, leak check that no other vendor or product is named anywhere (DW-D6).
 - Acceptance: approval recorded; publish only on an explicit go.
-- Status: ready for publish decision. Version `0.1.0-rc.1` is committed, the changelog has its section, the portable zip and its SHA-256 are built in `dist/` (kept out of git). Nothing is pushed, tagged or published.
+- Status: ready for publish decision. Version `0.1.0-rc.2` is committed, the changelog has its section, the portable zip and its SHA-256 are built in `dist/` (kept out of git). Nothing is pushed, tagged or published.
 
-### Release notes: 0.1.0-rc.1
+### Release notes: 0.1.0-rc.2
 
-- Package: `dist/DisplayWise-0.1.0-rc.1-windows-x64.zip`, 6688469 bytes, SHA-256 `986503359671bf9894b68875dd0c6a6a7037bfe644fbc32f2a56b402268a47df`, with `DisplayWise/displaywise.exe`, `README.md`, `LICENSE`, `CHANGELOG.md` and `RUN.txt`. The hash is also in `dist/DisplayWise-0.1.0-rc.1-windows-x64.zip.sha256`.
+- Package: `dist/DisplayWise-0.1.0-rc.2-windows-x64.zip`, 6706289 bytes, SHA-256 `e09bac9d29ad77dcb04a4cc5a21cb1f2f5cd988219eb811016041662871a88a6`, with `DisplayWise/displaywise.exe`, `README.md`, `LICENSE`, `CHANGELOG.md` and `RUN.txt`. The hash is also in `dist/DisplayWise-0.1.0-rc.2-windows-x64.zip.sha256`. The rc.1 files stay in `dist/` and are superseded.
 - Build: `cargo build --release -p displaywise` with the shared `target` and the path prefixes remapped through `RUSTFLAGS` for that one command. A scan of the executable bytes (ASCII and UTF-16) found none of the user name, machine name, home path, repository path or a user-prefixed cargo or registry path.
-- Gates: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings` and `cargo test --workspace` pass (97 and 113 tests, 26 end-to-end tests ignored by default).
-- Smoke test of the unpacked executable: the process starts, creates its tray window (class `tray_icon_app`), the settings window shows at start and hides when closed, the tray `Settings` command shows it again, the tray `Quick panel` command opens and closes the panel, and the tray `Quit` command ends the process. The user configuration file was not changed and no file was created; autostart was not turned on.
+- Gates: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings` and `cargo test --workspace` pass (101 and 113 tests, 26 end-to-end tests ignored by default).
+- Smoke test of the unpacked executable: the process starts, creates its tray window (class `tray_icon_app`), no window of the process is on screen at start (the settings window exists but sits far off screen), the tray `Settings` command shows it centred, closing it hides it, the tray `Settings` command shows it again, the tray `Quick panel` command opens and closes the panel, and the tray `Quit` command ends the process. The user configuration file was not changed and no file was created; autostart was not turned on.
 
 Verified:
 
 - One display (Windows 11 build 10.0.22631, 1920x1080 at 114 percent): window switcher drag and drop on all 9 targets, groups of three windows placed within 1 px, the quick panel with the real mouse, microphone mute and unmute, a real screenshot file, the cursor lock against the real clip, the shake ring. Details are in the phase notes above and in `docs/spikes/`.
 - The packaged executable starts, shows its tray window, and quits through its own tray command.
+- The executable carries the icon (16, 24, 32, 48 and 256 px) and version information (product DisplayWise, file version 0.1.0.2, product version 0.1.0-rc.2, licence string), read back from its resource table.
 
 Not verified:
 
@@ -157,14 +158,18 @@ Not verified:
 - The real Windows lock screen and a real display configuration change (only injected inputs).
 - Windows of elevated programs, and packaged apps hosted by the application frame host.
 - The tray icon on a real taskbar, and the tray menu opened by hand (the smoke test sent the menu commands to the tray window).
-- The executable has no icon and no version resource (adding either needs a resource compiler or a new crate; left out).
-- At start the settings window shows although the viewport asks for it hidden; the app is usable and the window hides when closed. Decide whether to fix before a final release.
+- The window is shown for a moment at its off-screen position during the first frame; it cannot be seen. The tray icon on a real taskbar and the icon in file listings were not looked at; the resource table was read (5 icon sizes) instead.
+
+Changes since rc.1 (technical notes):
+
+- Settings window at start: eframe shows the root window itself after the first painted frame (`post_rendering` calls `set_visible(true)`), which overrides `with_visible(false)`. The first frame now sends the hide command (`displaywise::visibility::WindowVisibility`, covered by unit tests) and the window is created far off screen (-32000) so that the single frame before the hide cannot be seen. The first show from the tray centres it on the screen; later shows keep its position. Closing the window hides it.
+- Icon and version information: `crates/displaywise/build.rs` uses the build dependency `winresource` (one new crate, MIT) with the resource compiler of the installed SDK. The icon `assets/displaywise.ico` is built from the mark by `assets/source/make_icon.py` (Pillow).
 
 Publish later (steps only, none executed):
 
-1. Decide the date and confirm the version `0.1.0-rc.1` (or move to `0.1.0`).
+1. Decide the date and confirm the version `0.1.0-rc.2` (or move to `0.1.0`).
 2. Create a remote repository and push the branch.
-3. Tag the release commit, for example `v0.1.0-rc.1`.
+3. Tag the release commit, for example `v0.1.0-rc.2`.
 4. Create a release for the tag, mark it as a pre-release, attach the zip and the `.sha256` file, and paste the changelog section.
 5. Check the downloaded zip against the hash.
 ## Backlog (v0.2)
