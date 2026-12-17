@@ -983,28 +983,76 @@ impl Rig {
         }
     }
 
-    /// Screen point of the middle of a region cell, from the panel window
-    /// rectangle the system reports and the logical sizes of the layout.
-    fn cell_point(&self, surface: PxRect, dpi: u32, r: &Reg) -> (i32, i32) {
-        let px = |v: f32| displaywise_platform::geometry::logical_to_physical(v, dpi);
+    fn px(dpi: u32, v: f32) -> i32 {
+        displaywise_platform::geometry::logical_to_physical(v, dpi)
+    }
+
+    /// The two cards of the panel, from the panel window rectangle the system
+    /// reports and the logical sizes of the layout: (bounds, display card, layout card).
+    fn cards(&self, surface: PxRect, dpi: u32) -> (PxRect, PxRect, PxRect) {
+        let px = |v: f32| Self::px(dpi, v);
         let m = shadow_margin(dpi);
-        let card_left = surface.left + m;
-        let card_top = surface.bottom - m - px(model::LAYOUT_PAD_Y * 2.0 + model::BOX_H);
+        let bounds = PxRect {
+            left: surface.left + m,
+            top: surface.top + m,
+            right: surface.right - m,
+            bottom: surface.bottom - m,
+        };
+        let n = self.displays.len() as i32;
+        let cx = (bounds.left + bounds.right) / 2;
+        let dw = n * px(model::BUTTON_W) + (n - 1) * px(model::GAP) + 2 * px(model::DISPLAY_PAD);
+        let dh = px(model::BUTTON_H) + 2 * px(model::DISPLAY_PAD);
+        let lw = 3 * px(model::BOX_W) + 2 * px(model::GAP) + 2 * px(model::LAYOUT_PAD_X);
+        let lh = px(model::BOX_H) + 2 * px(model::LAYOUT_PAD_Y);
+        let display = PxRect::from_size(cx - dw / 2, bounds.top, dw as u32, dh as u32);
+        let layout = PxRect::from_size(cx - lw / 2, bounds.bottom - lh, lw as u32, lh as u32);
+        (bounds, display, layout)
+    }
+
+    /// Screen point of the middle of a region cell.
+    fn cell_point(&self, surface: PxRect, dpi: u32, r: &Reg) -> (i32, i32) {
+        let px = |v: f32| Self::px(dpi, v);
+        let (_, _, layout) = self.cards(surface, dpi);
         let box_left =
-            card_left + px(model::LAYOUT_PAD_X) + r.boxed * (px(model::BOX_W) + px(model::GAP));
-        let box_top = card_top + px(model::LAYOUT_PAD_Y);
+            layout.left + px(model::LAYOUT_PAD_X) + r.boxed * (px(model::BOX_W) + px(model::GAP));
+        let box_top = layout.top + px(model::LAYOUT_PAD_Y);
         (
             box_left + px(model::BOX_W) * r.at.0 / 4,
             box_top + px(model::BOX_H) * r.at.1 / 4,
         )
     }
 
-    /// Starts a drag of a new window: press on the title bar, move a little so
-    /// the move is real, wait until the panel is up and the window stands still.
-    fn begin(&self, label: &str, kind: Kind, d: usize, maximized: bool) -> Option<Drag> {
+    /// Screen point of the middle of a display button.
+    fn button_point(&self, surface: PxRect, dpi: u32, i: usize) -> (i32, i32) {
+        let px = |v: f32| Self::px(dpi, v);
+        let (_, display, _) = self.cards(surface, dpi);
+        (
+            display.left
+                + px(model::DISPLAY_PAD)
+                + i as i32 * (px(model::BUTTON_W) + px(model::GAP))
+                + px(model::BUTTON_W) / 2,
+            display.top + px(model::DISPLAY_PAD) + px(model::BUTTON_H) / 2,
+        )
+    }
+
+    /// Expected preview rectangle: the target inset by 12 points.
+    fn inset(r: PxRect, dpi: u32) -> PxRect {
+        let d = Self::px(dpi, model::PREVIEW_INSET);
+        PxRect {
+            left: r.left + d,
+            top: r.top + d,
+            right: r.right - d,
+            bottom: r.bottom - d,
+        }
+    }
+
+    /// Starts a drag of a new window: press on the title bar and move one pixel
+    /// every 45 ms until the panel is up; records how far the window had moved
+    /// and where the cursor was when it appeared.
+    fn begin_at(&self, label: &str, kind: Kind, area: PxRect, maximized: bool) -> Option<Drag> {
         arm();
         self.refresh_hazards();
-        let win = Win::open(kind, self.start_rect(d));
+        let win = Win::open(kind, area);
         thread::sleep(Duration::from_millis(250));
         self.activate(&win);
         if maximized {
@@ -1022,41 +1070,79 @@ impl Rig {
         thread::sleep(Duration::from_millis(60));
         self.press_grab(&win);
         thread::sleep(Duration::from_millis(60));
-        let c0 = cursor();
-        self.path((c0.0 + 6, c0.1 + 2), 3, || {});
-        if !wait_until(600, || {
-            win.visible() != start_frame || win.zoomed() != was_zoomed
-        }) {
-            self.release();
-            self.record(
-                label,
-                false,
-                format!(
-                    "the window did not follow the cursor (grab {},{})",
-                    grab.0, grab.1
-                ),
-            );
-            self.need_fg.set(false);
-            return None;
-        }
-        // A maximized window is restored by the first move; the panel waits for the
-        // next move, so keep moving in tiny steps until it is up.
-        let mut up = wait_until(250, || panel_windows().len() == 1);
-        let mut nudge = 0;
-        while !up && nudge < 20 {
+        let mut up = false;
+        let mut moved = None;
+        let mut at = cursor();
+        // A maximized window is restored by the first move and then needs 4 px more.
+        for _ in 0..40 {
             let c = cursor();
-            self.path((c.0 + 2, c.1 + 1), 2, || {});
-            up = wait_until(120, || panel_windows().len() == 1);
-            nudge += 1;
+            self.path((c.0 + 1, c.1), 1, || {});
+            if wait_until(45, || panel_windows().len() == 1) {
+                up = true;
+                at = cursor();
+                let f = win.visible();
+                if !was_zoomed {
+                    let (dx, dy) = (f.left - start_frame.left, f.top - start_frame.top);
+                    moved = Some(((dx * dx + dy * dy) as f64).sqrt());
+                }
+                break;
+            }
         }
-        // Let the window settle so its frame is the one the panel was built on, give or take the nudges.
         thread::sleep(Duration::from_millis(150));
         Some(Drag {
             win,
             start_frame,
             was_zoomed,
             up,
+            at,
+            moved,
         })
+    }
+
+    fn begin(&self, label: &str, kind: Kind, d: usize, maximized: bool) -> Option<Drag> {
+        let area = self.start_rect(d);
+        self.begin_at(label, kind, area, maximized)
+    }
+
+    /// Placement of the panel relative to the cursor where it appeared:
+    /// (below by 48 points or flipped above by 24, centred or clamped, 16 points from every edge).
+    fn placement(&self, drag: &Drag, d: usize) -> (bool, String) {
+        let dpi = self.display_of(d).dpi;
+        let work = self.work_of(d);
+        let Some((_, surface)) = panel_windows().first().copied() else {
+            return (false, "no panel".into());
+        };
+        let (b, _, _) = self.cards(surface, dpi);
+        let m = Self::px(dpi, model::EDGE_MARGIN);
+        let below = b.top - drag.at.1;
+        let above = drag.at.1 - b.bottom;
+        let want_below = Self::px(dpi, model::BELOW_CURSOR);
+        let want_above = Self::px(dpi, model::ABOVE_CURSOR);
+        let clamped_v = b.top == work.top + m || b.bottom == work.bottom - m;
+        let vertical =
+            (below - want_below).abs() <= 2 || (above - want_above).abs() <= 2 || clamped_v;
+        let dx = (b.left + b.right) / 2 - drag.at.0;
+        let clamped_h = b.left == work.left + m || b.right == work.right - m;
+        let horizontal = dx.abs() <= 2 || clamped_h;
+        let margins = b.left - work.left >= m
+            && b.top - work.top >= m
+            && work.right - b.right >= m
+            && work.bottom - b.bottom >= m;
+        let threshold = drag.moved.is_none_or(|v| (4.0..=6.5).contains(&v));
+        (
+            vertical && horizontal && margins && threshold,
+            format!(
+                "cursor at appearance {},{} | panel {} | top minus cursor {below} (want {want_below}) or cursor minus bottom {above} (want {want_above}) | centre minus cursor x {dx} | 16-point margins {margins} | window moved {} px before it appeared",
+                drag.at.0,
+                drag.at.1,
+                rect_str(b),
+                drag.moved.map_or("n/a (maximized)".to_owned(), |v| format!("{v:.1}"))
+            ),
+        )
+    }
+
+    fn preview_windows() -> Vec<(HWND, PxRect)> {
+        titled("DisplayWise preview")
     }
 
     /// Drag a window onto one region of the layout row and drop it there.
@@ -1079,47 +1165,28 @@ impl Rig {
         let dpi = self.display_of(d).dpi;
         let target = Self::expected(work, r);
         let theme = self.theme();
-        let panels = panel_windows();
-        let surface = panels.first().map(|(_, r)| *r).unwrap_or(work);
+        let (placed_ok, placement) = self.placement(&drag, d);
+        let surface = panel_windows().first().map(|(_, r)| *r).unwrap_or(work);
         let badges = badge_windows().len();
-        // The panel sits at the top edge of the window and is centred on it.
-        let m = shadow_margin(dpi);
-        let card_top = surface.top + m;
-        let card_left = surface.left + m;
-        let card_right = surface.right - m;
-        let frame_now = win.visible();
-        let want_top = (frame_now.top
-            - displaywise_platform::geometry::logical_to_physical(model::OVERLAP, dpi))
-        .max(
-            work.top + displaywise_platform::geometry::logical_to_physical(model::TOP_MARGIN, dpi),
-        );
-        // The panel is built on the first frame that showed a move; the window may have moved a few pixels since.
-        let tolerance = if maximized { 40 } else { 8 };
-        let anchored = (card_top - want_top).abs() <= tolerance;
-        let centred = ((card_left + card_right) / 2 - (frame_now.left + frame_now.right) / 2).abs()
-            <= tolerance
-            || card_left == work.left
-            || card_right == work.right;
-        let inside = card_left >= work.left && card_right <= work.right && card_top >= work.top;
         // No focus taken: the foreground window is still the dragged one.
         // SAFETY: a read.
         let fg_ok = unsafe { GetForegroundWindow() } == win.h();
         let point = self.cell_point(surface, dpi, r);
-        let mut hot_before = None;
         self.path(point, 40, || {});
         let hot = wait_until(900, || {
             close_to(screen_rgb(point.0, point.1), theme.accent, 36)
         });
-        // The other cells stay idle: probe a cell of another box.
+        let want_preview = Self::inset(target, dpi);
+        let preview_ok = wait_until(900, || {
+            Self::preview_windows()
+                .iter()
+                .any(|(_, p)| near(*p, want_preview, 1))
+        });
+        let previews = Self::preview_windows();
         let other = &REGS[(REGS.iter().position(|x| x.name == r.name).unwrap() + 3) % 8];
         let other_point = self.cell_point(surface, dpi, other);
-        if other.boxed != r.boxed {
-            hot_before = Some(!close_to(
-                screen_rgb(other_point.0, other_point.1),
-                theme.accent,
-                36,
-            ));
-        }
+        let other_idle = other.boxed == r.boxed
+            || !close_to(screen_rgb(other_point.0, other_point.1), theme.accent, 36);
         thread::sleep(Duration::from_millis(100));
         let before_release = win.visible();
         let foreign_under = !owned(window_at(point.0, point.1));
@@ -1130,13 +1197,12 @@ impl Rig {
         let clicks = self.click_through(win);
         let still_zoomed = win.zoomed();
         let ok = drag.up
-            && badges == 0
-            && anchored
-            && centred
-            && inside
+            && badges == self.displays.len()
+            && placed_ok
             && fg_ok
             && hot
-            && hot_before.unwrap_or(true)
+            && other_idle
+            && preview_ok
             && placed
             && idle_ok
             && clicks
@@ -1145,10 +1211,12 @@ impl Rig {
             &label,
             ok,
             format!(
-                "start {}{} | panel up {} badges {badges} anchored {anchored} centred {centred} inside {inside} foreground kept {fg_ok} | cell hot {hot} other idle {hot_before:?} | before release {} expected {} got {} placed {placed} zoomed {still_zoomed} foreign window under the drop point {foreign_under} | {idle_detail} | click reaches window {clicks}",
+                "start {}{} | panel up {} badges {badges} | {placement} | foreground kept {fg_ok} | cell hot {hot} other idle {other_idle} | preview {} expected {} ok {preview_ok} | before release {} expected {} got {} placed {placed} zoomed {still_zoomed} foreign window under the drop point {foreign_under} | {idle_detail} | click reaches window {clicks}",
                 rect_str(drag.start_frame),
                 if drag.was_zoomed { " (maximized)" } else { "" },
                 drag.up,
+                previews.iter().map(|(_, p)| rect_str(*p)).collect::<Vec<_>>().join(", "),
+                rect_str(want_preview),
                 rect_str(before_release),
                 rect_str(target),
                 rect_str(after),
@@ -1157,6 +1225,74 @@ impl Rig {
         self.need_fg.set(false);
     }
 
+    /// Hover the display button: the whole work area is previewed; the drop
+    /// maximizes the window on that display.
+    fn button_case(&self, d: usize) {
+        let label = format!("display button drop maximizes display {d}");
+        let Some(drag) = self.begin(&label, Kind::Normal, d, false) else {
+            return;
+        };
+        let win = &drag.win;
+        let work = self.work_of(d);
+        let dpi = self.display_of(d).dpi;
+        let surface = panel_windows().first().map(|(_, r)| *r).unwrap_or(work);
+        let point = self.button_point(surface, dpi, d);
+        self.path(point, 40, || {});
+        let want_preview = Self::inset(work, dpi);
+        let preview_ok = wait_until(900, || {
+            Self::preview_windows()
+                .iter()
+                .any(|(_, p)| near(*p, want_preview, 1))
+        });
+        let previews = Self::preview_windows();
+        self.release();
+        let zoomed = wait_until(2500, || win.zoomed());
+        thread::sleep(Duration::from_millis(300));
+        let after = win.visible();
+        let fills = near(after, work, 1);
+        let (idle_ok, idle_detail) = self.idle_clean();
+        let clicks = self.click_through(win);
+        self.record(
+            &label,
+            drag.up && preview_ok && zoomed && fills && idle_ok && clicks,
+            format!(
+                "preview {} expected {} ok {preview_ok} | after drop {} zoomed {zoomed} equals the work area {} {fills} | {idle_detail} | click reaches window {clicks}",
+                previews.iter().map(|(_, p)| rect_str(*p)).collect::<Vec<_>>().join(", "),
+                rect_str(want_preview),
+                rect_str(after),
+                rect_str(work)
+            ),
+        );
+        self.need_fg.set(false);
+    }
+
+    /// A window near the bottom: the panel flips above the cursor.
+    fn bottom_case(&self, d: usize) {
+        let label = format!("panel flips above the cursor near the bottom display {d}");
+        let work = self.work_of(d);
+        let area = PxRect::from_size(
+            work.left + 300,
+            work.bottom - 260,
+            560.min(work.width() as u32 - 400),
+            240,
+        );
+        let Some(drag) = self.begin_at(&label, Kind::Normal, area, false) else {
+            return;
+        };
+        let dpi = self.display_of(d).dpi;
+        let (placed_ok, placement) = self.placement(&drag, d);
+        let surface = panel_windows().first().map(|(_, r)| *r).unwrap_or(work);
+        let (b, _, _) = self.cards(surface, dpi);
+        let flipped = b.bottom < drag.at.1;
+        self.release();
+        let (idle_ok, idle_detail) = self.idle_clean();
+        self.record(
+            &label,
+            drag.up && placed_ok && flipped && idle_ok,
+            format!("{placement} | above the cursor {flipped} | {idle_detail}"),
+        );
+        self.need_fg.set(false);
+    }
     /// A drop away from the panel leaves the window where it was dropped.
     fn outside_case(&self, d: usize) {
         let label = format!("drop outside the panel display {d}");
@@ -1169,7 +1305,7 @@ impl Rig {
         // Away from the panel (which stays in place) and from the work area edges.
         let to = (
             (c.0 - 260).max(work.left + 40),
-            (c.1 + 140).min(work.bottom - 60),
+            (c.1 - 120).max(work.top + 40),
         );
         self.path(to, 30, || {});
         thread::sleep(Duration::from_millis(150));
@@ -1177,6 +1313,7 @@ impl Rig {
             let m = shadow_margin(self.display_of(d).dpi);
             r.left + m <= to.0 && to.0 < r.right - m && r.top + m <= to.1 && to.1 < r.bottom - m
         });
+        let no_preview = Self::preview_windows().is_empty();
         let before = win.visible();
         self.release();
         thread::sleep(Duration::from_millis(700));
@@ -1186,9 +1323,9 @@ impl Rig {
         let clicks = self.click_through(win);
         self.record(
             &label,
-            drag.up && !panel_here && stayed && idle_ok && clicks,
+            drag.up && !panel_here && no_preview && stayed && idle_ok && clicks,
             format!(
-                "panel up {} | cursor on the panel {panel_here} | before release {} after {} stayed {stayed} | {idle_detail} | click reaches window {clicks}",
+                "panel up {} | cursor on the panel {panel_here} | no preview {no_preview} | before release {} after {} stayed {stayed} | {idle_detail} | click reaches window {clicks}",
                 drag.up,
                 rect_str(before),
                 rect_str(after)
@@ -1375,20 +1512,7 @@ impl Rig {
         let theme = self.theme();
         let panels = panel_windows();
         let surface = panels.first().map(|(_, r)| *r).unwrap_or_default_rect();
-        let m = shadow_margin(dpi);
-        let px = |v: f32| displaywise_platform::geometry::logical_to_physical(v, dpi);
-        let n = self.displays.len() as i32;
-        let card_w =
-            px(model::DISPLAY_PAD) * 2 + n * px(model::BUTTON_W) + (n - 1) * px(model::GAP);
-        let cx = (surface.left + surface.right) / 2;
-        let card_left = cx - card_w / 2;
-        let card_top = surface.top + m;
-        // Buttons are in the order of the display numbers, which is the order of the list here.
-        let bx = card_left
-            + px(model::DISPLAY_PAD)
-            + to as i32 * (px(model::BUTTON_W) + px(model::GAP))
-            + px(model::BUTTON_W) / 2;
-        let by = card_top + px(model::DISPLAY_PAD) + px(model::BUTTON_H) / 2;
+        let (bx, by) = self.button_point(surface, dpi, to);
         self.path((bx, by), 40, || {});
         let badges = badge_windows();
         let lit = wait_until(900, || {
@@ -1465,6 +1589,10 @@ struct Drag {
     start_frame: PxRect,
     was_zoomed: bool,
     up: bool,
+    /// Cursor when the panel appeared.
+    at: (i32, i32),
+    /// Distance the window had moved when the panel appeared (not for a maximized start).
+    moved: Option<f64>,
 }
 
 /// One of the eight regions: where its cell is inside the layout row and what
@@ -1633,6 +1761,17 @@ fn e2e_resize_and_click() {
     rig.finish();
 }
 
+#[test]
+#[ignore = "drives the real desktop with simulated mouse input"]
+fn e2e_display_button_and_bottom_flip() {
+    let rig = Rig::new();
+    for d in 0..rig.displays.len() {
+        rig.button_case(d);
+        rig.bottom_case(d);
+    }
+    rig.finish();
+}
+
 /// Needs two displays; skipped with a note on a machine with one.
 #[test]
 #[ignore = "drives the real desktop with simulated mouse input"]
@@ -1697,6 +1836,7 @@ fn e2e_badge_and_panel_draw_on_the_display() {
     drop(s);
     let g = model::panel_geometry(
         &[area],
+        (d.work.left + 600, d.work.top + 300),
         PxRect::from_size(d.work.left + 300, d.work.top + 300, 600, 400),
     )
     .unwrap();
@@ -1731,6 +1871,48 @@ fn e2e_badge_and_panel_draw_on_the_display() {
         format!("hot {hot:?} idle {idle:?}"),
     );
     drop(p);
+    // A preview over a test window lets a click through to the window.
+    {
+        use displaywise_platform::overlay::draw_preview;
+        arm();
+        rig.refresh_hazards();
+        let win = Win::open(Kind::Normal, rig.start_rect(0));
+        thread::sleep(Duration::from_millis(250));
+        rig.activate(&win);
+        let frame = win.visible();
+        let rect = PxRect::from_size(
+            frame.left + 40,
+            frame.top + 60,
+            (frame.width() - 80) as u32,
+            (frame.height() - 100) as u32,
+        );
+        let pv = Surface::new("DisplayWise preview").expect("surface");
+        draw_preview(&pv, rect, d.dpi, &theme).expect("draw");
+        pv.show();
+        pump_messages();
+        thread::sleep(Duration::from_millis(250));
+        let (cx, cy) = center(rect);
+        let tinted = !close_to(
+            screen_rgb(cx, cy),
+            displaywise_platform::raster::Color::rgb(255, 255, 255),
+            3,
+        );
+        // SAFETY: a read.
+        let fg_ok = unsafe { GetForegroundWindow() } == win.h();
+        let under_is_window = window_at(cx, cy) == win.h();
+        let clicks = rig.click_through(&win);
+        drop(pv);
+        rig.record(
+            "preview is click-through and takes no focus",
+            tinted && fg_ok && under_is_window && clicks,
+            format!(
+                "preview {} tinted {tinted} | window under the preview centre is the test window {under_is_window} | foreground kept {fg_ok} | click reaches window {clicks}",
+                rect_str(rect)
+            ),
+        );
+        rig.need_fg.set(false);
+        disarm();
+    }
     let (idle_ok, detail) = rig.idle_clean();
     rig.record("surfaces removed", idle_ok, detail);
     rig.finish();
