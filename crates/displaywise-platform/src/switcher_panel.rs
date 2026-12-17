@@ -35,6 +35,8 @@ pub const STEM_H: f32 = 8.0;
 pub const STEM_W: f32 = 4.0;
 /// How far the layout card reaches below the top edge of the window.
 pub const OVERLAP: f32 = 6.0;
+/// Smallest distance between the top of the panel and the top of the work area.
+pub const TOP_MARGIN: f32 = 16.0;
 /// Distance of a number badge from the lower left corner of its work area.
 pub const BADGE_MARGIN: f32 = 16.0;
 /// Width of a number badge.
@@ -261,11 +263,12 @@ pub fn panel_geometry(areas: &[DisplayArea], window: PxRect) -> Option<PanelGeom
     if bounds.left + dx < work.left {
         dx = work.left - bounds.left;
     }
-    // Vertical: push down when there is no room above; pull up only if the
-    // panel would leave the bottom and still fit.
+    // Vertical: push down when there is no room above, keeping a margin to the top of the work area;
+    // pull up only if the panel would leave the bottom and still fit.
+    let min_top = work.top + px(TOP_MARGIN, dpi);
     let mut dy = 0;
-    if bounds.top < work.top {
-        dy = work.top - bounds.top;
+    if bounds.top < min_top {
+        dy = min_top - bounds.top;
     }
     if bounds.bottom + dy > work.bottom {
         dy = (work.bottom - bounds.bottom).max(work.top - bounds.top);
@@ -557,13 +560,68 @@ mod tests {
     fn no_room_above_pushes_the_whole_panel_down() {
         let w = win(600, 0, 700, 500);
         let g = panel_geometry(&side_by_side(), w).unwrap();
-        assert_eq!(g.bounds.top, 0);
+        assert_eq!(g.bounds.top, 16);
         let dc = g.display_card.unwrap();
-        assert_eq!(dc.top, 0);
+        assert_eq!(dc.top, 16);
         // Spacing between the cards is unchanged.
         assert_eq!(g.layout_card.top - dc.bottom, 8);
     }
 
+    #[test]
+    fn top_margin_is_16_points_scaled_by_the_display() {
+        // 100 percent: the panel starts 16 px below the top of the work area.
+        let a = one();
+        let g = panel_geometry(&a, win(600, 0, 700, 500)).unwrap();
+        assert_eq!(g.bounds.top - a[0].work.top, 16);
+        // 150 percent: 24 px.
+        let mut b = one();
+        b[0].dpi = 144;
+        let g = panel_geometry(&b, win(600, 0, 700, 500)).unwrap();
+        assert_eq!(g.bounds.top - b[0].work.top, 24);
+        // 125 percent: 20 px.
+        let mut c = one();
+        c[0].dpi = 120;
+        let g = panel_geometry(&c, win(600, 0, 700, 500)).unwrap();
+        assert_eq!(g.bounds.top - c[0].work.top, 20);
+    }
+
+    #[test]
+    fn top_margin_applies_to_the_display_card_and_keeps_the_stack_together() {
+        for dpi in [96, 144] {
+            let mut a = side_by_side();
+            a[0].dpi = dpi;
+            let margin = if dpi == 96 { 16 } else { 24 };
+            let g = panel_geometry(&a, win(600, 10, 700, 500)).unwrap();
+            let dc = g.display_card.unwrap();
+            assert_eq!(dc.top - a[0].work.top, margin, "dpi {dpi}");
+            assert_eq!(g.bounds.top, dc.top);
+            // The gap between the cards is the same as without the push.
+            let free = panel_geometry(&a, win(600, 400, 700, 500)).unwrap();
+            assert_eq!(
+                g.layout_card.top - dc.bottom,
+                free.layout_card.top - free.display_card.unwrap().bottom
+            );
+        }
+    }
+
+    #[test]
+    fn a_window_with_room_above_is_not_moved_by_the_margin() {
+        let a = one();
+        // The layout card top would be at 20 (window top 26), which is below the margin.
+        let g = panel_geometry(&a, win(600, 26, 700, 500)).unwrap();
+        assert_eq!(g.layout_card.top, 20);
+        // Window top 18: the card would start at 12, so it moves down to 16.
+        let g = panel_geometry(&a, win(600, 18, 700, 500)).unwrap();
+        assert_eq!(g.layout_card.top, 16);
+    }
+
+    #[test]
+    fn the_margin_is_measured_from_a_work_area_that_does_not_start_at_zero() {
+        let mut a = one();
+        a[0].work = PxRect::from_size(0, 48, 1920, 1032);
+        let g = panel_geometry(&a, win(600, 48, 700, 500)).unwrap();
+        assert_eq!(g.bounds.top, 48 + 16);
+    }
     #[test]
     fn panel_shifts_inside_at_each_horizontal_edge() {
         let work = one()[0].work;
@@ -619,7 +677,7 @@ mod tests {
         // A window at the top of the display above the primary: pushed down inside it.
         let g = panel_geometry(&a, win(500, -1080, 700, 400)).unwrap();
         assert_eq!(g.holder, 2);
-        assert_eq!(g.bounds.top, -1080);
+        assert_eq!(g.bounds.top, -1080 + 16);
         assert!(inside(g.bounds, a[2].work));
     }
 
@@ -639,7 +697,7 @@ mod tests {
         let a = one();
         let max = a[0].work;
         let g = panel_geometry(&a, max).unwrap();
-        assert_eq!(g.bounds.top, max.top);
+        assert_eq!(g.bounds.top, max.top + 16);
         let cx = (max.left + max.right) / 2;
         let pc = (g.layout_card.left + g.layout_card.right) / 2;
         assert!((cx - pc).abs() <= 1);
