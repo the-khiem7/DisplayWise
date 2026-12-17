@@ -1,0 +1,77 @@
+/* DisplayWise illustration tokens and parts. Contract with `fd render`: .sheet > .item (zoom 2),
+   theming through html[data-theme="dark"], --cardline for the border of the finished image. */
+
+:root {
+  --paper: #f3f0e8;   /* drafting paper */
+  --screen: #e8e4d9;  /* inside a display */
+  --ink: #1a2024;     /* bezel and text */
+  --muted: #505b5a;
+  --tile: #17695f;    /* a placed window */
+  --tile-ink: #ffffff;
+  --ring: #d2381f;    /* the cursor and the ring: the one hot colour */
+  --faint: #c9c3b3;   /* grid hairlines */
+  --cardline: #cfc9ba;
+}
+html[data-theme="dark"] {
+  --paper: #11171a;
+  --screen: #1a2327;
+  --ink: #ece8df;
+  --muted: #a3afad;
+  --tile: #3db7a6;
+  --tile-ink: #0d1316;
+  --ring: #ff6b4a;
+  --faint: #34434a;
+  --cardline: #2c383c;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: #888; }
+.sheet { width: max-content; padding: 24px; display: flex; flex-direction: column; gap: 16px; }
+.item {
+  zoom: 2; position: relative; overflow: hidden;
+  font-family: "Bahnschrift", "Arial Narrow", sans-serif;
+  font-stretch: 85%;
+  color: var(--ink); background: var(--paper);
+}
+
+/* Layout drawing grid behind every picture: 40 px squares, hairline. */
+.item::before {
+  content: ""; position: absolute; inset: 0;
+  background-image:
+    linear-gradient(var(--faint) 1px, transparent 1px),
+    linear-gradient(90deg, var(--faint) 1px, transparent 1px);
+  background-size: 40px 40px; opacity: .35;
+}
+.item > * { position: relative; }
+
+.mono { font-family: "Consolas", "Inconsolata", monospace; font-stretch: 100%; }
+.plate {
+  position: absolute; left: 48px; top: 36px;
+  font-size: 17px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted);
+}
+.copy { position: absolute; left: 48px; top: 76px; width: 440px; }
+.copy h2 { margin: 0 0 14px; font-size: 40px; line-height: 1.02; font-weight: 700; letter-spacing: -.005em; }
+.copy p { margin: 0; font-size: 21px; line-height: 1.34; color: var(--muted); font-stretch: 90%; }
+.copy p b { color: var(--ink); font-weight: 600; }
+.draw { position: absolute; right: 36px; top: 0; }
+.draw svg { display: block; overflow: visible; }
+
+/* SVG parts */
+.bez { fill: var(--screen); stroke: var(--ink); stroke-width: 3; }
+.stand { fill: var(--ink); }
+.gridl { stroke: var(--faint); stroke-width: 1.5; fill: none; }
+.tile { fill: var(--tile); }
+.tile-ghost { fill: var(--tile); opacity: .22; }
+.tile-line { fill: none; stroke: var(--tile); stroke-width: 2.5; stroke-dasharray: 7 6; }
+.tile-text { fill: var(--tile-ink); font-size: 15px; letter-spacing: .08em; text-transform: uppercase; }
+.lbl { fill: var(--ink); font-size: 17px; letter-spacing: .1em; text-transform: uppercase; }
+.lbl-m { fill: var(--muted); font-size: 17px; letter-spacing: .1em; text-transform: uppercase; }
+.ringl { fill: none; stroke: var(--ring); stroke-width: 4; }
+.ringf { fill: var(--ring); }
+.cur { fill: var(--ink); stroke: var(--paper); stroke-width: 2; stroke-linejoin: round; }
+.arrow { fill: none; stroke: var(--ink); stroke-width: 3; }
+.arrowhead { fill: var(--ink); }
+.btn { fill: var(--paper); stroke: var(--ink); stroke-width: 2.5; }
+.btn-on { fill: var(--tile); stroke: var(--tile); stroke-width: 2.5; }
+.btn-t { fill: var(--ink); font-size: 17px; letter-spacing: .04em; }
+.btn-t-on { fill: var(--tile-ink); font-size: 17px; letter-spacing: .04em; }

@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>DisplayWise README pictures</title>
+<!-- Source of ../banner, ../banner-social, ../scene-*.webp and ../workflow.webp, each with a -dark pair. Render from the repository root with:
+     uvx --from playwright --with pillow python -I <frontdoor-core>/scripts/fd.py render assets/source/readme.html --root assets --out assets
+     (--root is assets, so the page is served as /source/readme.html and its stylesheet and script sit beside it.)
+     Signature note:
+     1 Concept: a desk of several displays, each cut by the 3x3 grid the switcher uses; windows snap into tiles, one ring finds the cursor.
+     2 Shape language: square bezels with a 3 px outline, flat tiles with one cut corner, hairline grid, a single curved form (the ring).
+     3 Typeface: a DIN-style condensed sans for words (system font, nothing loaded from a network), a monospace for keys and file names.
+     4 Palette logic: drafting paper or graphite ground, viridian for placed windows, one hot vermilion kept for the cursor and its ring.
+     5 Presentation: numbered plates on a layout grid, a title and two lines on the left, the drawing on the right.
+     6 Not: no gradient, no soft shadow card, no blue and purple, no stock icon set, no screenshot of a real desktop. -->
+<script src="shared.js"></script>
+<link rel="stylesheet" href="shared.css">
+</head>
+<body>
+<div class="sheet">
+
+<!-- Banner -->
+<div class="item" id="banner" style="width:1200px;height:420px">
+  <div style="position:absolute;left:56px;top:56px;width:540px">
+    <svg width="104" height="104" viewBox="0 0 64 64" style="display:block;margin-bottom:12px"><use href="#mark"/></svg>
+    <div style="font-size:84px;font-weight:700;line-height:1;letter-spacing:-.01em">DisplayWise</div>
+    <div style="font-size:23px;line-height:1.3;color:var(--muted);margin-top:18px;font-stretch:90%">A tray companion for people who work with more than one display.</div>
+  </div>
+  <div class="mono" style="position:absolute;left:56px;bottom:30px;font-size:17px;letter-spacing:.06em;color:var(--muted)">WINDOW SWITCHER &nbsp;/&nbsp; APP GROUPS &nbsp;/&nbsp; QUICK PANEL &nbsp;/&nbsp; CURSOR TOOLS</div>
+  <div class="draw" id="d-banner" style="right:32px"></div>
+</div>
+
+<!-- Social preview -->
+<div class="item" id="banner-social" data-social style="width:640px;height:320px">
+  <div style="position:absolute;left:44px;top:0;height:320px;display:flex;align-items:center">
+    <div style="font-size:76px;font-weight:700;letter-spacing:-.01em;line-height:1">DisplayWise</div>
+  </div>
+  <svg width="150" height="150" viewBox="0 0 64 64" style="position:absolute;right:44px;top:85px"><use href="#mark"/></svg>
+</div>
+
+<!-- Scene: window switcher -->
+<div class="item" id="scene-switcher" style="width:1200px;height:380px">
+  <div class="plate mono">Plate 01 / Window switcher</div>
+  <div class="copy"><h2>Drag, then drop on a tile</h2>
+    <p>While you drag a window, every display shows <b>full, half and quarter</b> tiles. Drop on one and the window is placed.</p></div>
+  <div class="draw" id="d-switcher"></div>
+</div>
+
+<!-- Scene: app groups -->
+<div class="item" id="scene-groups" style="width:1200px;height:380px">
+  <div class="plate mono">Plate 02 / App groups</div>
+  <div class="copy"><h2>One click, every app in place</h2>
+    <p>Save the open apps as a <b>named group</b> with their displays and positions. Launch the group and each window lands where it was saved.</p></div>
+  <div class="draw" id="d-groups"></div>
+</div>
+
+<!-- Scene: quick panel -->
+<div class="item" id="scene-panel" style="width:1200px;height:420px">
+  <div class="plate mono">Plate 03 / Quick panel</div>
+  <div class="copy"><h2>Everyday actions in one corner</h2>
+    <p>A small panel docks on the display you choose. Open it with a <b>hotkey</b> or from the tray. Press Esc or click outside to close.</p></div>
+  <div class="draw" id="d-panel"></div>
+</div>
+
+<!-- Scene: cursor lock -->
+<div class="item" id="scene-lock" style="width:1200px;height:380px">
+  <div class="plate mono">Plate 04 / Cursor lock</div>
+  <div class="copy"><h2>Keep the cursor on its display</h2>
+    <p>Lock it from a <b>hotkey</b>, the panel or the tray. It stays on that display, taskbar included, until you release it.</p></div>
+  <div class="draw" id="d-lock"></div>
+</div>
+
+<!-- Scene: shake to locate -->
+<div class="item" id="scene-shake" style="width:1200px;height:380px">
+  <div class="plate mono">Plate 05 / Shake to locate</div>
+  <div class="copy"><h2>Lost it? Shake the mouse</h2>
+    <p>A quick back and forth draws a <b>ring</b> that shrinks onto the cursor and fades. Slow moves and circles do not trigger it.</p></div>
+  <div class="draw" id="d-shake"></div>
+</div>
+
+<!-- Workflow -->
+<div class="item" id="workflow" style="width:1200px;height:400px">
+  <div class="plate mono">Plate 06 / A working session</div>
+  <div class="draw" id="d-workflow" style="left:0;right:auto;top:70px"></div>
+</div>
+
+</div>
+<script>
+const $ = (id) => document.getElementById(id);
+const T = DW.text, D = DW.display;
+
+// Banner: two displays, one with placed tiles, one with the ring.
+$("d-banner").innerHTML = DW.svg(540, 420,
+  D(0, 170, 250, 160) + DW.tile(6, 176, 116, 148) + DW.tile(128, 176, 116, 72, "tile-ghost") + DW.tileOutline(128, 176, 116, 72) +
+  DW.cursor(190, 196) +
+  D(284, 90, 250, 160) + `<circle class="ringl" cx="409" cy="170" r="56" opacity=".3"/><circle class="ringl" cx="409" cy="170" r="34" opacity=".6"/><circle class="ringf" cx="409" cy="170" r="6"/>` +
+  DW.cursor(415, 176, 1));
+
+// Switcher
+$("d-switcher").innerHTML = DW.svg(660, 380,
+  D(0, 60, 290, 190) + D(370, 60, 290, 190) +
+  DW.tile(376, 66, 138, 178, "tile-ghost") + DW.tileOutline(376, 66, 138, 178) +
+  `<g transform="translate(150 118)"><rect x="0" y="0" width="150" height="96" fill="var(--paper)" stroke="var(--ink)" stroke-width="3"/><rect x="0" y="0" width="150" height="20" fill="var(--ink)"/></g>` +
+  DW.cursor(248, 126) + DW.arrow(318, 160, 366, 150) +
+  T(0, 296, "Drag", "lbl") + T(370, 296, "Drop: left half", "lbl") +
+  T(0, 330, "Full / half / quarter on every display", "lbl-m"));
+
+// Groups
+const row = (y, name, k) => `<rect class="btn" x="0" y="${y}" width="210" height="44"/><rect class="tile" x="12" y="${y + 14}" width="16" height="16"/>${T(40, y + 29, name, "btn-t")}`;
+$("d-groups").innerHTML = DW.svg(660, 380,
+  `<rect class="btn" x="0" y="40" width="228" height="248"/>` + T(14, 72, "Group: Code", "lbl") +
+  `<g transform="translate(9 90)">${row(0, "Editor")}${row(52, "Terminal")}${row(104, "Browser")}</g>` +
+  `<rect class="btn-on" x="9" y="246" width="210" height="34"/>` + T(114, 270, "Launch", "btn-t-on", "middle") +
+  DW.arrow(244, 164, 300, 164) +
+  D(320, 40, 340, 190, { stand: true }) +
+  DW.tile(326, 46, 164, 178) + DW.tile(496, 46, 158, 86, "tile") + DW.tile(496, 138, 158, 86, "tile") +
+  T(334, 76, "Editor", "tile-text") + T(504, 76, "Terminal", "tile-text") + T(504, 168, "Browser", "tile-text") +
+  T(320, 276, "Each window on its saved display", "lbl") +
+  T(320, 306, "and position", "lbl-m"));
+
+// Panel
+const pb = (x, y, w, s, on) => `<rect class="${on ? "btn-on" : "btn"}" x="${x}" y="${y}" width="${w}" height="36"/>` + T(x + w / 2, y + 24, s, on ? "btn-t-on" : "btn-t", "middle");
+$("d-panel").innerHTML = DW.svg(660, 420,
+  D(0, 30, 660, 330, { grid: false }) +
+  `<g transform="translate(364 50)"><rect x="0" y="0" width="284" height="300" fill="var(--paper)" stroke="var(--ink)" stroke-width="3"/>` +
+  T(14, 28, "Quick panel", "lbl") +
+  pb(12, 42, 126, "Show desktop") + pb(146, 42, 126, "Mic") +
+  pb(12, 86, 126, "Screenshot") + pb(146, 86, 126, "Record screen") +
+  pb(12, 130, 126, "PC only", true) + pb(146, 130, 126, "Duplicate") +
+  pb(12, 174, 126, "Extend") + pb(146, 174, 126, "Second only") +
+  pb(12, 218, 126, "Code") + pb(146, 218, 126, "Cursor lock") +
+  T(14, 288, "Display mode, groups, lock", "lbl-m") + `</g>` +
+  T(0, 400, "Docked bottom right of the display you choose", "lbl-m"));
+
+// Lock
+$("d-lock").innerHTML = DW.svg(660, 380,
+  D(0, 60, 310, 200) + D(370, 60, 290, 190, { grid: false }) +
+  `<rect x="-5" y="55" width="320" height="210" fill="none" stroke="var(--tile)" stroke-width="4"/>` +
+  `<path d="M306 118V204" stroke="var(--ring)" stroke-width="7"/>` +
+  DW.cursor(216, 150) + DW.arrow(250, 170, 288, 170) +
+  T(0, 296, "Locked display", "lbl") + T(370, 296, "Out of reach", "lbl-m") +
+  T(0, 332, "Ctrl+Alt+L, panel button or tray entry", "lbl-m"));
+
+// Shake
+$("d-shake").innerHTML = DW.svg(660, 380,
+  D(0, 40, 660, 280, { grid: false }) +
+  `<path d="M70 200 L150 150 L90 230 L190 150 L130 240 L230 170" fill="none" stroke="var(--muted)" stroke-width="3" stroke-dasharray="2 7" stroke-linecap="round"/>` +
+  `<circle class="ringl" cx="470" cy="190" r="96" opacity=".22"/><circle class="ringl" cx="470" cy="190" r="62" opacity=".5"/><circle class="ringl" cx="470" cy="190" r="34"/>` +
+  DW.cursor(462, 180, 1.2) +
+  T(0, 358, "Shake", "lbl") + T(300, 358, "Ring finds the cursor", "lbl"));
+
+// Workflow
+const cell = (x, n, title, sub, inner) =>
+  `<g transform="translate(${x} 0)"><text class="lbl" x="0" y="22">${n}</text>` + inner + T(0, 232, title, "lbl") + T(0, 262, sub, "lbl-m") + `</g>`;
+$("d-workflow").innerHTML = DW.svg(1200, 330,
+  DW.arrow(396, 118, 438, 118) + DW.arrow(796, 118, 838, 118) +
+  cell(48, "1", "Drag a window to a tile", "Placed on drop", D(0, 40, 300, 150, { grid: true }) + DW.tile(6, 46, 138, 138, "tile-ghost") + DW.tileOutline(6, 46, 138, 138) + DW.cursor(190, 100)) +
+  cell(448, "2", "Start a group", "Apps open in place", D(0, 40, 300, 150) + DW.tile(6, 46, 144, 138) + DW.tile(156, 46, 138, 66) + DW.tile(156, 118, 138, 66)) +
+  cell(848, "3", "Lock it, shake to find it", "Ring on the cursor", D(0, 40, 300, 150, { grid: false }) + `<circle class="ringl" cx="150" cy="115" r="52" opacity=".35"/><circle class="ringl" cx="150" cy="115" r="30"/>` + DW.cursor(145, 108)));
+</script>
+</body>
+</html>
