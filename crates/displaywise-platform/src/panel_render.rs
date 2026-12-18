@@ -118,9 +118,9 @@ pub fn render_panel(geom: &PanelGeometry, view: &PanelView, theme: &Theme, text:
         surface.height().max(1) as usize,
     );
     let s = scale(geom.dpi);
-    let radius = 21.0 * s;
+    let radius = 16.0 * s;
     let line_w = (1.0 * s).max(1.0);
-    let thick = (2.0 * s).max(1.0);
+    let thick = (1.5 * s).max(1.0);
 
     let cards = [geom.display_card, geom.layout_card];
     for card in &cards {
@@ -128,7 +128,6 @@ pub fn render_panel(geom: &PanelGeometry, view: &PanelView, theme: &Theme, text:
         canvas.shadow_rrect(r, radius, 13.0 * s, 34.0 * s, theme.shadow);
         canvas.shadow_rrect(r, radius, 1.0 * s, 4.0 * s, theme.shadow_near);
     }
-    canvas.fill_rrect(rf(geom.stem, ox, oy), 2.5 * s, theme.line);
     for card in &cards {
         let r = rf(*card, ox, oy);
         canvas.fill_rrect(r, radius, theme.surface);
@@ -140,7 +139,7 @@ pub fn render_panel(geom: &PanelGeometry, view: &PanelView, theme: &Theme, text:
         let r = rf(*rect, ox, oy);
         let selected = *index == view.target;
         let hovered = view.hot == Some(Hit::Display(*index));
-        let br = 14.0 * s;
+        let br = 11.0 * s;
         if selected {
             canvas.fill_rrect(r, br, theme.accent);
         } else {
@@ -161,13 +160,13 @@ pub fn render_panel(geom: &PanelGeometry, view: &PanelView, theme: &Theme, text:
             .get(*index)
             .copied()
             .unwrap_or(*index as u32 + 1);
-        let label = text(&number.to_string(), (22.0 * s).round() as i32);
-        let (iw, ih, gap) = (23.0 * s, 16.0 * s, 9.0 * s);
+        let label = text(&number.to_string(), (20.0 * s).round() as i32);
+        let (iw, ih, gap) = (22.0 * s, 15.0 * s, 8.0 * s);
         let total = iw + gap + label.width as f32;
         let x0 = r.left + (r.width() - total) * 0.5;
         let cy = (r.top + r.bottom) * 0.5;
         let icon = RectF::new(x0, cy - ih * 0.5, x0 + iw, cy + ih * 0.5);
-        canvas.stroke_rrect(icon, 4.0 * s, thick, fg.faded(0.6));
+        canvas.stroke_rrect(icon, 3.5 * s, thick, fg.faded(0.6));
         canvas.draw_mask(
             &label,
             (x0 + iw + gap).round() as i32,
@@ -179,7 +178,7 @@ pub fn render_panel(geom: &PanelGeometry, view: &PanelView, theme: &Theme, text:
     // Layout boxes: small screens with their regions.
     for (i, rect) in geom.boxes.iter().enumerate() {
         let r = rf(*rect, ox, oy);
-        let br = 10.0 * s;
+        let br = 8.0 * s;
         canvas.fill_rrect(r, br, theme.box_fill);
         if let Some(Hit::Region(region)) = view.hot {
             if region.box_index() == i {
@@ -404,7 +403,7 @@ mod tests {
         let g = panel_geometry(&a, (900, 300), PxRect::from_size(600, 400, 700, 500)).unwrap();
         let c = render_panel(&g, &view(1, 0, None), &Theme::LIGHT, &blocks);
         assert_eq!(c.width as i32, panel_surface(&g).width());
-        assert_eq!(g.layout_card.width(), 411);
+        assert_eq!(g.layout_card.width(), 445);
     }
 
     #[test]

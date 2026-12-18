@@ -7,7 +7,7 @@
 //! model is right on displays with different scale and on displays placed left
 //! of or above the primary one (negative coordinates).
 //!
-//! The panel is a stack of two cards under the cursor. The upper one holds a
+//! The panel is a stack of two tight cards under the cursor. The upper one holds a
 //! button per display (one button with one display). The lower one holds three
 //! layout boxes drawn as small screens: four quarters, left and right halves,
 //! top and bottom halves. Together they offer eight drop regions.
@@ -15,25 +15,23 @@
 use crate::geometry::{logical_to_physical, PxRect, BASE_DPI};
 
 /// Width of a layout box in logical points.
-pub const BOX_W: f32 = 78.0;
+pub const BOX_W: f32 = 90.0;
 /// Height of a layout box in logical points.
-pub const BOX_H: f32 = 47.0;
+pub const BOX_H: f32 = 54.0;
 /// Gap between layout boxes and between display buttons.
-pub const GAP: f32 = 10.0;
-/// Horizontal padding inside the layout card.
-pub const LAYOUT_PAD_X: f32 = 10.0;
-/// Vertical padding inside the layout card.
-pub const LAYOUT_PAD_Y: f32 = 14.0;
+pub const GAP: f32 = 6.0;
+/// Horizontal inset inside the layout card: 6 points of padding and the 1 point border.
+pub const LAYOUT_PAD_X: f32 = 7.0;
+/// Vertical inset inside the layout card: 6 points of padding and the 1 point border.
+pub const LAYOUT_PAD_Y: f32 = 7.0;
 /// Width of a display button.
-pub const BUTTON_W: f32 = 88.0;
+pub const BUTTON_W: f32 = 106.0;
 /// Height of a display button.
-pub const BUTTON_H: f32 = 50.0;
-/// Padding inside the display card.
-pub const DISPLAY_PAD: f32 = 10.0;
-/// Height of the short stem between the two cards.
-pub const STEM_H: f32 = 10.0;
-/// Width of the stem.
-pub const STEM_W: f32 = 5.0;
+pub const BUTTON_H: f32 = 54.0;
+/// Inset inside the display card: 6 points of padding and the 1 point border.
+pub const DISPLAY_PAD: f32 = 7.0;
+/// Distance between the display card and the layout card.
+pub const CARD_GAP: f32 = 4.0;
 /// Distance from the cursor down to the top of the panel.
 pub const BELOW_CURSOR: f32 = 48.0;
 /// Distance from the bottom of the panel up to the cursor when it is flipped above.
@@ -161,8 +159,6 @@ pub struct PanelGeometry {
     pub display_card: PxRect,
     /// Button of each display (index in the display list), left to right.
     pub buttons: Vec<(usize, PxRect)>,
-    /// Stem between the cards.
-    pub stem: PxRect,
     /// Card with the three layout boxes.
     pub layout_card: PxRect,
     /// The three layout boxes: quarters, left and right, top and bottom.
@@ -236,7 +232,7 @@ pub fn moved_enough(start: (i32, i32), now: (i32, i32)) -> bool {
 /// below, it flips so that its bottom is [`ABOVE_CURSOR`] points above the
 /// cursor. Then it is kept at least [`EDGE_MARGIN`] points inside the work
 /// area of the display that holds the cursor. The display card is on top, the
-/// layout card below it with a short stem between. `window` is the visible
+/// layout card below it with a small gap between. `window` is the visible
 /// frame of the window when the panel appears; it decides the first target.
 pub fn panel_geometry(
     areas: &[DisplayArea],
@@ -261,9 +257,9 @@ pub fn panel_geometry(
     let dpad = px(DISPLAY_PAD, dpi);
     let display_w = n * btn_w + (n - 1).max(0) * gap + 2 * dpad;
     let display_h = btn_h + 2 * dpad;
-    let stem_h = px(STEM_H, dpi);
+    let card_gap = px(CARD_GAP, dpi);
     let total_w = layout_w.max(display_w);
-    let total_h = display_h + stem_h + layout_h;
+    let total_h = display_h + card_gap + layout_h;
     let margin = px(EDGE_MARGIN, dpi);
 
     // Vertical: below the cursor, or flipped above it when it does not fit.
@@ -286,7 +282,7 @@ pub fn panel_geometry(
         PxRect::from_size(cx - display_w / 2, top, display_w as u32, display_h as u32);
     let layout_card = PxRect::from_size(
         cx - layout_w / 2,
-        display_card.bottom + stem_h,
+        display_card.bottom + card_gap,
         layout_w as u32,
         layout_h as u32,
     );
@@ -317,8 +313,6 @@ pub fn panel_geometry(
             )
         })
         .collect();
-    let sw = px(STEM_W, dpi).max(1);
-    let stem = PxRect::from_size(cx - sw / 2, display_card.bottom, sw as u32, stem_h as u32);
 
     Some(PanelGeometry {
         holder,
@@ -328,7 +322,6 @@ pub fn panel_geometry(
         bounds,
         display_card,
         buttons,
-        stem,
         layout_card,
         boxes,
     })
@@ -563,17 +556,43 @@ mod tests {
     }
 
     #[test]
-    fn sizes_are_about_1_3_times_the_previous_build() {
+    fn sizes_follow_the_tight_panel_spec() {
         let g = panel_geometry(&one(), (900, 300), W).unwrap();
         for b in g.boxes {
-            assert_eq!((b.width(), b.height()), (78, 47));
+            assert_eq!((b.width(), b.height()), (90, 54));
         }
-        assert_eq!(g.buttons[0].1.width(), 88);
-        assert_eq!(g.buttons[0].1.height(), 50);
+        assert_eq!(g.buttons[0].1.width(), 106);
+        assert_eq!(g.buttons[0].1.height(), 54);
+        assert_eq!(g.layout_card.width(), 3 * 90 + 2 * 6 + 12 + 2);
+        assert_eq!(g.display_card.width(), 106 + 12 + 2);
+        assert_eq!(g.display_card.height(), 54 + 12 + 2);
         // At 150 percent every size grows by the scale.
         let g = panel_geometry(&one_at(144), (900, 300), W).unwrap();
-        assert_eq!((g.boxes[0].width(), g.boxes[0].height()), (117, 71));
-        assert_eq!((g.buttons[0].1.width(), g.buttons[0].1.height()), (132, 75));
+        assert_eq!((g.boxes[0].width(), g.boxes[0].height()), (135, 81));
+        assert_eq!((g.buttons[0].1.width(), g.buttons[0].1.height()), (159, 81));
+    }
+
+    #[test]
+    fn card_sizes_at_100_120_150_and_180_percent() {
+        // (dpi, box w, box h, button w, layout card w, display card w, card h)
+        for (dpi, bw, bh, btw, lw, dw, ch) in [
+            (96, 90, 54, 106, 296, 120, 68),
+            (120, 113, 68, 133, 373, 151, 86),
+            (144, 135, 81, 159, 445, 181, 103),
+            (172, 161, 97, 190, 531, 216, 123),
+        ] {
+            let g = panel_geometry(&one_at(dpi), (900, 300), W).unwrap();
+            assert_eq!(
+                (g.boxes[0].width(), g.boxes[0].height()),
+                (bw, bh),
+                "dpi {dpi}"
+            );
+            assert_eq!(g.buttons[0].1.width(), btw, "dpi {dpi}");
+            assert_eq!(g.layout_card.width(), lw, "dpi {dpi}");
+            assert_eq!(g.display_card.width(), dw, "dpi {dpi}");
+            assert_eq!(g.layout_card.height(), ch, "dpi {dpi}");
+            assert_eq!(g.display_card.height(), ch, "dpi {dpi}");
+        }
     }
 
     #[test]
@@ -604,11 +623,9 @@ mod tests {
     }
 
     #[test]
-    fn the_cards_stack_with_the_stem_between_and_do_not_overlap() {
+    fn the_cards_stack_with_a_4_point_gap_and_do_not_overlap() {
         let g = panel_geometry(&one(), (900, 300), W).unwrap();
-        assert_eq!(g.stem.top, g.display_card.bottom);
-        assert_eq!(g.stem.bottom, g.layout_card.top);
-        assert_eq!(g.layout_card.top - g.display_card.bottom, 10);
+        assert_eq!(g.layout_card.top - g.display_card.bottom, 4);
         for (_, b) in &g.buttons {
             assert!(inside(*b, g.display_card));
         }
@@ -749,8 +766,8 @@ mod tests {
         let g1 = panel_geometry(&a, (900, 300), W).unwrap();
         let g2 = panel_geometry(&a, (2800, 300), W).unwrap();
         assert_eq!((g1.holder, g2.holder), (0, 1));
-        assert_eq!(g1.layout_card.width(), 274);
-        assert_eq!(g2.layout_card.width(), 411);
+        assert_eq!(g1.layout_card.width(), 296);
+        assert_eq!(g2.layout_card.width(), 445);
     }
 
     #[test]
