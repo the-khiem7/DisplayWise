@@ -239,3 +239,5 @@ Set aside on 2026-12-18: no separate bug list is collected now; work focuses on 
 ## Next action
 
 Phase 4 verification waiting list: touch input, the real show desktop call, the real projection mode change, the real screen recording app, real global hotkey presses and a second display. Phase 5 (Cursor tools) is done; Phase 6 (brand, README and landing) is built and awaits the review. Phase 7 is ready for the publish decision. Phase 8 (drag panel) is done on one display; its two-display items are covered by unit tests only. Release candidate 6 (tighter panel, DW-D19) is built and waits for the publish decision. The two-display checks of Phases 1, 2, 3 and 4 stay on the waiting list until a two-display machine is available.
+
+Update: the README gets a full illustrated redo (hero banner and section banners drawn as vector illustrations, light and dark, short text beside each picture, no lists of text boxes) before release candidate 6 is published; the two-display checks stay on the waiting list.
