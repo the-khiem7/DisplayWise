@@ -97,6 +97,15 @@ fn rf(r: PxRect, dx: i32, dy: i32) -> RectF {
     )
 }
 
+/// Start and end of a rule of `width` (pixels) across the middle of
+/// `start..end`, both on whole pixels. The width is rounded to whole pixels
+/// (at least one) and the rule is centred as closely as the pixel grid allows.
+fn rule_span(start: f32, end: f32, width: f32) -> (f32, f32) {
+    let w = width.round().max(1.0);
+    let s = ((start + end) * 0.5 - w * 0.5).round();
+    (s, s + w)
+}
+
 /// Size in pixels of the surface that holds the panel and its shadow.
 pub fn panel_surface(geom: &PanelGeometry) -> PxRect {
     let m = shadow_margin(geom.dpi);
@@ -183,13 +192,16 @@ pub fn render_panel(geom: &PanelGeometry, view: &PanelView, theme: &Theme, text:
         if let Some(Hit::Region(region)) = view.hot {
             if region.box_index() == i {
                 let cell = rf(geom.region_cell(region), ox, oy);
-                canvas.fill_rect_in_rrect(cell, r, br, theme.accent.faded(0.95));
+                canvas.fill_rect_in_rrect(cell, r, br, theme.accent);
             }
         }
-        let t = thick;
-        let (cx, cy) = ((r.left + r.right) * 0.5, (r.top + r.bottom) * 0.5);
-        let vertical = RectF::new(cx - t * 0.5, r.top, cx + t * 0.5, r.bottom);
-        let horizontal = RectF::new(r.left, cy - t * 0.5, r.right, cy + t * 0.5);
+        // The rules inside a box sit on whole pixels so they stay crisp at
+        // every scale (a 1.5 point line centred on a pixel edge would be two
+        // or three half-grey pixels).
+        let (vx0, vx1) = rule_span(r.left, r.right, thick);
+        let (hy0, hy1) = rule_span(r.top, r.bottom, thick);
+        let vertical = RectF::new(vx0, r.top, vx1, r.bottom);
+        let horizontal = RectF::new(r.left, hy0, r.right, hy1);
         let rule = |canvas: &mut Canvas, line: RectF| {
             canvas.fill_rect_in_rrect(line, r, br, theme.box_line);
         };
@@ -361,6 +373,74 @@ mod tests {
         let c = render_panel(&g, &view(1, 0, None), &Theme::LIGHT, &blocks);
         let q = c.get(x, y).unwrap();
         assert!(q.0 > 200);
+    }
+
+    #[test]
+    fn the_hot_region_is_the_full_accent_like_the_approved_look() {
+        let g =
+            panel_geometry(&areas(1), (900, 300), PxRect::from_size(600, 400, 700, 500)).unwrap();
+        for (theme, accent) in [
+            (Theme::LIGHT, (0x0a, 0x7f, 0x70)),
+            (Theme::DARK, (0x2d, 0xd4, 0xbf)),
+        ] {
+            let hot = Some(Hit::Region(Region::Left));
+            let c = render_panel(&g, &view(1, 0, hot), &theme, &blocks);
+            let cell = g.region_cell(Region::Left);
+            let (x, y) = local(
+                &g,
+                (cell.left + cell.right) / 2 - 4,
+                (cell.top + cell.bottom) / 2 + 6,
+            );
+            assert_eq!(c.get(x, y), Some((accent.0, accent.1, accent.2, 255)));
+        }
+    }
+
+    #[test]
+    fn box_rules_are_crisp_at_every_scale() {
+        for dpi in [96u32, 120, 144, 168, 192] {
+            let mut a = areas(1);
+            a[0].dpi = dpi;
+            let g = panel_geometry(&a, (900, 300), PxRect::from_size(600, 400, 700, 500)).unwrap();
+            let c = render_panel(&g, &view(1, 0, None), &Theme::LIGHT, &blocks);
+            let line = (0xb9, 0xc0, 0xcc, 255);
+            let fill = (0xee, 0xf0, 0xf4, 255);
+            let want = (1.5 * dpi as f32 / 96.0).round().max(1.0) as usize;
+            // A row across the vertical rule of the left and right box, a
+            // quarter down, away from the horizontal rule.
+            let b = g.boxes[1];
+            let y = b.top + b.height() / 4;
+            let mut ink = 0;
+            for x in (b.left + 6)..(b.right - 6) {
+                let (lx, ly) = local(&g, x, y);
+                let p = c.get(lx, ly).unwrap();
+                assert!(p == line || p == fill, "dpi {dpi} x {x}: soft pixel {p:?}");
+                if p == line {
+                    ink += 1;
+                }
+            }
+            assert_eq!(ink, want, "dpi {dpi}: vertical rule width");
+            // A column across the horizontal rule of the top and bottom box.
+            let b = g.boxes[2];
+            let x = b.left + b.width() / 3;
+            let mut ink = 0;
+            for y in (b.top + 6)..(b.bottom - 6) {
+                let (lx, ly) = local(&g, x, y);
+                let p = c.get(lx, ly).unwrap();
+                assert!(p == line || p == fill, "dpi {dpi} y {y}: soft pixel {p:?}");
+                if p == line {
+                    ink += 1;
+                }
+            }
+            assert_eq!(ink, want, "dpi {dpi}: horizontal rule width");
+        }
+    }
+
+    #[test]
+    fn rule_span_is_on_whole_pixels_and_centred() {
+        assert_eq!(rule_span(0.0, 90.0, 1.5), (44.0, 46.0));
+        assert_eq!(rule_span(0.0, 113.0, 1.875), (56.0, 58.0));
+        assert_eq!(rule_span(0.0, 158.0, 2.625), (78.0, 81.0));
+        assert_eq!(rule_span(10.0, 20.0, 0.4), (15.0, 16.0));
     }
 
     #[test]
