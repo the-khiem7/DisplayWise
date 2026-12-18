@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0-rc.7] - 2026-12-18
+
+### Fixed
+
+- Window switcher: a button label that is wider than its button goes on two lines at a space, or shrinks to a minimum size, instead of being cut.
+- Window switcher: the dividing lines inside the layout boxes sit on whole pixels, so they stay sharp at fractional display scales.
+- Window switcher: the highlighted layout cell is filled with the full accent colour, as in the approved look.
+
 ## [0.1.0-rc.6] - 2026-12-18
 
 ### Changed
