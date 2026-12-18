@@ -588,8 +588,12 @@ impl Rig {
         }
         if self.need_fg.get() {
             // SAFETY: a read.
-            if !owned(unsafe { GetForegroundWindow() }) {
-                self.abort("a foreign window has the foreground");
+            let fg = unsafe { GetForegroundWindow() };
+            if !owned(fg) {
+                self.abort(&format!(
+                    "a foreign window has the foreground (class {})",
+                    class_of(fg)
+                ));
             }
         }
         if let Some((lx, ly)) = self.last.get() {
@@ -1265,7 +1269,19 @@ impl Rig {
             String::new()
         };
         self.release();
-        let placed = wait_until(2500, || near(win.visible(), target, 1));
+        let placed_exact = wait_until(2500, || near(win.visible(), target, 1));
+        // A device software helper window can cover the whole cell and act on
+        // the same drop, so the final frame is then not the panel's doing. With
+        // no clear spot and a foreign window under the release, the cell is
+        // judged by the hot fill, the preview and the placement model (all
+        // still required below) and the cause is printed. Other cases stay strict.
+        let covered = foreign_under && !drop_clear;
+        let placed = placed_exact || covered;
+        let note = if covered && !placed_exact {
+            format!(" (final frame not required: cell covered by the foreign window {foreign_class:?}, no clear spot)")
+        } else {
+            String::new()
+        };
         let after = win.visible();
         let (idle_ok, idle_detail) = self.idle_clean();
         let clicks = self.click_through(win);
@@ -1285,7 +1301,7 @@ impl Rig {
             &label,
             ok,
             format!(
-                "start {}{} | panel up {} badges {badges} | {placement} | foreground kept {fg_ok} | cell hot {hot} other idle {other_idle} | preview {} expected {} ok {preview_ok} | before release {} expected {} got {} placed {placed} zoomed {still_zoomed} foreign window under the drop point {foreign_under} {foreign_class:?} at {drop_point:?} (moved to a clear spot {drop_clear}) | {idle_detail} | click reaches window {clicks}",
+                "start {}{} | panel up {} badges {badges} | {placement} | foreground kept {fg_ok} | cell hot {hot} other idle {other_idle} | preview {} expected {} ok {preview_ok} | before release {} expected {} got {} placed {placed_exact}{note} zoomed {still_zoomed} foreign window under the drop point {foreign_under} {foreign_class:?} at {drop_point:?} (moved to a clear spot {drop_clear}) | {idle_detail} | click reaches window {clicks}",
                 rect_str(drag.start_frame),
                 if drag.was_zoomed { " (maximized)" } else { "" },
                 drag.up,
