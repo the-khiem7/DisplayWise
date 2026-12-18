@@ -4,7 +4,7 @@ pack: "displaywise"
 document: "roadmap"
 status: "active"
 updated: "2026-12-17"
-code_ref: "1de5cca"
+code_ref: "a01acb7"
 ---
 
 # DisplayWise - Roadmap
@@ -227,4 +227,4 @@ Set aside on 2026-12-18: no separate bug list is collected now; work focuses on 
 
 ## Next action
 
-Phase 4 verification waiting list: touch input, the real show desktop call, the real projection mode change, the real screen recording app, real global hotkey presses and a second display. Phase 5 (Cursor tools) is done; Phase 6 (brand, README and landing) is built and awaits the review. Phase 7 is ready for the publish decision. Phase 8 (drag panel) is done on one display; its two-display items are covered by unit tests only. The two-display checks of Phases 1, 2, 3 and 4 stay on the waiting list until a two-display machine is available.
+Phase 4 verification waiting list: touch input, the real show desktop call, the real projection mode change, the real screen recording app, real global hotkey presses and a second display. Phase 5 (Cursor tools) is done; Phase 6 (brand, README and landing) is built and awaits the review. Phase 7 is ready for the publish decision. Phase 8 (drag panel) is done on one display; its two-display items are covered by unit tests only. Next: release candidate 6 with the approved tighter panel spacing (two cards, 6-point padding, larger buttons and boxes; behaviour unchanged). The two-display checks of Phases 1, 2, 3 and 4 stay on the waiting list until a two-display machine is available.
