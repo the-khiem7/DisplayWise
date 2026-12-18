@@ -9,20 +9,20 @@ const DW = {
     return `<svg class="cur" style="left:${l}px;top:${t}px" width="${22 * k}" height="${30 * k}" viewBox="0 0 18 26"><path d="M0 0L0 22L6 17L10 26L14 24L10 15L18 15Z" fill="#14161a" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/></svg>`;
   },
   // The drag panel inside a scene (800 x 480 units), centred at `cx` with its top at `top`:
-  // a display card with one button per display, a stem, then the layout row.
+  // a display card with one button per display, a 4 unit gap, then the layout row (6 units of padding).
   // `hot` is the lit region 0 to 7 (quarters, left, right, top, bottom).
   panel(cx, top, hot, displays = 1, selected = 0) {
     const cell = ['left:0;top:0;width:50%;height:50%', 'left:50%;top:0;width:50%;height:50%', 'left:0;top:50%;width:50%;height:50%', 'left:50%;top:50%;width:50%;height:50%', 'left:0;top:0;width:50%;height:100%', 'left:50%;top:0;width:50%;height:100%', 'left:0;top:0;width:100%;height:50%', 'left:0;top:50%;width:100%;height:50%'];
-    const lines = ['<s style="left:50%;top:0;width:2px;height:100%"></s><s style="left:0;top:50%;width:100%;height:2px"></s>', '<s style="left:50%;top:0;width:2px;height:100%"></s>', '<s style="left:0;top:50%;width:100%;height:2px"></s>'];
+    const lines = ['<s style="left:50%;top:0;width:1.5px;height:100%"></s><s style="left:0;top:50%;width:100%;height:1.5px"></s>', '<s style="left:50%;top:0;width:1.5px;height:100%"></s>', '<s style="left:0;top:50%;width:100%;height:1.5px"></s>'];
     const first = [0, 4, 6], count = [4, 2, 2];
-    const dw = 20 + 88 * displays + 10 * (displays - 1), dh = 70, lw = 274, lh = 75;
-    const ly = top + dh + 10, lx = cx - lw / 2;
-    let html = `<div class="pcard" style="left:${cx - dw / 2}px;top:${top}px;width:${dw}px;height:${dh}px"></div><div class="pstem" style="left:${cx - 2.5}px;top:${top + dh}px"></div>`;
-    for (let i = 0; i < displays; i++) html += `<div class="dbtn${i === selected ? " sel" : ""}" style="left:${cx - dw / 2 + 10 + i * 98}px;top:${top + 10}px"><i></i>${i + 1}</div>`;
+    const dw = 14 + 106 * displays + 6 * (displays - 1), dh = 68, lw = 3 * 90 + 2 * 6 + 14, lh = 68;
+    const ly = top + dh + 4, lx = cx - lw / 2;
+    let html = `<div class="pcard" style="left:${cx - dw / 2}px;top:${top}px;width:${dw}px;height:${dh}px"></div>`;
+    for (let i = 0; i < displays; i++) html += `<div class="dbtn${i === selected ? " sel" : ""}" style="left:${cx - dw / 2 + 7 + i * 112}px;top:${top + 7}px"><i></i>${i + 1}</div>`;
     html += `<div class="pcard" style="left:${lx}px;top:${ly}px;width:${lw}px;height:${lh}px"></div>`;
     for (let i = 0; i < 3; i++) {
       const lit = hot != null && hot >= first[i] && hot < first[i] + count[i] ? `<u style="${cell[hot]}"></u>` : "";
-      html += `<div class="pbox" style="left:${lx + 10 + i * 88}px;top:${ly + 14}px">${lit}${lines[i]}</div>`;
+      html += `<div class="pbox" style="left:${lx + 7 + i * 96}px;top:${ly + 7}px">${lit}${lines[i]}</div>`;
     }
     return html;
   },
