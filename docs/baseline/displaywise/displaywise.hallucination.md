@@ -3,8 +3,8 @@ baseline_schema: "3.1.0"
 pack: "displaywise"
 document: "hallucination"
 status: "active"
-updated: "2026-12-17"
-code_ref: "a01acb7"
+updated: "2026-12-18"
+code_ref: "659b2bd"
 ---
 
 # DisplayWise - Decisions and open questions
@@ -30,7 +30,8 @@ code_ref: "a01acb7"
 | DW-D15 | Lesson: interaction specs need a sketch approved before code | closed | DW-D14 |
 | DW-D16 | Window Switcher: layout boxes are the core; the panel works with one and two displays | closed | DW-D14, DW-Q2 |
 | DW-D17 | Window Switcher panel details | closed, (c), (d), (g) and (i) superseded by DW-D18 | DW-D14, DW-D16, DW-Q2 |
-| DW-D18 | Window Switcher panel follows the cursor | closed | DW-D16, DW-D17 |
+| DW-D18 | Window Switcher panel follows the cursor | closed, the stem of (C) and the sizes of (G) superseded by DW-D19 | DW-D16, DW-D17 |
+| DW-D19 | Panel spacing: two cards, 6-point padding, larger content | closed | DW-D17, DW-D18 |
 
 ## Closed decisions
 
@@ -172,7 +173,7 @@ code_ref: "a01acb7"
   - (g) Superseded by DW-D18 (D): one display now shows its button and badge too. Original text: with one display only the layout row is shown, with no display buttons and no badge.
   - (h) The panel appears only when the window really moves (not on a click, not on a resize) and disappears at the drop, on Esc, or when the move ends without a change of position. It takes no focus and lets every click through; it exists only during a drag. A drop outside the panel leaves the window where it was dropped.
   - (i) Superseded by DW-D18 (A): a translucent target preview is now shown. Original text: no preview outline of the target position on the display.
-  - (j) White card, soft shadow, rounded corners, teal accent (`#0a7f70` light, `#2dd4bf` dark), the Windows app mode (`AppsUseLightTheme`), system font. Buttons and boxes are at least 40 points high and 56 points wide, scaled by DPI. The numeral of an idle badge is dark on a light translucent card (light) or light on a dark one (dark); the lit badge is the accent with its contrast text.
+  - (j) White card, soft shadow, rounded corners, teal accent (`#0a7f70` light, `#2dd4bf` dark), the Windows app mode (`AppsUseLightTheme`), system font. Buttons and boxes are at least 40 points high and 56 points wide, scaled by DPI (the current sizes are in DW-D19). The numeral of an idle badge is dark on a light translucent card (light) or light on a dark one (dark); the lit badge is the accent with its contrast text.
 - Details settled while building [agent]:
   - The target display set by hovering a display button stays the target until another button is hovered, so the cursor can travel on to a layout region.
   - Size on another display: "keeps its size" means the same size as seen by the person, so the pixel size is scaled by the ratio of the two display DPI values (200 by 150 pixels at 144 DPI becomes 133 by 100 at 96 DPI), then shrunk to fit. The relative position is the position in the source work area as a fraction, applied to the target work area, then clamped inside it.
@@ -192,15 +193,30 @@ code_ref: "a01acb7"
 - Decision: seven changes to the drag panel of DW-D17, decided on 2026-12-18 after a real-drag comparison on this machine [user]. They replace DW-D17 choices (c), (d), (g) and (i); the other choices stay.
   - (A) Target preview: while the cursor is over a layout region, a translucent rectangle on the target display covers the position the window will take, inset by 12 points so the window outline stays visible; over a display button the whole work area of that display is previewed. Soft accent fill (about 18 percent), 2 point accent border, rounded corners; one click-through, non-activating, top-most layered window per display, created when first needed and removed with the panel.
   - (B) The panel appears only after the dragged window has moved at least 4 physical pixels from where the move started (straight distance), never on a still press; resizes still show nothing.
-  - (C) Placement: when the panel first appears it is centred horizontally under the cursor with its top 48 points below the cursor, then it stays fixed. Without room below it flips so that its bottom is 24 points above the cursor. It is kept at least 16 points inside every edge of the work area of the display that holds the cursor. The display card is on top and the layout row below it, stacked with a short stem; they no longer overlap the title bar.
+  - (C) Placement: when the panel first appears it is centred horizontally under the cursor with its top 48 points below the cursor, then it stays fixed. Without room below it flips so that its bottom is 24 points above the cursor. It is kept at least 16 points inside every edge of the work area of the display that holds the cursor. The display card is on top and the layout row below it, stacked with a short stem (now a 4 point gap, see DW-D19); they no longer overlap the title bar.
   - (D) One display also shows its display button (lit as the current target) and its number badge. Duplicate mode still counts as one display.
   - (E) A drop on a display button moves the window to that display and maximizes it: the restored rectangle is first moved onto the target work area (size kept by the DPI ratio, shrunk to fit), then the window is maximized, so it ends on that display with a sensible restore size. There is still no ninth layout tile; a layout region places the window on the target display, which stays the display that holds the window at drag start unless another button was hovered.
   - (F) The layout row stays visible at all times (no reveal on hover).
-  - (G) About 1.3 times larger than rc.4 at every scale: button 88 by 50 points, layout box 78 by 47, gaps 10, paddings, radii, fonts and the badge (101 by 78) by the same factor, all scaled by the display DPI.
+  - (G) Superseded by DW-D19 for the panel sizes; the badge size stays. Original text: about 1.3 times larger than rc.4 at every scale: button 88 by 50 points, layout box 78 by 47, gaps 10, paddings, radii, fonts and the badge (101 by 78) by the same factor, all scaled by the display DPI.
 - Why: the preview shows where the window will go before the drop [user]; placing the panel by the cursor keeps it in reach wherever the window is grabbed, also for a wide window grabbed near its side [user]; the one-display button gives a full-display action and the badge says which display is the target [user]; a larger panel is easier to aim at [user]; the 4 pixel threshold keeps the panel from flashing on an accidental movement [user].
 - What breaks if ignored: the panel would sit away from the cursor on wide windows, give no hint of the result before the drop and offer no full-display action with one display.
 - Rejected: revealing the layout row only after a hover (one step more to reach a layout) [user]. A ninth full-display tile in the layout row (the display button does it) [user]. A panel that follows the cursor during the drag (it stays fixed so the targets do not move away) [user].
 - Not covered: a real second display (the buttons, the move and maximize on the other display, the badges and the previews there), mixed scales across displays, touch; these are covered by unit tests of the model only.
+
+### DW-D19: Panel spacing: two cards, 6-point padding, larger content
+
+- Decision: the drag panel keeps its two cards and its behaviour from DW-D18 and gets tighter spacing with larger content. Approved on 2026-12-18 on the sketch with less padding [user]. All sizes are points at 100 percent, scaled by the DPI of the display that holds the cursor.
+  - Cards: padding 6 (was 10 to 14), radius 16, 1 point border, the same shadow and colours.
+  - Display card: buttons 106 by 54, gap 6, label font 20 bold, monitor icon 22 by 15 with a 1.5 point line, button radius 11. With one display the card holds button 1 only: 106 + 12 + 2 = 120 wide, 54 + 12 + 2 = 68 high.
+  - Layout card: three boxes 90 by 54, gap 6, box radius 8, 1.5 point lines, the same region fill rules; 3 x 90 + 2 x 6 + 12 + 2 = 296 wide, 68 high.
+  - The display card is centred horizontally above the layout card with a 4 point gap (no stem): the layout card top is the display card top plus its height plus 4. The whole panel is 296 by 140 points.
+  - The number badge, the previews, the placement (48 points under the cursor, the flip, 16 point margins), the 4 pixel threshold and the drop results are unchanged.
+- Details settled while building [agent]: the model keeps one inset per card (6 points of padding plus the 1 point border, 7 in all) so the content sits inside the border; each size is rounded to whole pixels on its own, so the layout card at 120 percent is 373 pixels wide rather than 370. The sizes per scale are checked by the unit test `card_sizes_at_100_120_150_and_180_percent`.
+- Why: less empty space around the targets and larger buttons and boxes, so the targets are easier to aim at in about the same panel area [user].
+- What breaks if ignored: the panel would keep wide empty margins and smaller targets than the approved sketch.
+- Rejected: one merged card (the two cards are kept) [user].
+- Not covered: a real second display (the two-button display card) and mixed scales across displays; covered by the model unit tests only.
+
 ## Open questions
 
 None.

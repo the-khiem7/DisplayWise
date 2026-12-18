@@ -4,7 +4,7 @@ pack: "displaywise"
 document: "introduction"
 status: "active"
 updated: "2026-12-18"
-code_ref: "a01acb7"
+code_ref: "659b2bd"
 ---
 
 # DisplayWise - Introduction
@@ -43,7 +43,7 @@ Planned after MVP (v0.2): swap apps between two displays, synced brightness acro
 
 ## Window Switcher interaction
 
-Decided on 2026-12-18 and built in Phase 8 (`displaywise.hallucination.md` DW-D14, DW-D16, DW-D17, DW-D18). This replaces the earlier full-screen grid.
+Decided on 2026-12-18 and built in Phase 8 (`displaywise.hallucination.md` DW-D14, DW-D16, DW-D17, DW-D18, DW-D19). This replaces the earlier full-screen grid.
 
 In plain words: when a window has moved a few pixels, a small panel appears under the cursor. Dropping the window on a box of the panel places it in that layout; dropping it on a display button maximizes it on that display. While the cursor is over a box or a button, a light preview on the display shows where the window will go. Nothing else covers the displays, the panel takes no focus and lets every click through, and when no drag is active it does not exist.
 
@@ -59,9 +59,9 @@ Sketch with one display (not to scale). The panel is drawn once, when the window
  | |                            |                      | 48 points  |
  | |                            |           +----------+--+          |
  | |                            |           |  [##1##]    |  display card
- | |                            |           +------+------+          |
- | |                            |                  | stem            |
- | |                            |    +-------------+----------+      |
+ | |                            |           +-------------+          |
+ | |                            |                    4 points gap     |
+ | |                            |    +------------------------+      |
  | |                            |    | [+|+]  [#| ]  [ - ]    |  layout row
  | |                            |    +------------------------+      |
  | +----------------------------+                                    |
@@ -85,7 +85,7 @@ With two or more displays the display card has a button per display and every di
 - Highlight: the region under the cursor is filled with the accent and the preview shows the result before the drop.
 - Placement of the panel: centred under the cursor, its top 48 points below it; flipped above the cursor (its bottom 24 points above it) when there is no room below; always at least 16 points inside every edge of the work area of the display that holds the cursor. All sizes scale with the display DPI.
 - Lifetime: it appears only after the window has moved 4 pixels (not on a click, not on a resize) and disappears at the drop, when the move is cancelled with Esc, or when the move ends without a change of position. A drop outside the panel leaves the window where it was dropped.
-- Look: white card, soft shadow, rounded corners, teal accent (`#0a7f70` light, `#2dd4bf` dark), follows the Windows app mode, system font. Buttons are 88 by 50 points and boxes 78 by 47, scaled by the display DPI.
+- Look: white card, soft shadow, rounded corners, teal accent (`#0a7f70` light, `#2dd4bf` dark), follows the Windows app mode, system font. Two cards with 6 points of padding and a 4 point gap between them; buttons are 106 by 54 points and boxes 90 by 54, scaled by the display DPI (DW-D19).
 - Display numbers are the numbers Windows uses, taken from the display device name (`\\.\DISPLAY2` is display 2). Duplicate mode counts as one display.
 ## Constraints
 

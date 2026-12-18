@@ -86,3 +86,31 @@ Results: two full runs on 2026-12-17 of every test, 33 cases passed, 0 failed, 1
 | Badge idle and lit, panel hot region, preview click-through, windows removed | 5 of 5 pass |
 
 Not verified here: a second display (several buttons, move and maximize on another display, badges and previews there), mixed scale across displays, touch.
+
+## Release candidate 6: tighter panel
+
+Changes tested (DW-D19): two cards with 6 points of padding and a 4 point gap, buttons 106 by 54 points, boxes 90 by 54, gaps 6. Placement, previews, threshold and drop results are unchanged.
+
+Changes in `e2e.rs`:
+
+- The placement check also compares the panel size with the sizes of the model constants (3 boxes, 2 gaps and 2 insets wide; button and box height plus insets and the 4 point gap high), within 1 px.
+- The bottom-flip case starts its window 40 px lower (200 px high, 220 px above the bottom), because the shorter panel fitted below the cursor at the rc.5 position and did not flip.
+- A drop report names the class and rectangle of a foreign window under the drop point, when there is one.
+
+Environment as above (one display 1920x1080, 114 percent, taskbar hidden).
+
+Results: two full runs on 2026-12-18 of every switcher end-to-end test: 32 cases passed, 1 failed, 1 skipped (display buttons, needs two displays) in each run.
+
+| Case | Result (both runs) |
+|---|---|
+| 8 regions, normal window | 8 of 8 pass; panel 339 by 161 px (296 by 140 points at 114 percent), top 55 px (48 points) under the cursor, centred within 1 px, window moved 4 to 5 px when it appeared; preview equal to the target inset by 14 px; frame equal to the target |
+| 8 regions, thick-frame window | 8 of 8 pass |
+| Maximized window to the left half | pass |
+| Maximized window to the bottom-right quarter | fail in both runs: the preview was the bottom-right quarter inset by 14 px (the switcher's target was right), but the window ended on the top-right quarter. An always-on-top helper window of device software, 416 by 112 px and attached to the dragged window (126 px right of its left edge, 15 px above its top), covered the whole bottom-right cell, so the harness found no clear spot in the cell, and that helper acted on the same drop. The cell sits about 11 px higher than in rc.5, where a clear spot was found. Passed once in a separate run of this test alone. |
+| Display button drop | pass; window maximized, frame 0,0 1920x1080 |
+| Window near the bottom | pass; panel bottom 28 px (24 points) above the cursor |
+| Drop away from the panel; Esc | pass |
+| 5 resizes, click without movement | 6 of 6 pass, no switcher window |
+| Badge idle and lit, panel hot region, preview click-through, windows removed | 5 of 5 pass |
+
+Not verified here: a second display (a two-button display card), mixed scale, touch, and the maximized bottom-right drop on a machine without that helper software.
