@@ -1129,13 +1129,29 @@ impl Rig {
             && work.right - b.right >= m
             && work.bottom - b.bottom >= m;
         let threshold = drag.moved.is_none_or(|v| (4.0..=6.5).contains(&v));
+        // Tight sizes of DW-D19: the layout card is 3 boxes + 2 gaps + 2 insets wide,
+        // both cards are one box high plus 2 insets, with a 4 point gap between them.
+        let px = |v: f32| Self::px(dpi, v);
+        let want_w = (3 * px(model::BOX_W) + 2 * px(model::GAP) + 2 * px(model::LAYOUT_PAD_X)).max(
+            self.displays.len() as i32 * px(model::BUTTON_W)
+                + (self.displays.len() as i32 - 1) * px(model::GAP)
+                + 2 * px(model::DISPLAY_PAD),
+        );
+        let want_h = px(model::BUTTON_H)
+            + 2 * px(model::DISPLAY_PAD)
+            + px(model::CARD_GAP)
+            + px(model::BOX_H)
+            + 2 * px(model::LAYOUT_PAD_Y);
+        let size_ok = (b.width() - want_w).abs() <= 1 && (b.height() - want_h).abs() <= 1;
         (
-            vertical && horizontal && margins && threshold,
+            vertical && horizontal && margins && threshold && size_ok,
             format!(
-                "cursor at appearance {},{} | panel {} | top minus cursor {below} (want {want_below}) or cursor minus bottom {above} (want {want_above}) | centre minus cursor x {dx} | 16-point margins {margins} | window moved {} px before it appeared",
+                "cursor at appearance {},{} | panel {} | top minus cursor {below} (want {want_below}) or cursor minus bottom {above} (want {want_above}) | centre minus cursor x {dx} | size {}x{} (want {want_w}x{want_h}) | 16-point margins {margins} | window moved {} px before it appeared",
                 drag.at.0,
                 drag.at.1,
                 rect_str(b),
+                b.width(),
+                b.height(),
                 drag.moved.map_or("n/a (maximized)".to_owned(), |v| format!("{v:.1}"))
             ),
         )
