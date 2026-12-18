@@ -177,6 +177,62 @@ pub fn dock_margin(dpi: u32) -> i32 {
     logical_to_physical(MARGIN as f32, dpi)
 }
 
+/// Text size of a button label at 100 percent scale, in points.
+pub const LABEL_PT: i32 = 15;
+/// Smallest text size a label may shrink to so that it fits, in points.
+pub const LABEL_MIN_PT: i32 = 11;
+
+/// How a button label is drawn so that it is not cut.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum LabelFit {
+    /// One line at this pixel height.
+    Line(i32),
+    /// Two lines (split at a space) at this pixel height.
+    TwoLines(String, String, i32),
+}
+
+/// Chooses how a label fits in `avail` pixels, with `width_at(text, px)` the
+/// width of a text at a pixel height. In order: one line at the base size;
+/// two lines at the base size when the label has a space; one line shrunk
+/// towards `min_px`; two lines shrunk. When nothing fits, the smallest try is
+/// returned and the end of the text is cut by the caller.
+pub fn fit_label(
+    text: &str,
+    base_px: i32,
+    min_px: i32,
+    avail: i32,
+    width_at: impl Fn(&str, i32) -> i32,
+) -> LabelFit {
+    let min_px = min_px.min(base_px);
+    // The split at a space that makes the longer line shortest.
+    let split = text
+        .match_indices(' ')
+        .map(|(i, _)| (text[..i].to_owned(), text[i + 1..].to_owned()))
+        .min_by_key(|(a, b)| width_at(a, base_px).max(width_at(b, base_px)));
+    let two_fit = |px: i32| {
+        split
+            .as_ref()
+            .filter(|(a, b)| width_at(a, px) <= avail && width_at(b, px) <= avail)
+            .map(|(a, b)| LabelFit::TwoLines(a.clone(), b.clone(), px))
+    };
+    if width_at(text, base_px) <= avail {
+        return LabelFit::Line(base_px);
+    }
+    if let Some(fit) = two_fit(base_px) {
+        return fit;
+    }
+    for px in (min_px..base_px).rev() {
+        if width_at(text, px) <= avail {
+            return LabelFit::Line(px);
+        }
+    }
+    for px in (min_px..base_px).rev() {
+        if let Some(fit) = two_fit(px) {
+            return fit;
+        }
+    }
+    LabelFit::Line(min_px)
+}
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -342,5 +398,30 @@ mod tests {
         let work = PxRect::from_size(100, 50, 300, 200);
         let r = dock_rect(work, (360, 400), 12);
         assert_eq!((r.left, r.top, r.right, r.bottom), (100, 50, 400, 250));
+    }
+
+    #[test]
+    fn a_label_stays_on_one_line_wraps_at_a_space_or_shrinks() {
+        // A text 4 pixels wide per character per 10 pixels of height.
+        let w = |t: &str, px: i32| t.chars().count() as i32 * px * 4 / 10;
+        // 6 chars at 15 px = 36: fits.
+        assert_eq!(fit_label("Extend", 15, 11, 40, w), LabelFit::Line(15));
+        // 11 chars = 66 > 40; split "Second" / "only" = 36 / 24: two lines.
+        assert_eq!(
+            fit_label("Second only", 15, 11, 40, w),
+            LabelFit::TwoLines("Second".into(), "only".into(), 15)
+        );
+        // No space: 9 chars at 15 = 54 > 40, at 11 = 39: shrinks.
+        assert_eq!(fit_label("Duplicate", 15, 11, 40, w), LabelFit::Line(11));
+        // Too long for anything: the smallest single line, cut by the caller.
+        assert_eq!(
+            fit_label("Duplicateeeeeee", 15, 11, 40, w),
+            LabelFit::Line(11)
+        );
+        // Two long words shrink together.
+        assert_eq!(
+            fit_label("Abcdefgh ijklmnop", 15, 11, 40, w),
+            LabelFit::TwoLines("Abcdefgh".into(), "ijklmnop".into(), 12)
+        );
     }
 }

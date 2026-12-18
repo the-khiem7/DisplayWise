@@ -8,7 +8,10 @@
 
 use crate::geometry::{logical_to_physical, PxRect};
 use crate::hotkey::Hotkey;
-use crate::panel_layout::{hit, layout, ItemState, Layout, PanelItem, PanelView};
+use crate::panel_layout::{
+    fit_label, hit, layout, ItemState, LabelFit, Layout, PanelItem, PanelView, LABEL_MIN_PT,
+    LABEL_PT,
+};
 use crate::{PlatformError, Result};
 use std::sync::atomic::{AtomicIsize, AtomicU32, Ordering};
 use std::sync::mpsc::{channel, Receiver, Sender};
@@ -564,6 +567,84 @@ unsafe fn text_out(dc: windows::Win32::Graphics::Gdi::HDC, text: &str, rect: PxR
     );
 }
 
+/// The semibold system font of the panel labels, `px` pixels tall.
+unsafe fn label_font(px: i32) -> windows::Win32::Graphics::Gdi::HFONT {
+    CreateFontW(
+        -px,
+        0,
+        0,
+        0,
+        600,
+        0,
+        0,
+        0,
+        windows::Win32::Graphics::Gdi::FONT_CHARSET(1),
+        windows::Win32::Graphics::Gdi::FONT_OUTPUT_PRECISION(0),
+        windows::Win32::Graphics::Gdi::FONT_CLIP_PRECISION(0),
+        windows::Win32::Graphics::Gdi::FONT_QUALITY(5),
+        0,
+        w!("Segoe UI"),
+    )
+}
+
+/// Width in pixels of a single line of text in the font selected into `dc`.
+unsafe fn text_width(dc: windows::Win32::Graphics::Gdi::HDC, text: &str) -> i32 {
+    let wide_text: Vec<u16> = text.encode_utf16().collect();
+    let mut size = windows::Win32::Foundation::SIZE::default();
+    let _ = windows::Win32::Graphics::Gdi::GetTextExtentPoint32W(dc, &wide_text, &mut size);
+    size.cx
+}
+
+/// Width of a text at a label font size, measured on `dc`.
+unsafe fn label_width(dc: windows::Win32::Graphics::Gdi::HDC, text: &str, px: i32) -> i32 {
+    let f = label_font(px);
+    let old = SelectObject(dc, f.into());
+    let width = text_width(dc, text);
+    SelectObject(dc, old);
+    let _ = DeleteObject(f.into());
+    width
+}
+
+/// Draws a button label centred in `rect`, as [`fit_label`] decides.
+unsafe fn draw_label(
+    dc: windows::Win32::Graphics::Gdi::HDC,
+    text: &str,
+    rect: PxRect,
+    base_px: i32,
+    min_px: i32,
+    flags: u32,
+) {
+    let fit = fit_label(text, base_px, min_px, rect.width(), |t, px| {
+        label_width(dc, t, px)
+    });
+    let size = match &fit {
+        LabelFit::Line(px) | LabelFit::TwoLines(_, _, px) => *px,
+    };
+    let f = label_font(size);
+    let old = SelectObject(dc, f.into());
+    match &fit {
+        LabelFit::Line(_) => text_out(dc, text, rect, flags),
+        LabelFit::TwoLines(first, second, px) => {
+            let line_h = (*px as f32 * 1.3).round() as i32;
+            let mid = (rect.top + rect.bottom) / 2;
+            let upper = PxRect {
+                top: mid - line_h,
+                bottom: mid,
+                ..rect
+            };
+            let lower = PxRect {
+                top: mid,
+                bottom: mid + line_h,
+                ..rect
+            };
+            text_out(dc, first, upper, flags);
+            text_out(dc, second, lower, flags);
+        }
+    }
+    SelectObject(dc, old);
+    let _ = DeleteObject(f.into());
+}
+
 unsafe fn paint(hwnd: HWND, state: &State) {
     let mut ps = PAINTSTRUCT::default();
     let screen = BeginPaint(hwnd, &mut ps);
@@ -583,22 +664,7 @@ unsafe fn paint(hwnd: HWND, state: &State) {
     let _ = DeleteObject(background.into());
 
     let px = |v: i32| logical_to_physical(v as f32, state.dpi);
-    let font = CreateFontW(
-        -px(15),
-        0,
-        0,
-        0,
-        600,
-        0,
-        0,
-        0,
-        windows::Win32::Graphics::Gdi::FONT_CHARSET(1),
-        windows::Win32::Graphics::Gdi::FONT_OUTPUT_PRECISION(0),
-        windows::Win32::Graphics::Gdi::FONT_CLIP_PRECISION(0),
-        windows::Win32::Graphics::Gdi::FONT_QUALITY(5),
-        0,
-        w!("Segoe UI"),
-    );
+    let font = label_font(px(LABEL_PT));
     let old_font = SelectObject(dc, font.into());
     SetBkMode(dc, TRANSPARENT);
     let center = 0x1 | 0x4 | 0x20 | 0x8000; // DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS
@@ -639,7 +705,16 @@ unsafe fn paint(hwnd: HWND, state: &State) {
             right: r.right - px(4),
             bottom: r.bottom,
         };
-        text_out(dc, &cell.view.label, inset, center);
+        // A label that is wider than its button goes on two lines or shrinks
+        // (down to a minimum) before the end of the text is cut.
+        draw_label(
+            dc,
+            &cell.view.label,
+            inset,
+            px(LABEL_PT),
+            px(LABEL_MIN_PT),
+            center,
+        );
     }
     let _ = null_brush;
 
@@ -663,4 +738,59 @@ unsafe fn paint(hwnd: HWND, state: &State) {
     let _ = DeleteObject(HGDIOBJ::from(bitmap));
     let _ = DeleteDC(dc);
     let _ = EndPaint(hwnd, &ps);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::panel_layout::{ItemView, Row};
+    use crate::projection::ProjectionMode;
+
+    #[test]
+    fn every_display_mode_label_fits_its_button_without_being_cut() {
+        let view = PanelView {
+            rows: vec![Row::Buttons(
+                ProjectionMode::ALL
+                    .iter()
+                    .map(|m| ItemView {
+                        item: PanelItem::Projection(*m),
+                        label: m.label().to_owned(),
+                        state: ItemState::Normal,
+                    })
+                    .collect(),
+            )],
+            status: String::new(),
+            status_is_error: false,
+        };
+        // SAFETY: a private memory DC, deleted at the end.
+        let dc = unsafe { CreateCompatibleDC(None) };
+        for dpi in [96u32, 110, 120, 144, 168, 192] {
+            let px = |v: i32| logical_to_physical(v as f32, dpi);
+            let l = layout(&view, dpi);
+            for cell in &l.cells {
+                let avail = cell.rect.width() - 2 * px(4);
+                let label = cell.view.label.as_str();
+                // SAFETY: measuring on the private DC.
+                let w = |t: &str, s: i32| unsafe { label_width(dc, t, s) };
+                let fit = fit_label(label, px(LABEL_PT), px(LABEL_MIN_PT), avail, w);
+                let widest = match &fit {
+                    LabelFit::Line(s) => w(label, *s),
+                    LabelFit::TwoLines(a, b, s) => {
+                        // two lines must fit the button height
+                        let line_h = (*s as f32 * 1.3).round() as i32;
+                        assert!(2 * line_h <= cell.rect.height(), "dpi {dpi} {label:?}");
+                        w(a, *s).max(w(b, *s))
+                    }
+                };
+                assert!(
+                    widest <= avail,
+                    "dpi {dpi} {label:?}: {fit:?} {widest} > {avail}"
+                );
+            }
+        }
+        // SAFETY: created above.
+        unsafe {
+            let _ = DeleteDC(dc);
+        }
+    }
 }
