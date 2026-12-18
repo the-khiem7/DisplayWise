@@ -1247,7 +1247,23 @@ impl Rig {
         let drop_clear = self.settle_in_cell(point, half);
         let drop_point = cursor();
         let before_release = win.visible();
-        let foreign_under = !owned(window_at(drop_point.0, drop_point.1));
+        let under = window_at(drop_point.0, drop_point.1);
+        let foreign_under = !owned(under);
+        let foreign_class = if foreign_under {
+            let mut wr = RECT::default();
+            // SAFETY: valid out pointer.
+            let _ = unsafe { GetWindowRect(under, &mut wr) };
+            format!(
+                "{} {},{} {}x{}",
+                class_of(under),
+                wr.left,
+                wr.top,
+                wr.right - wr.left,
+                wr.bottom - wr.top
+            )
+        } else {
+            String::new()
+        };
         self.release();
         let placed = wait_until(2500, || near(win.visible(), target, 1));
         let after = win.visible();
@@ -1269,7 +1285,7 @@ impl Rig {
             &label,
             ok,
             format!(
-                "start {}{} | panel up {} badges {badges} | {placement} | foreground kept {fg_ok} | cell hot {hot} other idle {other_idle} | preview {} expected {} ok {preview_ok} | before release {} expected {} got {} placed {placed} zoomed {still_zoomed} foreign window under the drop point {foreign_under} (moved to a clear spot {drop_clear}) | {idle_detail} | click reaches window {clicks}",
+                "start {}{} | panel up {} badges {badges} | {placement} | foreground kept {fg_ok} | cell hot {hot} other idle {other_idle} | preview {} expected {} ok {preview_ok} | before release {} expected {} got {} placed {placed} zoomed {still_zoomed} foreign window under the drop point {foreign_under} {foreign_class:?} at {drop_point:?} (moved to a clear spot {drop_clear}) | {idle_detail} | click reaches window {clicks}",
                 rect_str(drag.start_frame),
                 if drag.was_zoomed { " (maximized)" } else { "" },
                 drag.up,
@@ -1330,9 +1346,9 @@ impl Rig {
         let work = self.work_of(d);
         let area = PxRect::from_size(
             work.left + 300,
-            work.bottom - 260,
+            work.bottom - 220,
             560.min(work.width() as u32 - 400),
-            240,
+            200,
         );
         let Some(drag) = self.begin_at(&label, Kind::Normal, area, false) else {
             return;
