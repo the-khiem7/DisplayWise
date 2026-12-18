@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0-rc.6] - 2026-12-18
+
+### Changed
+
+- Window switcher: the drag panel has less empty space and larger targets. Its two cards have 6 points of padding and sit 4 points apart; display buttons are 106 by 54 points and layout boxes 90 by 54, with 6 points between them. Placement, previews and drop results are unchanged.
+- README picture and landing page demo show the tighter panel.
+
 ## [0.1.0-rc.5] - 2026-12-17
 
 ### Added

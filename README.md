@@ -7,7 +7,7 @@
 
 DisplayWise is a small Windows tray app for people who work with more than one display. It places windows in a layout as you drag them. It reopens a set of apps in one click. It keeps everyday actions in a small panel, and it helps you find the cursor.
 
-This is release candidate 0.1.0-rc.5. Download the single executable and its SHA-256 file from the [Releases](https://github.com/the-khiem7/DisplayWise/releases) page, or build it from source.
+This is release candidate 0.1.0-rc.6. Download the single executable and its SHA-256 file from the [Releases](https://github.com/the-khiem7/DisplayWise/releases) page, or build it from source.
 
 **Jump to:** [Features](#features) · [How it works](#how-it-works) · [Build](#build-and-run) · [Configuration](#configuration) · [Hotkeys](#hotkeys) · [Limits](#limits-and-unverified-items) · [License](#license)
 
@@ -20,7 +20,7 @@ This is release candidate 0.1.0-rc.5. Download the single executable and its SHA
   <img src="assets/scene-switcher.webp" alt="A window is dragged over a plain desktop. A small panel under the cursor shows a display button and three layout boxes, with the left half lit. A light preview covers the left half of the display, and a number badge sits at the lower left." width="100%">
 </picture>
 
-Drag a window by its title bar. After a few pixels of movement a small panel opens under the cursor and stays there. Its upper card has a button for each display; its row of three boxes offers eight layouts: four quarters, left or right half, top or bottom half. The box under the cursor lights up and a light preview on the display shows where the window will go. Drop the window on a box and it moves and resizes to fit that part of the display. Drop it on a display button and it is maximized on that display.
+Drag a window by its title bar. After a few pixels of movement a small, compact panel opens under the cursor and stays there. Its upper card has a button for each display; its row of three boxes offers eight layouts: four quarters, left or right half, top or bottom half. The box under the cursor lights up and a light preview on the display shows where the window will go. Drop the window on a box and it moves and resizes to fit that part of the display. Drop it on a display button and it is maximized on that display.
 
 Every display shows its number in the lower left corner while you drag, and the number of the target display is lit. With two or more displays, hover a button to aim the layouts at that display. Drop the window anywhere else and it stays where it is. Esc cancels. Resizing a window or clicking its title bar shows nothing. The panel can be turned off in the settings.
 
@@ -104,7 +104,7 @@ The binary is `target/release/displaywise.exe`. Start it and look for the tray i
 
 ## Run the release candidate
 
-The release candidate is one file, `DisplayWise-0.1.0-rc.5-windows-x64.exe`. It needs nothing next to it and has no installer.
+The release candidate is one file, `DisplayWise-0.1.0-rc.6-windows-x64.exe`. It needs nothing next to it and has no installer.
 
 - Start: run the file. No window opens at start. Look for the DisplayWise icon in the notification area of the taskbar (it may be under the hidden icons arrow) and open `Settings` from its menu.
 - Settings file: `config.toml` in the `DisplayWise` folder of your roaming application data. It is created at the first start. Delete it to return to the defaults.
