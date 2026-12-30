@@ -6,6 +6,8 @@ mod cursor;
 mod groups;
 mod notify;
 mod panel;
+#[cfg(all(test, windows))]
+mod screens_snapshot;
 mod settings;
 mod snap_note;
 mod switcher;

@@ -470,6 +470,60 @@ fn side_by_side(
 
 #[test]
 #[ignore = "writes PNG files; set DW_SETTINGS_PNG_DIR"]
+fn p14_settings_pictures() {
+    let Some(dir) = std::env::var_os("DW_SETTINGS_PNG_DIR").map(PathBuf::from) else {
+        eprintln!("DW_SETTINGS_PNG_DIR is not set; nothing written");
+        return;
+    };
+    std::fs::create_dir_all(&dir).expect("output folder");
+    let config = Config {
+        first_run_seen: true,
+        groups: sample_groups(),
+        ..Config::default()
+    };
+    let shot = |name, ui: SettingsUi, config: &Config, env: Env| Shot {
+        name,
+        sketch: None,
+        ui,
+        config: config.clone(),
+        env,
+        size: crate::app::SETTINGS_SIZE,
+        framed: true,
+    };
+    let mut shots = Vec::new();
+    // the editor with no window to save: the empty state with Refresh
+    let mut ui = SettingsUi::new(&config);
+    ui.page = Page::AppGroups;
+    ui.editor = Some(GroupEditor::new_group(Vec::new()));
+    shots.push(shot("editor-no-windows", ui, &config, base_env()));
+    // an edited group whose third app sits on a display that is gone
+    let mut gone = config.clone();
+    gone.groups[0].entries[2].display.name = "\\\\.\\DISPLAY3".into();
+    gone.groups[0].entries[2].display.index = 2;
+    let mut ui = SettingsUi::new(&gone);
+    ui.page = Page::AppGroups;
+    ui.editor = Some(GroupEditor::edit(&gone.groups[0]));
+    shots.push(shot("editor-missing-display", ui, &gone, base_env()));
+    // the quick panel page with its Identify displays link
+    let mut ui = SettingsUi::new(&config);
+    ui.page = Page::QuickPanel;
+    shots.push(shot("quick-panel-identify", ui, &config, base_env()));
+    let mut written = 0;
+    for (theme_name, theme) in [("light", Theme::LIGHT), ("dark", Theme::DARK)] {
+        for (pct, scale) in [(100u32, 1.0f32), (115, 1.15)] {
+            for s in shots.iter_mut() {
+                let pic = render(s, &theme, scale);
+                let name = format!("v02-p14-{}-{theme_name}-{pct}.png", s.name);
+                write_rgb(&dir.join(name), pic.0, pic.1, &pic.2);
+                written += 1;
+            }
+        }
+    }
+    eprintln!("{written} pictures written");
+}
+
+#[test]
+#[ignore = "writes PNG files; set DW_SETTINGS_PNG_DIR"]
 fn settings_pictures() {
     let Some(dir) = std::env::var_os("DW_SETTINGS_PNG_DIR").map(PathBuf::from) else {
         eprintln!("DW_SETTINGS_PNG_DIR is not set; nothing written");
