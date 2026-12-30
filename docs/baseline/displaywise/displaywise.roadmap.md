@@ -3,8 +3,8 @@ baseline_schema: "3.1.0"
 pack: "displaywise"
 document: "roadmap"
 status: "active"
-updated: "2026-12-30"
-code_ref: "05cc9b3"
+updated: "2026-12-31"
+code_ref: "3f3c790"
 ---
 
 # DisplayWise - Roadmap
@@ -21,6 +21,13 @@ code_ref: "05cc9b3"
 | Phase 6 | Brand, README and landing | published |
 | Phase 7 | MVP v0.1 release | released as v0.1.0 (Latest, 2026-12-30) |
 | Phase 8 | Window Switcher rework: drag panel | done on one display (tighter panel of DW-D19, shipped in v0.1.0); two-display items verified by unit tests only |
+| Phase 9 | v0.2.0 design system and tokens | planned; the design system draft is written |
+| Phase 10 | v0.2.0 sketches | planned; waits for Phase 9 |
+| Phase 11 | v0.2.0 shell and shared components | planned; waits for the sketch pick and DW-D20 |
+| Phase 12 | v0.2.0 quick panel | planned |
+| Phase 13 | v0.2.0 settings with left navigation | planned |
+| Phase 14 | v0.2.0 other screens | planned |
+| Phase 15 | v0.2.0 polish, accessibility, scale tests, release | planned |
 
 Execution: phases run in order and every step ends with its own commit. Nothing is pushed or published without an explicit go.
 
@@ -217,6 +224,88 @@ Publish later (steps only, none executed):
   - Removed in rc.3: the tile model (`targets`), the tile grid overlay window and the hit-test grid helper. Removed in rc.5: the placement at the window top edge.
   - Coexistence (rc.4): the Windows snap layouts bar can show at the top centre during any drag while that Windows option is on; DisplayWise does not touch the option. The settings window has a note and a button that opens `ms-settings:multitasking`.
   - Limits: the system move loop owns the mouse, so the panel is never clicked, only hovered by the polled cursor; touch dragging of a title bar is not covered; the panel stays where it appeared.
+
+## v0.2.0: UI and UX overhaul
+
+Goal of the release: every window feels like a modern Windows 11 desktop app. The quick panel becomes tiles with icons and states, the settings window gets a left navigation with short pages, and the missing screens (first run, group editor, hotkey capture, toasts, about) are added. Behaviour of the features stays as in v0.1.0. Sources: `docs/design/design-system.md` (tokens and components), `docs/design/screen-inventory.md` (screens with build, later or skip), DW-D20 (toolkit, proposed).
+
+Rules for every v0.2.0 phase:
+
+- No phase writes the registry, the clipboard or a Windows setting. Autostart stays a user action in the settings window; tests never toggle it. Reading system values (app mode, accent colour, high contrast, animation effects, display configuration) is allowed.
+- Disk: one shared `target`, narrow `cargo check -p` and `cargo test -p` commands, free space checked before a full build (stop under 10 GB). On 2026-12-31 the drive had 88.9 GB free and `target` was empty after a clean, so the first full build of a phase is a cold build (estimated 3 to 5 GB of `target`, measured when it runs).
+- Evidence is committed only when it holds no personal data: screenshots show own windows on a plain background, never a real desktop, and are taken at 100 and 115 percent in light and dark.
+- Runs that open real windows on screen need a free test slot on the machine; phases list them as real-machine effects.
+
+## Phase 9: v0.2.0 design system and tokens
+
+- Depends on: Phase 8
+- Goal: one source of visual truth that code and sketches share.
+- Steps: (1) review `docs/design/design-system.md` (type, spacing, radii, elevation, colour tokens light, dark and high contrast, states, icon list and licence rule, motion, components); (2) generate `tokens.css` from its tables for the sketches (a small script or by hand, checked by a test that compares names); (3) a contrast check of every text and state pair against its surface (4.5:1 text, 3:1 non-text), as a unit test over the token tables once they exist in code (Phase 11) and as a script over `tokens.css` now; (4) draw the icon set as SVG under `assets/icons/` on the 20 point grid; (5) settle the open token questions (accent source default, drag panel accent).
+- Evidence: the reviewed design system file, `tokens.css`, the icon SVG files with a contact sheet page, the contrast check output.
+- Real-machine effects: none (documents, a stylesheet and SVG files; the contact sheet is rendered headless in a temporary folder).
+- Disk: under 5 MB; no Cargo build.
+- Exit criteria: every token used by the Phase 10 sketches exists in the tables; every icon listed has light and dark renders on the contact sheet; contrast check passes; the accent questions are answered.
+
+## Phase 10: v0.2.0 sketches
+
+- Depends on: Phase 9
+- Goal: pick one direction per screen before any code (DW-D15).
+- Steps: (1) one HTML sketch file per screen with 2 or 3 distinct directions: quick panel, settings shell and each settings page (General, Window switcher, Cursor, Hotkeys, Quick panel, App groups, About), first run, group editor, hotkey capture, toasts and info bars, empty and error states, tray menu, drag panel token check; (2) each direction in light and dark, at 100 and 115 percent, using only `tokens.css`; (3) one index page that shows every screen with its directions side by side and a recommendation per screen; (4) PNG renders per frame for review; (5) the pick per screen is recorded as a decision in the hallucination document.
+- Evidence: the sketch pages and renders (kept private, outside the published tree), the pick recorded per screen.
+- Real-machine effects: none (headless browser renders in a temporary folder).
+- Disk: about 50 to 100 MB of renders; no Cargo build.
+- Exit criteria: every build screen of the inventory has a picked direction; no code of Phases 11 to 14 starts before the pick of its screens.
+
+## Phase 11: v0.2.0 shell and shared components
+
+- Depends on: Phase 10, DW-D20 decided
+- Goal: the token module, the theme and the shared components every screen is built from, on the chosen toolkit.
+- Steps (written for option A of DW-D20): (1) spike on the settings window: glow renderer instead of wgpu, transparent window, main window backdrop on the window handle and read back, dark title bar, round corners, `Segoe UI Variable` from the system fonts folder with fallback, release size before and after, screenshots at 100 and 115 percent light and dark; record the result and the fallback taken; (2) `displaywise-platform::tokens`: the token tables as Rust constants and a `Theme` built from the app mode, the accent source (read only) and high contrast, with a change notification; contrast unit test; (3) egui theme: `Visuals` and `Style` from the tokens, fonts, icon loading from `assets/icons/` (SVG renderer); (4) components: nav item, card, settings row, toggle, segmented control, list row, empty state, info bar, button primary, secondary and subtle, tooltip, dialog, combo box, text box, slider, progress ring, hotkey capture, display picker, each with keyboard handling and AccessKit names, and a gallery example window that shows all of them; (5) native side: the drag panel colour table replaced by the token theme (look unchanged with the brand accent, checked by its existing render tests), a shared icon rasterizer for the native panels, a native toast window (layered, no-activate, top-most, bottom right of the work area); (6) reduced motion and high contrast switches read from the system.
+- Evidence: spike notes with measured sizes and DWM read-back values; unit tests for tokens, contrast, theme switching and component state logic; gallery screenshots at 100 and 115 percent light and dark; the drag panel render tests still pass unchanged.
+- Real-machine effects: the spike and the gallery open own windows on screen (needs a test slot); the toast window is shown with own text only; nothing else.
+- Disk: cold build 3 to 5 GB in `target` (estimate), plus about 0.5 GB per release size measurement; `egui_extras` with SVG support and an SVG renderer added.
+- Exit criteria: the spike result is recorded and the backdrop decision (on or opaque fallback) is made; all components exist with tests; the gallery matches the picked sketches in both themes at both scales; `cargo fmt`, `clippy -D warnings` and `cargo test --workspace` pass.
+
+## Phase 12: v0.2.0 quick panel
+
+- Depends on: Phase 11
+- Goal: the quick panel of the picked sketch: tiles with icons and states, display mode segmented control, group list with empty state, both themes.
+- Steps: (1) pure layout from tokens in `panel_layout` (header, tile grid, segmented control, group list, status line), hit test, focus order, tested at 100, 125, 150, 175 and 200 percent; (2) drawing moves from GDI to the software canvas and a layered window with per-pixel alpha, rounded corners and the `elevation.3` shadow, as the drag panel; (3) states: on, off, pressed, hover, disabled, busy, unavailable (no microphone), keyboard focus ring; (4) current display mode read with a read-only display configuration query and shown as the selected segment; (5) keyboard: Tab and arrow keys, Enter and Space, Esc; (6) accessibility: an AccessKit tree on the panel window (tile names, toggle states, radio group for the display modes, list of groups); (7) open and close motion with reduced motion respected; (8) the settings button opens the settings window at the quick panel page, the empty group state opens it at App groups.
+- Evidence: layout and model unit tests; the existing end-to-end panel test adapted to the new layout (same safety rules: own windows, faked shell, display mode and recorder calls); screenshots at 100 and 115 percent light and dark; an accessibility tree dump of the panel.
+- Real-machine effects: the end-to-end test opens the panel and presses its buttons with the mouse on the panel only; microphone mute and unmute of the default device, restored after the test as in v0.1.0; one screenshot file in a temporary folder, deleted at once; the show desktop, display mode and recorder calls stay faked. No display mode change. Needs a test slot.
+- Disk: incremental builds, under 1 GB more in `target`.
+- Exit criteria: every action works from the new panel with mouse and keyboard; the panel follows the app mode and the accent; a screen reader tree lists every control with a name; screenshots match the picked sketch.
+
+## Phase 13: v0.2.0 settings with left navigation
+
+- Depends on: Phase 11
+- Goal: the settings window of the picked sketch: left navigation and pages General, Window switcher, Cursor, Hotkeys, Quick panel, App groups and About.
+- Steps: (1) shell: navigation pane, page area, page change motion, window size 880 by 640 with a minimum of 640 by 480, narrow layout below 640 points; (2) General: start with Windows, theme, accent source, configuration folder shown without the user name with `Open folder`, reset to defaults with a confirm dialog; (3) Window switcher: switch, small panel picture, snap bar note as an info bar with its settings button; (4) Cursor: lock switch, lock now, state, shake switch and sensitivity; (5) Hotkeys: every hotkey on one page with the hotkey capture control and per-row errors, the leftover overlay hotkey handled as decided; (6) Quick panel: switch, display picker, screenshot folder, open now; (7) App groups: group cards with launch, edit, delete and last results, `New group`; (8) About: version, licence, source link, releases link opened in the browser on a click; (9) configuration layout: new keys (`appearance.theme`, `appearance.accent`, first run seen) with a version bump and a test that loads version 5 files.
+- Evidence: unit tests for every page's state logic and the configuration migration; screenshots of every page at 100 and 115 percent light and dark; an AccessKit tree dump of each page; a keyboard-only walk through every page recorded as a test of the focus order.
+- Real-machine effects: own settings window on screen (test slot); the configuration file is written only in a temporary folder during tests; the autostart switch is not toggled; `Open folder` and the browser links are not pressed in tests.
+- Disk: incremental builds, under 1 GB more in `target`.
+- Exit criteria: every v0.1.0 setting is reachable on its page; no page shows the user name or a full local path; errors use the error tokens; screenshots match the picked sketches; gates pass.
+
+## Phase 14: v0.2.0 other screens
+
+- Depends on: Phase 13 (Phase 12 for the toasts started from the panel)
+- Goal: first run, app group editor, hotkey capture flows, toasts and the remaining states of the inventory.
+- Steps: (1) first run window on the first start without a configuration file: features, hotkeys, start with Windows switch, `Open settings`; never shown again once closed; (2) group editor dialog: name, window picker with icons and titles, entries with display picker, remove, wait time, validation; replaces the inline capture list; confirm delete dialog; (3) hotkey capture: capture mode, conflict and refusal messages, cancel and clear; (4) toasts for group launches from the tray or the panel (`2 of 3 placed`, `Show details`), cursor lock and release, screenshot saved, errors; (5) identify displays: shows the number badges for 3 seconds from the display pickers; (6) tray menu: icons, separators, lock label by state, `About`, disabled `No app groups yet`; (7) empty and error states of the inventory.
+- Evidence: unit tests of the editor, capture and toast models; screenshots of each screen and state at 100 and 115 percent light and dark; end-to-end group test extended to the editor with the repository test program only.
+- Real-machine effects: own windows on screen; the group test starts only the repository test program; toasts and badges are own windows; no input to other programs; test slot needed.
+- Disk: incremental builds, under 1 GB more in `target`.
+- Exit criteria: every build screen of the inventory exists and matches its picked sketch; first run shows once; gates pass.
+
+## Phase 15: v0.2.0 polish, accessibility, scale tests and release
+
+- Depends on: Phase 12, Phase 13, Phase 14
+- Goal: a consistent, accessible, scale-correct v0.2.0 and its release.
+- Steps: (1) visual pass over every screen against the sketches, spacing and token use; (2) accessibility: keyboard-only use of every screen, AccessKit names and roles checked from tree dumps, contrast test, high contrast mode, reduced motion; (3) scale: model tests at 100, 125, 150, 175 and 200 percent and screenshots at 100 and 115 percent light and dark of every screen as evidence; (4) README, landing page and pictures updated to the new look from their HTML sources; CHANGELOG; (5) release build as in v0.1.0 (static C runtime, path prefixes remapped, byte scan for personal data, icon and version check), size compared with v0.1.0; (6) smoke test of the packaged executable from an empty temporary folder; (7) publish only on an explicit go.
+- Evidence: the screenshot set, the accessibility and contrast results, the release size and SHA-256, the smoke test log, the leak audit result.
+- Real-machine effects: real-app tests of the packaged executable (tray, settings, quick panel, toasts) need a test slot; high contrast and reduced motion are switched only by a person by hand, or tested through injected values, never set by a test; nothing writes the registry, the clipboard or a Windows setting.
+- Disk: one release build (about 0.5 to 1 GB in `target`), the executable in `dist/`.
+- Exit criteria: all gates pass; every screen has its four screenshots; accessibility and contrast checks pass; the smoke test passes; the release waits for a go.
+
 ## Bug list from the rc.2 trial
 
 Set aside on 2026-12-18: no separate bug list is collected now; work focuses on the core feature, the layout boxes of the Window Switcher (Phase 8, DW-D16).
@@ -238,7 +327,7 @@ Set aside on 2026-12-18: no separate bug list is collected now; work focuses on 
 
 ## Next action
 
-v0.1 is done. The v0.2 backlog (above) waits for a go before any work starts.
+v0.1 is done. v0.2.0 is planned as a UI and UX overhaul (Phases 9 to 15). Next: review the design system (Phase 9) and decide DW-D20 (toolkit); the sketches of Phase 10 start after the token review. The feature backlog above was named v0.2 in DW-D7; its release slot after the overhaul is not decided.
 
 Not verified, needs a two-display machine (pure-logic tests cover the arithmetic):
 
