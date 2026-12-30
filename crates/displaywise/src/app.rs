@@ -7,6 +7,7 @@ use crate::groups_ui::GroupsPanel;
 use crate::panel::{other_hotkeys, PanelHandle, PanelSettings};
 use crate::switcher::SwitcherHandle;
 use crate::visibility::{Action, WindowVisibility};
+use displaywise_platform::panel_layout::SettingsPage;
 use displaywise_platform::shake;
 use displaywise_platform::shell_open::open_multitasking_settings;
 use displaywise_platform::Platform;
@@ -92,6 +93,17 @@ fn group_list(config: &Config) -> Vec<(u64, String)> {
         .collect()
 }
 
+/// Shows the settings window and gives it the focus; centred the first time.
+fn show_settings(ctx: &egui::Context, placed: &AtomicBool) {
+    if !placed.swap(true, Ordering::SeqCst) {
+        let pos = egui::ViewportCommand::center_on_screen(ctx)
+            .unwrap_or(egui::ViewportCommand::OuterPosition([120.0, 120.0].into()));
+        ctx.send_viewport_cmd(pos);
+    }
+    ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
+    ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+}
+
 /// Text for a display in a list.
 fn display_label(d: &displaywise_platform::DisplayInfo) -> String {
     format!(
@@ -126,6 +138,8 @@ pub struct DisplayWiseApp {
     group_items: Arc<Mutex<HashMap<MenuId, u64>>>,
     shown_groups: Vec<(u64, String)>,
     quitting: Arc<AtomicBool>,
+    /// The settings section the quick panel asked for; scrolled to once.
+    settings_page: Arc<Mutex<Option<SettingsPage>>>,
     visibility: WindowVisibility,
     _tray: TrayIcon,
 }
@@ -173,7 +187,7 @@ impl DisplayWiseApp {
         let panel_id = panel_item.id().clone();
         let lock_id = lock_item.id().clone();
         let settings_id = settings_item.id().clone();
-        let placed = AtomicBool::new(false);
+        let placed = Arc::new(AtomicBool::new(false));
         let quit_id = quit_item.id().clone();
         let repaint_ctx = ctx.clone();
         let runner = GroupRunner::new(Arc::clone(&platform), move || repaint_ctx.request_repaint());
@@ -191,6 +205,19 @@ impl DisplayWiseApp {
             group_list(&config),
             Some(cursor.clone()),
         );
+        let settings_page: Arc<Mutex<Option<SettingsPage>>> = Arc::default();
+        {
+            let (ctx, placed, page) =
+                (ctx.clone(), Arc::clone(&placed), Arc::clone(&settings_page));
+            panel.set_settings_opener(Arc::new(move |wanted| {
+                if let Ok(mut p) = page.lock() {
+                    *p = Some(wanted);
+                }
+                show_settings(&ctx, &placed);
+                ctx.request_repaint();
+            }));
+        }
+        let handler_placed = Arc::clone(&placed);
         let handler_panel = panel.clone();
         let handler_cursor = cursor.clone();
         let group_items: Arc<Mutex<HashMap<MenuId, u64>>> = Arc::default();
@@ -210,13 +237,7 @@ impl DisplayWiseApp {
             } else if event.id == lock_id {
                 handler_cursor.toggle();
             } else if event.id == settings_id {
-                if !placed.swap(true, Ordering::SeqCst) {
-                    let pos = egui::ViewportCommand::center_on_screen(&handler_ctx)
-                        .unwrap_or(egui::ViewportCommand::OuterPosition([120.0, 120.0].into()));
-                    handler_ctx.send_viewport_cmd(pos);
-                }
-                handler_ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
-                handler_ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+                show_settings(&handler_ctx, &handler_placed);
             } else if event.id == quit_id {
                 handler_quitting.store(true, Ordering::SeqCst);
                 handler_ctx.send_viewport_cmd(egui::ViewportCommand::Close);
@@ -252,6 +273,7 @@ impl DisplayWiseApp {
             group_items,
             shown_groups: Vec::new(),
             quitting,
+            settings_page,
             visibility: WindowVisibility::new(),
             _tray: tray,
         };
@@ -501,7 +523,15 @@ impl DisplayWiseApp {
             self.save_config();
         }
 
+        let wanted = self.settings_page.lock().ok().and_then(|mut p| p.take());
+        let anchor = |ui: &mut egui::Ui, page: SettingsPage| {
+            if wanted == Some(page) {
+                ui.allocate_response(egui::Vec2::ZERO, egui::Sense::hover())
+                    .scroll_to_me(Some(egui::Align::TOP));
+            }
+        };
         ui.add_space(8.0);
+        anchor(ui, SettingsPage::QuickPanel);
         if self.draw_panel_settings(ui) {
             self.panel.apply(
                 PanelSettings::from_config(&self.config),
@@ -517,6 +547,7 @@ impl DisplayWiseApp {
         }
 
         ui.add_space(8.0);
+        anchor(ui, SettingsPage::AppGroups);
         if self.groups_panel.show(ui, &mut self.config) {
             self.refresh_group_menu();
             self.save_config();
