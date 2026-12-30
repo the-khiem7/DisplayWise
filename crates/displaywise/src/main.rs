@@ -8,6 +8,10 @@ mod groups_ui;
 mod panel;
 mod snap_note;
 mod switcher;
+// The shared look and components of v0.2.0; the screens of the next phases
+// and the gallery examples use them, the v0.1.0 settings window does not yet.
+#[allow(dead_code)]
+mod ui;
 mod visibility;
 
 use config::Config;
