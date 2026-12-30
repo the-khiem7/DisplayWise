@@ -4,7 +4,7 @@ pack: "displaywise"
 document: "roadmap"
 status: "active"
 updated: "2026-12-31"
-code_ref: "2f239e3"
+code_ref: "d06863d"
 ---
 
 # DisplayWise - Roadmap
@@ -23,10 +23,10 @@ code_ref: "2f239e3"
 | Phase 8 | Window Switcher rework: drag panel | done on one display (tighter panel of DW-D19, shipped in v0.1.0); two-display items verified by unit tests only |
 | Phase 9 | v0.2.0 design system and tokens | done (documents and assets; no build) |
 | Phase 10 | v0.2.0 sketches | done; picks recorded as DW-D22 |
-| Phase 11 | v0.2.0 shell and shared components | in progress: tokens, theme and components built headless (11a); the window checks wait for a test slot and the renderer choice |
-| Phase 12 | v0.2.0 quick panel | headless done, real-window e2e waiting for a test slot |
-| Phase 13 | v0.2.0 settings with left navigation | planned |
-| Phase 14 | v0.2.0 other screens | headless done, real-window check waiting for a test slot |
+| Phase 11 | v0.2.0 shell and shared components | headless done (11a), real-window check and the renderer choice waiting for a test slot |
+| Phase 12 | v0.2.0 quick panel | headless done (12a), real-window e2e waiting for a test slot |
+| Phase 13 | v0.2.0 settings with left navigation | headless done (13a), real-window check waiting for a test slot |
+| Phase 14 | v0.2.0 other screens | headless done (14a, 14b), real-window check waiting for a test slot |
 | Phase 15 | v0.2.0 polish, accessibility, scale tests, release | planned |
 
 Execution: phases run in order and every step ends with its own commit. Nothing is pushed or published without an explicit go.
@@ -346,6 +346,10 @@ Rules for every v0.2.0 phase:
   - Evidence (private): `.kiro/displaywise/acceptance/v02-p14-*`: the toast stack, an error toast with the close button hovered, the identify badges, the tray menu with and without groups, the empty editor, an entry on a missing display and the Quick panel page, in light and dark at 100 and 115 percent, side-by-sides with sketches 13a and 15a, and the measured card sizes. Written by the ignored tests `screens_snapshot` and `settings::snapshot::p14_settings_pictures`.
   - Differs from the sketch on purpose: toasts are `space.sm` (8 points) apart instead of about 10; a fully successful launch toast has no `Show details`; the sub menu opens beside its entry where the system puts it; Esc reaches a toast only if the system gives it the keyboard, which a window that never activates does not get, so the close button is the way to close an error toast.
   - Needs the test slot: does a tray or panel launch, a lock, a release and a screenshot show the toast where expected without taking the focus, do hover, `Show details`, `Open folder` and close work, do the badges show on every display for 3 seconds, and does the tray menu look like a finished Windows 11 menu with crisp icons at 100 to 200 percent in light and dark mode.
+- Status note 14b (headless, no window shown): one display numbering and polish.
+  - Display numbers: one function, `displaywise_platform::display_numbers`, gives the number of every display, and the drag panel badges and buttons, the identify badges, the display boxes of the Quick panel page, the display picker of the group editor and the lock texts all take it. The number is the one in the device name, as the drag panel badge already showed; a name without a number, or one that repeats a number, takes the lowest free number in list order. Before this the settings, the group editor and the identify badges numbered displays by list position, so a display could carry two numbers. Unit tests on fake layouts cover a display left of and above the primary one, a list order that differs from the numbers, a gap in the device numbers and names without a number.
+  - Toast announcement (`displaywise-platform::toast_a11y`): the toast window serves an AccessKit tree through the Windows adapter: the window, a status node per toast whose name is the title and the line as one sentence (polite, errors assertive, atomic), the action button and `Close`, both pressable from assistive technology. A new toast node with a name and a live setting raises the live region event. A toast that fades out leaves the tree. Unit tests on the tree; no screen reader was run.
+  - Tray menu icon tint: the icons were already tinted with `COLOR_MENUTEXT` (grey `COLOR_GRAYTEXT` when disabled), read when the menu is built; the tint now goes through `windows_menu::MenuColours` and a unit test injects light and dark menu colours. No change in behaviour.
 
 ## Phase 15: v0.2.0 polish, accessibility, scale tests and release
 
