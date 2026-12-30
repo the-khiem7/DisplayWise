@@ -22,8 +22,8 @@ code_ref: "2f239e3"
 | Phase 7 | MVP v0.1 release | released as v0.1.0 (Latest, 2026-12-30) |
 | Phase 8 | Window Switcher rework: drag panel | done on one display (tighter panel of DW-D19, shipped in v0.1.0); two-display items verified by unit tests only |
 | Phase 9 | v0.2.0 design system and tokens | done (documents and assets; no build) |
-| Phase 10 | v0.2.0 sketches | planned; Phase 9 is done |
-| Phase 11 | v0.2.0 shell and shared components | planned; waits for the sketch pick and DW-D20 |
+| Phase 10 | v0.2.0 sketches | done; picks recorded as DW-D22 |
+| Phase 11 | v0.2.0 shell and shared components | in progress: tokens, theme and components built headless (11a); the window checks wait for a test slot and the renderer choice |
 | Phase 12 | v0.2.0 quick panel | planned |
 | Phase 13 | v0.2.0 settings with left navigation | planned |
 | Phase 14 | v0.2.0 other screens | planned |
@@ -267,6 +267,25 @@ Rules for every v0.2.0 phase:
 - Real-machine effects: the spike and the gallery open own windows on screen (needs a test slot); the toast window is shown with own text only; nothing else.
 - Disk: cold build 3 to 5 GB in `target` (estimate), plus about 0.5 GB per release size measurement; `egui_extras` with SVG support and an SVG renderer added.
 - Exit criteria: the spike result is recorded and the backdrop decision (on or opaque fallback) is made; all components exist with tests; the gallery matches the picked sketches in both themes at both scales; `cargo fmt`, `clippy -D warnings` and `cargo test --workspace` pass.
+- Status note 11a (headless, no window shown):
+  - Tokens: `docs/design/tools/build_tokens_rs.py` writes `displaywise-platform::tokens` from `tokens.json` (`--check` passes); `displaywise-platform::contrast` runs the 58 pairs in six themes (348 checks) as a unit test; `displaywise-platform::theme` resolves app mode, accent source, high contrast and reduced motion through a `SystemValues` trait, and `windows_theme` reads them without writing (`AppsUseLightTheme`, the `AccentPalette` value, `SPI_GETHIGHCONTRAST` with the system colours, `SPI_GETCLIENTAREAANIMATION`). The system sample shades give exactly the sample token values; an accent that fails a pair moves one shade outwards, then falls back to the brand teal. No change notification yet.
+  - Drag panel: its colour table is built from the tokens; a test compares it with the approved table and the existing render tests pass unchanged.
+  - Icons: the 42 SVG files are built into the program and rasterised with resvg (no text, font or raster image support). Measured on the release gallery example: 16231424 bytes with resvg, 15126528 bytes with the rasteriser stubbed out, so resvg adds 1104896 bytes (about 1.05 MiB, 7 percent). Kept for now; an own rasteriser of the icon paths is a later option worth about 1 MB.
+  - egui side (`displaywise::ui`): style from the tokens, `Segoe UI Variable` read from the system fonts folder with `wght` and `opsz` set per family (fallback `Segoe UI` static files, then the built-in font), icon textures tinted per state, and the components nav item and list, card, settings row, divider, tile, toggle, segmented control, list row, empty state, info bar, toast with a queue model, primary, secondary, subtle and icon buttons, keycap, hotkey capture (conflict names the feature), text box with error line, tooltip, progress ring and dialog. Each has its state colours as a pure function, keyboard handling and an AccessKit role and name. The v0.1.0 settings window does not use them yet.
+  - Gallery: `examples/gallery.rs` opens a window and was compiled only. `examples/gallery_png.rs` and a unit test render the gallery with a software renderer of egui's triangles (no window, no GPU); the pictures at 100 and 115 percent in light and dark were looked at in a temporary folder and deleted. Unit tests check the accessibility tree (roles, names, toggled and selected states, descriptions, the modal dialog), Tab then Space on a toggle, arrow keys on the segmented control and key capture after a click.
+  - Spike measurements on 2026-12-31 (release, shared `target`, sccache on; cold means an empty `target/release`):
+
+| | wgpu (eframe default) | glow only |
+|---|---|---|
+| `displaywise.exe` | 16377856 bytes before 11a, 16378880 after (the new module is not linked into the app yet) | 9611776 bytes |
+| Gallery example | 16231424 bytes | 9464832 bytes |
+| Crates in `cargo tree` (normal and build) | 214 before 11a, 230 after | 201 |
+| Cold build | 108 s, 214 units, sccache 47 percent hits | 67 s, 201 units, sccache 78 percent hits |
+| Warm rebuild after touching `main.rs` | 5.2 s before 11a, 5.6 s after | 4.6 s |
+
+  - The glow build used `default-features = false` with `glow`, `accesskit`, `clipboard`, `default_fonts`, `links` and `system_fonts`; the change was measured and reverted, not committed. The two cold builds had different sccache hit rates, so their times are not a fair comparison; the size and crate numbers are.
+  - Transparent window, read from the code and the docs, not run: egui-wgpu asks for a premultiplied or postmultiplied alpha mode when the window is transparent and falls back to an opaque mode with a warning when the surface offers none, which is the case reported for Windows swapchains on a window handle; its DirectComposition path is a hidden feature. The glow renderer gives per-pixel alpha with a transparent window and a transparent clear colour (DW-D20 sources). Only glow is a candidate for the backdrop test.
+  - Needs the test slot: the backdrop on the window handle and its read-back with `DwmGetWindowAttribute`, the dark title bar, round corners, text sharpness at 115 percent against system text, gallery screenshots in a real window at 100 and 115 percent light and dark, and whether glow starts on the machine's driver.
 
 ## Phase 12: v0.2.0 quick panel
 
@@ -329,7 +348,7 @@ Set aside on 2026-12-18: no separate bug list is collected now; work focuses on 
 
 ## Next action
 
-v0.1 is done. v0.2.0 is planned as a UI and UX overhaul (Phases 9 to 15). Phase 9 (design system and tokens) is done. Next: the sketches of Phase 10 on `docs/design/tokens.css`, and a decision on DW-D20 (toolkit) before Phase 11. The feature backlog above moves to v0.3 (DW-D21).
+v0.1 is done. v0.2.0 is planned as a UI and UX overhaul (Phases 9 to 15). Phase 9 (design system and tokens) is done. Phase 10 is done (DW-D22). Phase 11a (tokens, theme, components, headless gallery, renderer measurements) is done; next: the renderer choice (glow or wgpu) and the Phase 11 window checks in a test slot. The feature backlog above moves to v0.3 (DW-D21).
 
 Not verified, needs a two-display machine (pure-logic tests cover the arithmetic):
 
