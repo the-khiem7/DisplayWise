@@ -9,6 +9,10 @@
 //! keyboard never reaches a window that is never active, so Esc works only
 //! if the system gives it the keyboard; the close button is the way to
 //! close an error toast.
+//!
+//! The window serves the tree of [`crate::toast_a11y`] through the AccessKit
+//! Windows adapter, so a screen reader announces a new toast politely (an
+//! error assertively) and can press its buttons.
 
 use crate::geometry::PxRect;
 use crate::icons;
@@ -16,6 +20,7 @@ use crate::overlay::{text_line, update_layered};
 use crate::raster::Mask;
 use crate::theme::{Preferences, Theme};
 use crate::toast::{card_layout, stack_rects, CardLayout, Part, Stack, ToastHandler, ToastSpec};
+use crate::toast_a11y;
 use crate::toast_draw::{render_stack, CardDraw};
 use crate::tokens::typography;
 use crate::windows_theme::WindowsValues;
@@ -35,12 +40,12 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DispatchMessageW, GetMessageW, GetWindowLongPtrW, KillTimer,
-    LoadCursorW, PeekMessageW, PostThreadMessageW, RegisterClassW, SetTimer, SetWindowLongPtrW,
-    SetWindowPos, ShowWindow, TranslateMessage, CREATESTRUCTW, GWLP_USERDATA, HWND_TOPMOST,
-    IDC_ARROW, MSG, PM_NOREMOVE, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SW_HIDE,
-    SW_SHOWNOACTIVATE, WM_APP, WM_KEYDOWN, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEACTIVATE,
-    WM_MOUSEMOVE, WM_NCCREATE, WM_TIMER, WNDCLASSW, WS_EX_LAYERED, WS_EX_NOACTIVATE,
-    WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
+    LoadCursorW, PeekMessageW, PostMessageW, PostThreadMessageW, RegisterClassW, SetTimer,
+    SetWindowLongPtrW, SetWindowPos, ShowWindow, TranslateMessage, CREATESTRUCTW, GWLP_USERDATA,
+    HWND_TOPMOST, IDC_ARROW, MSG, PM_NOREMOVE, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SW_HIDE,
+    SW_SHOWNOACTIVATE, WM_APP, WM_GETOBJECT, WM_KEYDOWN, WM_LBUTTONDOWN, WM_LBUTTONUP,
+    WM_MOUSEACTIVATE, WM_MOUSEMOVE, WM_NCCREATE, WM_TIMER, WNDCLASSW, WS_EX_LAYERED,
+    WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
 };
 
 /// Window class of the toast window.
@@ -52,6 +57,8 @@ const FRAME_MS: u32 = 16;
 const WM_MOUSELEAVE: u32 = 0x02A3;
 /// `MA_NOACTIVATE`: a click does not activate the window.
 const MA_NOACTIVATE: isize = 3;
+/// A request from assistive technology waits in the channel.
+const WM_A11Y_ACTION: u32 = WM_APP + 1;
 
 enum Cmd {
     Show(ToastSpec),
@@ -141,6 +148,9 @@ struct State {
     tracking: bool,
     pressed: Option<u64>,
     texts: RefCell<HashMap<(String, i32, u16), Mask>>,
+    a11y: Option<accesskit_windows::Adapter>,
+    a11y_tx: Sender<accesskit::ActionRequest>,
+    a11y_rx: Receiver<accesskit::ActionRequest>,
 }
 
 impl State {
@@ -165,6 +175,7 @@ fn thread_main(commands: Receiver<Cmd>, host: &'static Host, ready: Sender<Resul
         let mut probe = MSG::default();
         let _ = PeekMessageW(&mut probe, None, 0, 0, PM_NOREMOVE);
         host.thread_id.store(GetCurrentThreadId(), Ordering::SeqCst);
+        let (a11y_tx, a11y_rx) = channel();
         let mut state = Box::new(State {
             hwnd: HWND::default(),
             stack: Stack::new(false),
@@ -182,6 +193,9 @@ fn thread_main(commands: Receiver<Cmd>, host: &'static Host, ready: Sender<Resul
             tracking: false,
             pressed: None,
             texts: RefCell::default(),
+            a11y: None,
+            a11y_tx,
+            a11y_rx,
         });
         let ptr: *mut State = &mut *state;
         let hwnd = CreateWindowExW(
@@ -199,7 +213,18 @@ fn thread_main(commands: Receiver<Cmd>, host: &'static Host, ready: Sender<Resul
             Some(ptr as *const std::ffi::c_void),
         );
         match hwnd {
-            Ok(h) => (*ptr).hwnd = h,
+            Ok(h) => {
+                (*ptr).hwnd = h;
+                // created before any WM_GETOBJECT, as the adapter asks
+                (*ptr).a11y = Some(accesskit_windows::Adapter::new(
+                    accesskit_windows::HWND(h.0),
+                    false,
+                    Actions {
+                        tx: (*ptr).a11y_tx.clone(),
+                        hwnd: h.0 as isize,
+                    },
+                ));
+            }
             Err(e) => {
                 let _ = ready.send(Err(PlatformError::Os(format!("toast window: {e}"))));
                 return;
@@ -256,8 +281,83 @@ fn cursor_work_area() -> Option<(PxRect, u32)> {
     Some((d.work, d.dpi))
 }
 
-/// Runs the timers, draws the stack and shows or hides the window.
+/// Runs the timers, draws the stack and shows or hides the window, then
+/// hands the new tree to the accessibility adapter.
 fn present(s: &mut State) {
+    draw(s);
+    a11y_update(s);
+}
+
+/// Hands the first full tree to the adapter.
+struct Activation(Option<accesskit::TreeUpdate>);
+
+impl accesskit::ActivationHandler for Activation {
+    fn request_initial_tree(&mut self) -> Option<accesskit::TreeUpdate> {
+        self.0.take()
+    }
+}
+
+/// Queues requests from assistive technology for the toast thread.
+struct Actions {
+    tx: Sender<accesskit::ActionRequest>,
+    hwnd: isize,
+}
+
+impl accesskit::ActionHandler for Actions {
+    fn do_action(&mut self, request: accesskit::ActionRequest) {
+        if self.tx.send(request).is_ok() {
+            // SAFETY: posts a message to the toast window; it may be gone.
+            let _ = unsafe {
+                PostMessageW(
+                    Some(HWND(self.hwnd as *mut _)),
+                    WM_A11Y_ACTION,
+                    WPARAM(0),
+                    LPARAM(0),
+                )
+            };
+        }
+    }
+}
+
+fn a11y_tree(s: &State) -> accesskit::TreeUpdate {
+    toast_a11y::tree(&s.stack, &s.placed, &s.layouts, s.surface)
+}
+
+/// Sends the current tree to the adapter when a client uses it; a new toast
+/// node with a live setting is announced.
+fn a11y_update(s: &mut State) {
+    let Some(mut adapter) = s.a11y.take() else {
+        return;
+    };
+    let tree = a11y_tree(s);
+    let events = adapter.update_if_active(|| tree);
+    s.a11y = Some(adapter);
+    if let Some(events) = events {
+        events.raise();
+    }
+}
+
+/// Presses the buttons assistive technology asked for.
+fn a11y_actions(s: &mut State) {
+    while let Ok(request) = s.a11y_rx.try_recv() {
+        if request.action != accesskit::Action::Click {
+            continue;
+        }
+        let Some((id, part)) = toast_a11y::part_for(request.target_node) else {
+            continue;
+        };
+        let now = s.now();
+        s.stack.press(id, part);
+        let action = s.stack.release(id, Some(part), now);
+        present(s);
+        if let (Some(action), Some(handler)) = (action, s.handler.clone()) {
+            handler(action);
+        }
+    }
+}
+
+/// Runs the timers, draws the stack and shows or hides the window.
+fn draw(s: &mut State) {
     let now = s.now();
     s.stack.tick(now);
     if s.stack.is_empty() {
@@ -419,6 +519,31 @@ unsafe extern "system" fn window_proc(
     let s = &mut *ptr;
     match message {
         WM_MOUSEACTIVATE => LRESULT(MA_NOACTIVATE),
+        WM_GETOBJECT => {
+            // the adapter is taken out while it answers, so a nested
+            // WM_GETOBJECT goes to the default handling
+            let Some(mut adapter) = s.a11y.take() else {
+                return DefWindowProcW(hwnd, message, wparam, lparam);
+            };
+            let mut activation = Activation(Some(a11y_tree(s)));
+            let result = adapter.handle_wm_getobject(
+                accesskit_windows::WPARAM(wparam.0),
+                accesskit_windows::LPARAM(lparam.0),
+                &mut activation,
+            );
+            s.a11y = Some(adapter);
+            match result {
+                Some(r) => {
+                    let r: accesskit_windows::LRESULT = r.into();
+                    LRESULT(r.0)
+                }
+                None => DefWindowProcW(hwnd, message, wparam, lparam),
+            }
+        }
+        WM_A11Y_ACTION => {
+            a11y_actions(s);
+            LRESULT(0)
+        }
         WM_MOUSEMOVE => {
             if !s.tracking {
                 let mut track = TRACKMOUSEEVENT {
