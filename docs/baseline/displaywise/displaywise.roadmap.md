@@ -4,7 +4,7 @@ pack: "displaywise"
 document: "roadmap"
 status: "active"
 updated: "2026-12-31"
-code_ref: "40d1296"
+code_ref: "91384b2"
 ---
 
 # DisplayWise - Roadmap
@@ -27,7 +27,7 @@ code_ref: "40d1296"
 | Phase 12 | v0.2.0 quick panel | headless done (12a), real-window e2e waiting for a test slot |
 | Phase 13 | v0.2.0 settings with left navigation | headless done (13a), real-window check waiting for a test slot |
 | Phase 14 | v0.2.0 other screens | headless done (14a, 14b), real-window check waiting for a test slot |
-| Phase 15 | v0.2.0 polish, accessibility, scale tests, release | planned |
+| Phase 15 | v0.2.0 polish, accessibility, scale tests, release | real-window checks done on a build and fixed; tray icon crop not obtained; edge cases stay known limits of this release; v0.2.0 built locally, waiting for a go to publish |
 
 Execution: phases run in order and every step ends with its own commit. Nothing is pushed or published without an explicit go.
 
@@ -368,6 +368,8 @@ Rules for every v0.2.0 phase:
   - Finish items: one Learn more on the Window switcher page; the chosen combo item is `text.primary` on the soft accent (contrast at least 4.5 in both themes, also with a yellow accent); Theme and Accent boxes share one width; Duplicate, Extend and Second only show disabled with one display; the welcome window fits its content (it was held at the settings minimum height).
   - Group screens: a window whose title holds a path is named by its program, and console windows are not listed, so a group never starts a console program.
   - Not changed: the tray icon is added at start and re-added on `TaskbarCreated` by the tray crate; its visibility on an auto-hide taskbar was not investigated further.
+- Status note 15 (release build): the real-window checks ran on a build and the fixes above came from them. A cropped screenshot of the tray icon was not obtained. The edge cases (second display, mixed scale, touch) were not tried and stay known limits of v0.2.0. Version 0.2.0 is built and smoke tested from an empty temporary folder; publishing waits for a go.
+- Known limits of v0.2.0: second display not tried; mixed scale not tried; touch not tried; the tray icon on an auto-hide taskbar was not cropped; the tray menu follows the Windows theme, not the app theme; hotkey capture records Ctrl, Alt and Shift combinations only; the theme drop-down list is not exposed to screen readers; Mica is not used, surfaces are opaque.
 
 ## Bug list from the rc.2 trial
 
@@ -390,7 +392,7 @@ Set aside on 2026-12-18: no separate bug list is collected now; work focuses on 
 
 ## Next action
 
-v0.1 is done. v0.2.0 is planned as a UI and UX overhaul (Phases 9 to 15). Phase 9 (design system and tokens) is done. Phase 10 is done (DW-D22). Phase 11a (tokens, theme, components, headless gallery, renderer measurements) is done; Phase 12a (quick panel, headless) is done; next: the renderer choice (glow or wgpu) and the Phase 11 window checks in a test slot. The feature backlog above moves to v0.3 (DW-D21).
+v0.1 is done. v0.2.0 is planned as a UI and UX overhaul (Phases 9 to 15). Phase 9 (design system and tokens) is done. Phase 10 is done (DW-D22). The first real-screen run of the Phase 11 to 14 screens and its fixes are recorded under Phase 15; v0.2.0 is built locally and smoke tested; next: publish v0.2.0 on a go, then redraw the README pictures of the settings window and the quick panel. The feature backlog above moves to v0.3 (DW-D21).
 
 Not verified, needs a two-display machine (pure-logic tests cover the arithmetic):
 

@@ -7,7 +7,7 @@
 
 DisplayWise is a small Windows tray app for people who work with more than one display. It places windows in a layout as you drag them. It reopens a set of apps in one click. It keeps everyday actions in a small panel, and it helps you find the cursor.
 
-This is version 0.1.0. Download the single executable and its SHA-256 file from the [Releases](https://github.com/the-khiem7/DisplayWise/releases) page, or build it from source.
+This is version 0.2.0. It brings a new settings window with a left navigation, a light, dark or system theme, a new quick panel with tiles, short notices for results, and a welcome window at the first start. Download the single executable and its SHA-256 file from the [Releases](https://github.com/the-khiem7/DisplayWise/releases) page, or build it from source.
 
 **Jump to:** [Features](#features) · [How it works](#how-it-works) · [Build](#build-and-run) · [Configuration](#configuration) · [Hotkeys](#hotkeys) · [Limits](#limits-and-unverified-items) · [License](#license)
 
@@ -42,17 +42,17 @@ Start a group from the settings window or from the tray menu under `Launch group
   <img src="assets/scene-panel.webp" alt="A panel docked in the bottom right of a desktop, with buttons for show desktop, microphone, screenshot, screen recording, four display modes, an app group and cursor lock." width="100%">
 </picture>
 
-A small panel docks in the bottom right corner of the display you choose. It offers:
+A small panel docks in the bottom right corner of the display you choose, clear of an auto-hide taskbar. Its tiles offer:
 
 - `Show desktop`
 - `Mic`, to mute or unmute the default microphone
 - `Screenshot`, a PNG of the display the panel sits on
 - `Record screen`, which opens the system screen recording tool
-- the four display modes: PC only, duplicate, extend, second only
+- a display mode control with the four modes: PC only, duplicate, extend, second only (with one display, only PC only can be picked)
 - your app groups
 - the cursor lock
 
-Esc, a click outside or the hotkey closes it.
+A button on the panel opens the settings. Esc, a click outside or the hotkey closes it.
 
 ### Cursor lock
 
@@ -79,7 +79,7 @@ Shake the mouse. A ring shrinks onto the cursor and fades within 0.6 seconds. Sl
   <img src="assets/workflow.webp" alt="Three steps: drag a window to a layout box, start an app group, lock the cursor or shake to find it." width="100%">
 </picture>
 
-DisplayWise lives in the tray. The tray menu and the settings window reach every feature. The window switcher reads window move events and the cursor position, and sends no input. Settings are kept in one TOML file.
+DisplayWise lives in the tray. The tray menu and the settings window reach every feature. The settings window, the quick panel and the drag panel follow the theme set under General > Appearance: light, dark, or the same as Windows, with the Windows accent colour or the DisplayWise teal. The window switcher reads window move events and the cursor position, and sends no input. Settings are kept in one TOML file.
 
 <details>
 <summary>What each feature calls</summary>
@@ -104,9 +104,9 @@ The binary is `target/release/displaywise.exe`. Start it and look for the tray i
 
 ## Run
 
-The release is one file, `DisplayWise-0.1.0-windows-x64.exe`. It needs nothing next to it and has no installer.
+The release is one file, `DisplayWise-0.2.0-windows-x64.exe`. It needs nothing next to it and has no installer.
 
-- Start: run the file. No window opens at start. Look for the DisplayWise icon in the notification area of the taskbar (it may be under the hidden icons arrow) and open `Settings` from its menu.
+- Start: run the file. At the first start a welcome window opens; after that no window opens at start. Look for the DisplayWise icon in the notification area of the taskbar (it may be under the hidden icons arrow) and open `Settings` from its menu.
 - Settings file: `config.toml` in the `DisplayWise` folder of your roaming application data. It is created at the first start. Delete it to return to the defaults.
 - Autostart: open `Settings` from the tray menu and turn on the autostart option. It writes one value under the current user Run key. Turn the option off to remove it.
 - Quit: right-click the tray icon and choose `Quit`. The cursor lock is released on exit.
@@ -119,7 +119,9 @@ Settings live in `config.toml` inside the `DisplayWise` folder of your roaming a
 | Section | Keys | Meaning |
 |---|---|---|
 | top level | `version` | Layout version of the file. Older files load with defaults. |
-| `[hotkeys]` | `overlay_toggle`, `lock_cursor`, `quick_panel` | Global hotkeys written as text, such as `Ctrl+Alt+P`. |
+| top level | `first_run_seen` | Set once the welcome window was closed. |
+| `[appearance]` | `theme`, `accent` | Theme: `system`, `light` or `dark`. Accent: `system` for the Windows accent colour, `brand` for the DisplayWise teal. |
+| `[hotkeys]` | `lock_cursor`, `quick_panel` | Global hotkeys written as text, such as `Ctrl+Alt+P`. Older files may hold `overlay_toggle`; it is kept and never registered. |
 | `[panel]` | `enabled`, `display`, `screenshot_dir` | Allow the panel. The display it docks on (empty or a missing display means the primary display). The folder for screenshots (default: `DisplayWise` in the pictures folder). |
 | `[cursor]` | `lock_enabled`, `shake_enabled`, `shake_sensitivity` | Allow the lock. Allow the shake ring. Shake sensitivity from 1 to 10 (default 5). |
 | `[switcher]` | `enabled` | Turn the drag panel on or off. Older files may hold `halves` and `quarters`; they are ignored. |
@@ -132,9 +134,8 @@ Settings live in `config.toml` inside the `DisplayWise` folder of your roaming a
 |---|---|---|
 | Open or close the quick panel | `Ctrl+Alt+P` | `hotkeys.quick_panel` |
 | Lock or release the cursor | `Ctrl+Alt+L` | `hotkeys.lock_cursor` |
-| Overlay toggle | `Ctrl+Alt+Space` | `hotkeys.overlay_toggle` (stored and kept apart from the other hotkeys; no action is bound to it yet) |
 
-A hotkey must differ from the others. If Windows refuses a combination because another program holds it, the settings window says so.
+Change a hotkey in the settings: click its box and press the new combination. A hotkey must differ from the others; the settings window names the feature that already uses it. If Windows refuses a combination because another program holds it, the settings window says so.
 
 ## Limits and unverified items
 

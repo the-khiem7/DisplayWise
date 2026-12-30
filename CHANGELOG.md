@@ -7,6 +7,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-31
+
+A new look for every screen.
+
+### Added
+
+- Settings window with a left navigation: General, Window switcher, Cursor, Hotkeys, Quick panel, App groups and About pages.
+- Design tokens shared by every screen, and a light, dark or system theme.
+- Accent setting: the Windows accent colour or the DisplayWise teal.
+- New quick panel: a grid of tiles for show desktop, screenshot, screen recording, microphone and cursor lock, a display mode control and the app groups, with a button that opens the settings.
+- Toasts: short notices for group launches, cursor lock changes, screenshots and errors, also read out by screen readers.
+- Identify displays: each display shows its number for a moment, with the same numbers everywhere in the app.
+- Icons and states in the tray menu.
+- A welcome window at the first start.
+- Hotkey capture box: click it and press the new combination.
+- App group editor: pick the windows of a group from a list and refresh the list.
+
+### Changed
+
+- The drag panel takes its colours from the design tokens and follows the chosen theme.
+- A hotkey conflict message names the feature that already uses the combination.
+- The overlay hotkey is gone from the settings. An older file keeps its value, and it is never registered.
+
+### Fixed
+
+- Hotkey capture keeps recording until another control takes the focus, a click lands elsewhere or the window loses focus, and the app's own hotkeys are paused while a box records.
+- The quick panel and the drag panel follow the chosen theme; an open quick panel takes a new theme at once.
+- The quick panel docks clear of an auto-hide taskbar.
+- The settings and welcome windows show the DisplayWise mark as their window icon.
+- With one display, the duplicate, extend and second only modes show as disabled.
+- The welcome window fits its content, the chosen item of a drop-down list stays readable with any accent, and the Theme and Accent boxes share one width.
+- A window whose title holds a path is named by its program, and console windows are no longer offered for a group.
+- Each display shows one number everywhere, and the group editor shows its whole empty window list.
+
 ## [0.1.0] - 2026-12-30
 
 First stable release.
