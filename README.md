@@ -7,7 +7,7 @@
 
 DisplayWise is a small Windows tray app for people who work with more than one display. It places windows in a layout as you drag them. It reopens a set of apps in one click. It keeps everyday actions in a small panel, and it helps you find the cursor.
 
-This is release candidate 0.1.0-rc.7. Download the single executable and its SHA-256 file from the [Releases](https://github.com/the-khiem7/DisplayWise/releases) page, or build it from source.
+This is version 0.1.0. Download the single executable and its SHA-256 file from the [Releases](https://github.com/the-khiem7/DisplayWise/releases) page, or build it from source.
 
 **Jump to:** [Features](#features) · [How it works](#how-it-works) · [Build](#build-and-run) · [Configuration](#configuration) · [Hotkeys](#hotkeys) · [Limits](#limits-and-unverified-items) · [License](#license)
 
@@ -93,7 +93,7 @@ DisplayWise lives in the tray. The tray menu and the settings window reach every
 
 ## Build and run
 
-Requires a stable Rust toolchain on Windows. There is no installer. The release candidate is a single executable, see [Run](#run-the-release-candidate).
+Requires a stable Rust toolchain on Windows. There is no installer. The release is a single executable, see [Run](#run).
 
 ```
 cargo build --release
@@ -102,9 +102,9 @@ cargo test --workspace
 
 The binary is `target/release/displaywise.exe`. Start it and look for the tray icon. To start it with Windows, use the autostart option in the settings window.
 
-## Run the release candidate
+## Run
 
-The release candidate is one file, `DisplayWise-0.1.0-rc.7-windows-x64.exe`. It needs nothing next to it and has no installer.
+The release is one file, `DisplayWise-0.1.0-windows-x64.exe`. It needs nothing next to it and has no installer.
 
 - Start: run the file. No window opens at start. Look for the DisplayWise icon in the notification area of the taskbar (it may be under the hidden icons arrow) and open `Settings` from its menu.
 - Settings file: `config.toml` in the `DisplayWise` folder of your roaming application data. It is created at the first start. Delete it to return to the defaults.

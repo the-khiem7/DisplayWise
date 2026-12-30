@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-30
+
+First stable release.
+
+### Added
+
+- Window switcher: drag a window and a small panel under the cursor offers a display button and layout boxes. The drop is previewed and the window is placed in the chosen cell.
+- App groups: save a set of apps with their places and launch them together.
+- Quick panel: a docked panel with buttons for show desktop, microphone, screenshot, screen recording, display modes, an app group and cursor lock.
+- Cursor tools: lock the cursor to one display with a hotkey, and a shake gesture that shows a ring around the cursor.
+- Tray app with a settings window, optional autostart and a single-file Windows executable.
 ## [0.1.0-rc.7] - 2026-12-18
 
 ### Fixed
