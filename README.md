@@ -39,7 +39,7 @@ Start a group from the settings window or from the tray menu under `Launch group
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/scene-panel-dark.webp">
-  <img src="assets/scene-panel.webp" alt="A panel docked in the bottom right of a desktop, with buttons for show desktop, microphone, screenshot, screen recording, four display modes, an app group and cursor lock." width="100%">
+  <img src="assets/scene-panel.webp" alt="A quick panel docked in the bottom right of a desktop. A header with the app name and a settings button, tiles for desktop, screenshot and record, a microphone tile that is on and a cursor lock tile that is off, a display mode control with four pictured modes and Extend selected, and two app group rows with a launch button each." width="100%">
 </picture>
 
 A small panel docks in the bottom right corner of the display you choose, clear of an auto-hide taskbar. Its tiles offer:

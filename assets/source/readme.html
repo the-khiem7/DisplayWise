@@ -51,14 +51,22 @@ $("s2").innerHTML =
   DW.desk(424, 76, 0.9,
     DW.win(14, 14, 380, 406, "Editor", "code") + DW.win(406, 14, 380, 197, "Terminal", "term") + DW.win(406, 223, 380, 197, "Browser", "app"));
 
-// Panel
-const pb = (x, y, w, s, on) => `<div class="pbtn${on ? " on" : ""}" style="left:${x}px;top:${y}px;width:${w}px">${s}</div>`;
-$("s3").innerHTML = DW.desk(120, 36, 1.2,
-  DW.win(50, 50, 400, 300, "", "code") +
-  `<div class="abs card" style="left:468px;top:80px;width:306px;height:340px;border-radius:18px"><div class="abs name" style="left:18px;top:14px;font-size:19px">Quick panel</div>` +
-  pb(14, 52, 136, "Show desktop") + pb(156, 52, 136, "Mic") + pb(14, 100, 136, "Screenshot") + pb(156, 100, 136, "Record screen") +
-  pb(14, 148, 136, "PC only", true) + pb(156, 148, 136, "Duplicate") + pb(14, 196, 136, "Extend") + pb(156, 196, 136, "Second only") +
-  pb(14, 244, 136, "Code") + pb(156, 244, 136, "Cursor lock") + `<div class="abs" style="left:18px;top:300px;font-size:15px;color:var(--muted)">Display mode, groups, lock</div></div>`);
+// Panel: the quick panel at its own size (360 wide), docked 12 from the bottom right of the work area of a wider desktop.
+const tile = (icon, label, cap, cls = "") => `<div class="tile ${cls}"><div class="top">${DW.ic(icon, "lg")}<span class="cap12">${cap}</span></div><div class="lb">${label}</div></div>`;
+const seg = (icon, t, sel) => `<div class="s${sel ? " sel" : ""}">${DW.ic(icon, "lg")}<span>${t}</span></div>`;
+const grow = (n) => `<div class="lrow">${DW.ic("app-group", "sm")}<div class="grow strong">${n}</div><span class="ibtn compact">${DW.ic("launch", "sm")}</span></div>`;
+const qp =
+  `<div class="qp ui" style="right:12px;bottom:58px">` +
+  `<div class="hd"><span class="mk"><i></i><i></i></span><span class="strong">DisplayWise</span><span class="ibtn">${DW.ic("settings")}</span></div>` +
+  `<div class="grid">${tile("show-desktop", "Desktop", "")}${tile("screenshot", "Screenshot", "")}${tile("record", "Record", "")}` +
+  `${tile("mic-filled", "Microphone", "On", "w3 on")}${tile("cursor-lock", "Cursor lock", "Off", "w3")}</div>` +
+  `<div class="lbl"><span>Display mode</span></div>` +
+  `<div class="seg">${seg("mode-pc-only", "PC only")}${seg("mode-duplicate", "Duplicate")}${seg("mode-extend", "Extend", true)}${seg("mode-second-only", "Second only")}</div>` +
+  `<div class="lbl"><span>App groups</span><span class="link">Edit</span></div>` +
+  `<div class="glist">${grow("Code")}${grow("Writing")}</div></div>`;
+$("s3").innerHTML =
+  `<div class="scene" style="left:105px;top:34px;width:900px;height:520px;transform:scale(1.1)">` +
+  DW.win(40, 40, 420, 300, "", "code") + qp + DW.taskbar(900) + `</div>`;
 
 // Lock: two displays, the first one holds the cursor.
 $("s4").innerHTML =
