@@ -1888,7 +1888,7 @@ fn e2e_badge_and_panel_draw_on_the_display() {
     let rig = Rig::new();
     let d = &rig.displays[0];
     let theme = rig.theme();
-    let area = d.panel_area(0);
+    let area = d.panel_area(1);
     let badge = model::badge_rect(&area);
     let s = Surface::new("DisplayWise badge").expect("surface");
     for (lit, want) in [(false, theme.badge_text), (true, theme.accent)] {

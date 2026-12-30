@@ -612,10 +612,12 @@ fn display_picker(ui: &mut Ui, config: &mut Config, env: &Env, enabled: bool) ->
     let p = parts::palette(ui);
     let selected = model::dock_selected(&env.displays, &config.panel.display);
     let missing = !config.panel.display.is_empty() && selected.is_none();
+    let numbers = model::display_numbers(&env.displays);
     let mut changed = false;
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = space::SM;
         for (i, d) in env.displays.iter().enumerate() {
+            let number = numbers[i];
             let h = 84.0f32;
             let w = (h * d.width as f32 / d.height.max(1) as f32).clamp(96.0, 150.0);
             let sense = if enabled {
@@ -627,7 +629,7 @@ fn display_picker(ui: &mut Ui, config: &mut Config, env: &Env, enabled: bool) ->
             let is_sel = selected == Some(i);
             let name = format!(
                 "Display {}{}",
-                i + 1,
+                number,
                 if d.primary { ", primary" } else { "" }
             );
             resp.widget_info(|| WidgetInfo::selected(Role::RadioButton, enabled, is_sel, &name));
@@ -656,7 +658,7 @@ fn display_picker(ui: &mut Ui, config: &mut Config, env: &Env, enabled: bool) ->
                 p.text_disabled
             };
             let g = ui.painter().layout_no_wrap(
-                (i + 1).to_string(),
+                number.to_string(),
                 font(&typography::SUBTITLE),
                 c32(fg),
             );
@@ -1342,6 +1344,7 @@ pub fn editor_dialog(s: &mut SettingsUi, ctx: &egui::Context, config: &mut Confi
                         remove = Some(i);
                     }
                     let mut pick = cur.unwrap_or(usize::MAX);
+                    let numbers = model::display_numbers(displays);
                     let mut choices: Vec<(usize, String)> = displays
                         .iter()
                         .enumerate()
@@ -1350,7 +1353,7 @@ pub fn editor_dialog(s: &mut SettingsUi, ctx: &egui::Context, config: &mut Confi
                                 d,
                                 format!(
                                     "Display {}{}",
-                                    d + 1,
+                                    numbers[d],
                                     if info.primary { " (primary)" } else { "" }
                                 ),
                             )

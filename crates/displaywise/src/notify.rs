@@ -8,7 +8,6 @@ use crate::cursor::CursorInfo;
 use crate::groups::launch::EntryResult;
 use crate::groups::runner::{Origin, RunState};
 use crate::settings::model;
-use displaywise_platform::switcher_panel::DisplayArea;
 use displaywise_platform::toast::{ToastAction, ToastSpec, Tone};
 use displaywise_platform::{DisplayInfo, Platform};
 use std::path::Path;
@@ -103,21 +102,13 @@ pub fn deliver(platform: &dyn Platform, spec: ToastSpec) {
     }
 }
 
-/// Shows the number badges on every display, numbered as the settings
-/// number them (by list position, 1 first).
+/// Shows the number badges on every display, with the numbers the drag
+/// panel badges and the settings show (displaywise_platform::display_numbers).
 pub fn identify(
     platform: &dyn Platform,
     displays: &[DisplayInfo],
 ) -> displaywise_platform::Result<()> {
-    let areas: Vec<DisplayArea> = displays
-        .iter()
-        .enumerate()
-        .map(|(i, d)| DisplayArea {
-            number: i as u32 + 1,
-            ..d.panel_area(i)
-        })
-        .collect();
-    platform.identify_displays(&areas)
+    platform.identify_displays(&displaywise_platform::panel_areas(displays))
 }
 
 /// What the end of a launch shows.
@@ -344,14 +335,14 @@ mod tests {
     }
 
     #[test]
-    fn identify_numbers_the_displays_as_the_settings_do() {
+    fn identify_numbers_the_displays_as_the_drag_panel_does() {
         let p = FakePlatform::new();
-        // device numbers 1 and 2 shown in list order, even when the list
-        // starts with the second device
+        // each display keeps its device number, even when the list starts
+        // with the second device
         let mut list = displays();
         list.reverse();
         identify(&p, &list).unwrap();
-        assert_eq!(p.identified(), [vec![1, 2]]);
+        assert_eq!(p.identified(), [vec![2, 1]]);
         assert!(p.calls().is_empty());
     }
 

@@ -240,11 +240,7 @@ impl Controller {
     /// Builds the panel and the badges once, when the window has started to move.
     fn begin_session(&self, window: WindowId, origin: PxRect, outer: PxRect) -> Phase {
         let mut areas: Vec<DisplayArea> = match self.platform.displays() {
-            Ok(list) => list
-                .iter()
-                .enumerate()
-                .map(|(i, d)| d.panel_area(i))
-                .collect(),
+            Ok(list) => displaywise_platform::panel_areas(&list),
             Err(_) => return Phase::Idle,
         };
         areas.sort_by_key(|a| a.number);

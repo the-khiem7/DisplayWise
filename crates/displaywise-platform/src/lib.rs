@@ -113,16 +113,57 @@ pub struct DisplayInfo {
 }
 
 impl DisplayInfo {
-    /// The display as the switcher panel model sees it. `index` is the position
-    /// in the display list and gives the number when the device name has none.
-    pub fn panel_area(&self, index: usize) -> switcher_panel::DisplayArea {
+    /// The display as the switcher panel model sees it, carrying `number`
+    /// (see [`display_numbers`]).
+    pub fn panel_area(&self, number: u32) -> switcher_panel::DisplayArea {
         switcher_panel::DisplayArea {
-            number: switcher_panel::display_number(&self.name).unwrap_or(index as u32 + 1),
+            number,
             monitor: PxRect::from_size(self.x, self.y, self.width, self.height),
             work: self.work,
             dpi: self.dpi,
         }
     }
+}
+
+/// The number of each display, by position in the list. This is the one
+/// numbering every surface shows: the badges of the drag panel, the identify
+/// badges, the display pickers and the quick panel. A display takes the
+/// number in its device name (`\\.\DISPLAY2` is 2, as Windows numbers it),
+/// whatever its position on the desktop and even with gaps in the numbers.
+/// A display whose name has no number, or repeats a number already taken,
+/// gets the lowest number still free, in list order.
+pub fn display_numbers(displays: &[DisplayInfo]) -> Vec<u32> {
+    let mut taken = std::collections::HashSet::new();
+    let mut out: Vec<Option<u32>> = displays
+        .iter()
+        .map(|d| switcher_panel::display_number(&d.name).filter(|n| taken.insert(*n)))
+        .collect();
+    let mut next = 1;
+    for slot in out.iter_mut().filter(|s| s.is_none()) {
+        while taken.contains(&next) {
+            next += 1;
+        }
+        taken.insert(next);
+        *slot = Some(next);
+    }
+    out.into_iter().flatten().collect()
+}
+
+/// The number of the display with this device name, from
+/// [`display_numbers`]. None when no connected display has the name.
+pub fn display_number_of(displays: &[DisplayInfo], name: &str) -> Option<u32> {
+    let i = displays.iter().position(|d| d.name == name)?;
+    display_numbers(displays).get(i).copied()
+}
+
+/// Every display as the switcher panel model sees it, numbered by
+/// [`display_numbers`], in list order.
+pub fn panel_areas(displays: &[DisplayInfo]) -> Vec<switcher_panel::DisplayArea> {
+    displays
+        .iter()
+        .zip(display_numbers(displays))
+        .map(|(d, n)| d.panel_area(n))
+        .collect()
 }
 /// Operating system services used by the application.
 pub trait Platform: Send + Sync {
@@ -267,5 +308,57 @@ mod tests {
         let exe = PathBuf::from("a").join("displaywise.exe");
         let other = PathBuf::from("b").join("displaywise.exe");
         assert!(!autostart_matches(&autostart_command(&other), &exe));
+    }
+
+    fn display(name: &str, x: i32, y: i32, primary: bool) -> DisplayInfo {
+        DisplayInfo {
+            name: name.into(),
+            x,
+            y,
+            width: 1920,
+            height: 1080,
+            primary,
+            work: PxRect::from_size(x, y, 1920, 1040),
+            dpi: 96,
+        }
+    }
+
+    #[test]
+    fn displays_keep_their_device_number_wherever_they_sit() {
+        // The primary is DISPLAY2; DISPLAY1 is left of it and DISPLAY3 above
+        // it, and the list order follows neither.
+        let list = vec![
+            display(r"\\.\DISPLAY2", 0, 0, true),
+            display(r"\\.\DISPLAY3", 0, -1080, false),
+            display(r"\\.\DISPLAY1", -1920, 0, false),
+        ];
+        assert_eq!(display_numbers(&list), [2, 3, 1]);
+        let areas = panel_areas(&list);
+        let numbers: Vec<u32> = areas.iter().map(|a| a.number).collect();
+        assert_eq!(numbers, [2, 3, 1]);
+        assert_eq!(areas[2].monitor.left, -1920);
+        assert_eq!(display_number_of(&list, r"\\.\DISPLAY1"), Some(1));
+        assert_eq!(display_number_of(&list, r"\\.\DISPLAY3"), Some(3));
+        assert_eq!(display_number_of(&list, r"\\.\DISPLAY9"), None);
+    }
+
+    #[test]
+    fn gaps_stay_and_names_without_a_number_take_the_lowest_free_one() {
+        // A display was unplugged: 1 and 4 remain, the gap is kept.
+        let gap = vec![
+            display(r"\\.\DISPLAY4", 1920, 0, false),
+            display(r"\\.\DISPLAY1", 0, 0, true),
+        ];
+        assert_eq!(display_numbers(&gap), [4, 1]);
+        // A name without a number, and a repeated number, fill the free slots
+        // in list order without clashing with a device number.
+        let odd = vec![
+            display("Generic", 0, 0, true),
+            display(r"\\.\DISPLAY1", 1920, 0, false),
+            display(r"\\.\DISPLAY3", 3840, 0, false),
+            display(r"\\.\DISPLAY3", 5760, 0, false),
+        ];
+        assert_eq!(display_numbers(&odd), [2, 1, 3, 4]);
+        assert!(display_numbers(&[]).is_empty());
     }
 }

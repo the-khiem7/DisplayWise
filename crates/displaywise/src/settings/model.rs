@@ -207,9 +207,15 @@ pub fn screenshot_text(setting: &str, roots: &[(PathBuf, &str)]) -> String {
 // ---------------------------------------------------------------------------
 // Displays
 
-/// The 1-based number of a display by device name.
-pub fn display_number(displays: &[DisplayInfo], name: &str) -> Option<usize> {
-    displays.iter().position(|d| d.name == name).map(|i| i + 1)
+/// The number of a display by device name, the one its drag panel badge
+/// shows (`displaywise_platform::display_numbers`).
+pub fn display_number(displays: &[DisplayInfo], name: &str) -> Option<u32> {
+    displaywise_platform::display_number_of(displays, name)
+}
+
+/// The number of each display, by list position; see [`display_number`].
+pub fn display_numbers(displays: &[DisplayInfo]) -> Vec<u32> {
+    displaywise_platform::display_numbers(displays)
 }
 
 /// The device name without its `\\.\` prefix, for a display that is gone.
