@@ -137,6 +137,8 @@ Base unit 4 points.
 | `size.panel-button-height` | 54 | Drag panel display button (approved look) |
 | `size.panel-box-width` | 90 | Drag panel layout box (approved look) |
 | `size.panel-box-height` | 54 | Drag panel layout box (approved look) |
+| `size.panel-icon-width` | 22 | Monitor icon beside the number of a drag panel display button (approved look); `space.sm` to the label |
+| `size.panel-icon-height` | 15 | Same icon |
 
 ## Corner radius
 
@@ -144,6 +146,7 @@ Base unit 4 points.
 |---|---|---|
 | `radius.sm` | 4 | Small chips, keycaps |
 | `radius.md` | 6 | Buttons, text boxes, segmented control, combo boxes, info bars, tooltips |
+| `radius.panel-icon` | 3.5 | Monitor icon of a drag panel display button (approved look) |
 | `radius.panel-box` | 8 | Drag panel layout box (approved look) |
 | `radius.lg` | 10 | Cards, settings rows grouped in a card, quick panel tiles |
 | `radius.panel-button` | 11 | Drag panel display button (approved look) |

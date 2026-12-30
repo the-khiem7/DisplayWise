@@ -88,8 +88,11 @@
   --size-panel-button-height: 54px;
   --size-panel-box-width: 90px;
   --size-panel-box-height: 54px;
+  --size-panel-icon-width: 22px;
+  --size-panel-icon-height: 15px;
   --radius-sm: 4px;
   --radius-md: 6px;
+  --radius-panel-icon: 3.5px;
   --radius-panel-box: 8px;
   --radius-lg: 10px;
   --radius-panel-button: 11px;
