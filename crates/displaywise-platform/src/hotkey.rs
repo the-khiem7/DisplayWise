@@ -189,6 +189,37 @@ pub fn validate(text: &str, others: &[&str]) -> Result<Hotkey, String> {
     Ok(parsed)
 }
 
+/// Like [`validate`], with the other hotkeys named by their feature, so a
+/// conflict says which feature holds the combination.
+pub fn validate_named(text: &str, others: &[(&str, &str)]) -> Result<Hotkey, String> {
+    let parsed = parse(text).map_err(|e| e.to_string())?;
+    for (feature, other) in others {
+        if parse(other).is_ok_and(|o| o == parsed) {
+            return Err(format!(
+                "{} is already used by {feature}",
+                parsed.canonical()
+            ));
+        }
+    }
+    Ok(parsed)
+}
+
+#[cfg(test)]
+mod named_tests {
+    use super::*;
+
+    #[test]
+    fn a_conflict_names_the_feature() {
+        let others = [("Quick panel", "Ctrl+Alt+P"), ("Cursor lock", "Ctrl+Alt+L")];
+        assert_eq!(
+            validate_named("alt+ctrl+l", &others),
+            Err("Ctrl+Alt+L is already used by Cursor lock".to_owned())
+        );
+        assert!(validate_named("Ctrl+Alt+K", &others).is_ok());
+        assert!(validate_named("P", &others).is_err());
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
