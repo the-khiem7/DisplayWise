@@ -4,17 +4,18 @@ mod app;
 mod config;
 mod cursor;
 mod groups;
-mod groups_ui;
 mod panel;
+mod settings;
 mod snap_note;
 mod switcher;
-// The shared look and components of v0.2.0; the screens of the next phases
-// and the gallery examples use them, the v0.1.0 settings window does not yet.
+// The shared look and components of v0.2.0; the gallery parts are used by the
+// examples and tests only.
 #[allow(dead_code)]
 mod ui;
 mod visibility;
 
 use config::Config;
+use displaywise_platform::tokens::size;
 use eframe::egui;
 use switcher::SwitcherHandle;
 
@@ -53,7 +54,8 @@ fn main() -> eframe::Result {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("DisplayWise Settings")
-            .with_inner_size([560.0, 620.0])
+            .with_inner_size(app::SETTINGS_SIZE)
+            .with_min_inner_size([size::WINDOW_MIN_WIDTH, size::WINDOW_MIN_HEIGHT - 32.0])
             .with_visible(false)
             // the framework shows the window after its first frame; keeping it far
             // off screen until the first show from the tray avoids a visible flash

@@ -70,7 +70,9 @@ pub fn entry_from_window(window: &WindowInfo, displays: &[DisplayInfo]) -> Optio
 
 /// Captures the windows the filter accepts, in list order. Windows that
 /// cannot be saved are skipped whatever the filter says. Pass `|_| true` to
-/// capture all.
+/// capture all. The group editor builds its entries one window at a time,
+/// so only the tests use the list form.
+#[cfg(test)]
 pub fn capture_entries(
     windows: &[WindowInfo],
     displays: &[DisplayInfo],

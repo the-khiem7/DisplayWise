@@ -45,7 +45,9 @@ impl PanelSettings {
 }
 
 /// The hotkeys of the other features, which the panel hotkey must not repeat.
-/// The leftover overlay hotkey is not one of them (DW-D21 c).
+/// The leftover overlay hotkey is not one of them (DW-D21 c). The settings
+/// window checks the same pairs through its hotkey rows.
+#[cfg(test)]
 pub fn other_hotkeys(config: &Config) -> [&str; 1] {
     [config.hotkeys.lock_cursor.as_str()]
 }
