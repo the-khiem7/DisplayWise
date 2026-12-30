@@ -1,5 +1,5 @@
 //! Gallery window: every shared component in its states, in the theme of the
-//! system. Opens a window on screen; run it only in a test slot:
+//! system. Opens a window on screen; run it only in a real-screen session:
 //! `cargo run -p displaywise --example gallery [-- light|dark|contrast]`.
 
 #[allow(dead_code)]
