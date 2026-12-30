@@ -4,7 +4,7 @@ pack: "displaywise"
 document: "roadmap"
 status: "active"
 updated: "2026-12-31"
-code_ref: "d06863d"
+code_ref: "40d1296"
 ---
 
 # DisplayWise - Roadmap
@@ -360,6 +360,14 @@ Rules for every v0.2.0 phase:
 - Real-machine effects: real-app tests of the packaged executable (tray, settings, quick panel, toasts) need a test slot; high contrast and reduced motion are switched only by a person by hand, or tested through injected values, never set by a test; nothing writes the registry, the clipboard or a Windows setting.
 - Disk: one release build (about 0.5 to 1 GB in `target`), the executable in `dist/`.
 - Exit criteria: all gates pass; every screen has its four screenshots; accessibility and contrast checks pass; the smoke test passes; the release waits for a go.
+- Fixes after the first real-screen run (headless, one commit each with a test):
+  - Hotkey capture: the box and the focus ring asked egui's `Response::has_focus`, which is also false while Windows reports another window active, so capture ended one frame after the click and no ring showed; they now use egui's own focus, capture ends only when another control takes the focus, a click lands elsewhere or the window loses focus, and the app unregisters its own global hotkeys while a box captures.
+  - Panel themes: the quick panel and the drag panel follow `appearance.theme` (`System` reads the Windows app mode); an open quick panel opens again when the appearance changes, the drag panel takes it at the next drag.
+  - Auto-hide taskbar: the panel docks clear of an auto-hide bar (`SHAppBarMessage`, read only); the bottom of 1131 on a 1080 display was the transparent shadow margin of the window, the body was on screen.
+  - Window icon: the settings and welcome window use the brand mark (eframe sets the small and large icons); the executable icon already holds 16 to 256 pixels.
+  - Finish items: one Learn more on the Window switcher page; the chosen combo item is `text.primary` on the soft accent (contrast at least 4.5 in both themes, also with a yellow accent); Theme and Accent boxes share one width; Duplicate, Extend and Second only show disabled with one display; the welcome window fits its content (it was held at the settings minimum height).
+  - Group screens: a window whose title holds a path is named by its program, and console windows are not listed, so a group never starts a console program.
+  - Not changed: the tray icon is added at start and re-added on `TaskbarCreated` by the tray crate; its visibility on an auto-hide taskbar was not investigated further.
 
 ## Bug list from the rc.2 trial
 
