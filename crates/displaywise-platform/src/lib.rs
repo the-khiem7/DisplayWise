@@ -14,6 +14,7 @@ pub use projection::ProjectionMode;
 pub mod apps;
 pub mod capture;
 pub mod cmdline;
+pub mod contrast;
 pub mod cursor_lock;
 pub mod drag;
 pub mod geometry;
@@ -25,6 +26,9 @@ pub mod raster;
 pub mod shake;
 pub mod shell_open;
 pub mod switcher_panel;
+pub mod theme;
+#[rustfmt::skip]
+pub mod tokens;
 
 #[cfg(windows)]
 pub mod cursor_host;
@@ -44,6 +48,8 @@ pub mod windows_cursor;
 mod windows_drag;
 #[cfg(windows)]
 mod windows_impl;
+#[cfg(windows)]
+pub mod windows_theme;
 #[cfg(windows)]
 pub use windows_impl::WindowsPlatform;
 
