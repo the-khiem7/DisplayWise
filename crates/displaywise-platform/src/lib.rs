@@ -19,6 +19,7 @@ pub mod cursor_lock;
 pub mod drag;
 pub mod geometry;
 pub mod hotkey;
+pub mod icons;
 pub mod panel_layout;
 pub mod panel_render;
 pub mod projection;
