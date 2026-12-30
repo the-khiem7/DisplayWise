@@ -261,4 +261,20 @@ impl Platform for WindowsPlatform {
     fn show_cursor_highlight(&self, center: (i32, i32), display: PxRect, dpi: u32) -> Result<()> {
         crate::highlight::Ring::start(center, display, dpi).map(|_| ())
     }
+
+    fn show_toast(&self, toast: crate::toast::ToastSpec) -> Result<()> {
+        crate::toast_host::show(toast)
+    }
+
+    fn set_toast_avoid(&self, rect: Option<PxRect>) {
+        crate::toast_host::set_avoid(rect);
+    }
+
+    fn set_toast_handler(&self, handler: crate::toast::ToastHandler) {
+        crate::toast_host::set_handler(handler);
+    }
+
+    fn identify_displays(&self, areas: &[crate::switcher_panel::DisplayArea]) -> Result<()> {
+        crate::identify::show(areas.to_vec())
+    }
 }

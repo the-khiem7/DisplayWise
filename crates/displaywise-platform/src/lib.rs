@@ -42,9 +42,13 @@ pub mod cursor_host;
 #[cfg(windows)]
 pub mod highlight;
 #[cfg(windows)]
+pub mod identify;
+#[cfg(windows)]
 pub mod overlay;
 #[cfg(windows)]
 pub mod panel_host;
+#[cfg(windows)]
+pub mod toast_host;
 #[cfg(windows)]
 mod windows_actions;
 #[cfg(windows)]
@@ -195,6 +199,20 @@ pub trait Platform: Send + Sync {
         _display: PxRect,
         _dpi: u32,
     ) -> Result<()> {
+        Err(PlatformError::Unsupported)
+    }
+    /// Shows a toast in the bottom right of the work area of the display
+    /// under the cursor. It never takes the focus.
+    fn show_toast(&self, _toast: toast::ToastSpec) -> Result<()> {
+        Err(PlatformError::Unsupported)
+    }
+    /// Keeps the toasts above this rectangle (the open quick panel), or not.
+    fn set_toast_avoid(&self, _rect: Option<PxRect>) {}
+    /// Sets who hears about pressed toast action buttons.
+    fn set_toast_handler(&self, _handler: toast::ToastHandler) {}
+    /// Shows a number badge on each display for 3 seconds and returns at
+    /// once. Each area carries the number to show.
+    fn identify_displays(&self, _areas: &[switcher_panel::DisplayArea]) -> Result<()> {
         Err(PlatformError::Unsupported)
     }
 }
