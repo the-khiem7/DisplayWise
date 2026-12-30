@@ -128,6 +128,10 @@ pub enum Effect {
     Launch(u64),
     /// List the open windows and start a new group with them.
     NewGroup,
+    /// List the open windows again for the group editor.
+    RefreshWindows,
+    /// Show the number badge on every display for 3 seconds.
+    IdentifyDisplays,
     RetrySave,
     /// The welcome window was closed; `settings` opens the settings after it.
     FirstRunDone {
@@ -539,6 +543,29 @@ impl GroupEditor {
         }
     }
 
+    /// Takes a new list of open windows; windows still open keep their
+    /// check mark and display.
+    pub fn refresh(&mut self, all: Vec<WindowInfo>) {
+        let total = all.len();
+        let windows = capturable(all);
+        self.hidden = total - windows.len();
+        let checked: Vec<isize> = self
+            .windows
+            .iter()
+            .filter(|(_, on)| *on)
+            .map(|(w, _)| w.id)
+            .collect();
+        self.windows = windows
+            .into_iter()
+            .map(|w| {
+                let on = checked.contains(&w.id);
+                (w, on)
+            })
+            .collect();
+        let ids: Vec<isize> = self.windows.iter().map(|(w, _)| w.id).collect();
+        self.targets.retain(|id, _| ids.contains(id));
+    }
+
     pub fn title(&self) -> &'static str {
         match self.mode {
             EditorMode::New => "New group",
@@ -705,6 +732,31 @@ mod tests {
             frame: PxRect::from_size(x + 10, 10, 800, 600),
             maximized: false,
         }
+    }
+
+    #[test]
+    fn a_refresh_keeps_the_checks_of_windows_still_open() {
+        let mut ed = GroupEditor::new_group(Vec::new());
+        assert!(ed.windows.is_empty(), "the empty state shows");
+        ed.name = "Daily".into();
+        ed.refresh(vec![
+            window(1, "A", Some("C:\\a.exe"), 0),
+            window(2, "B", Some("C:\\b.exe"), 0),
+            window(3, "C", None, 0),
+        ]);
+        assert_eq!((ed.windows.len(), ed.hidden), (2, 1));
+        ed.windows[1].1 = true;
+        ed.targets.insert(2, 1);
+        ed.targets.insert(1, 0);
+        ed.refresh(vec![
+            window(2, "B", Some("C:\\b.exe"), 0),
+            window(4, "D", Some("C:\\d.exe"), 0),
+        ]);
+        let ids: Vec<(isize, bool)> = ed.windows.iter().map(|(w, on)| (w.id, *on)).collect();
+        assert_eq!(ids, [(2, true), (4, false)]);
+        assert_eq!(ed.targets.get(&2), Some(&1));
+        assert!(!ed.targets.contains_key(&1), "a closed window is forgotten");
+        assert_eq!((ed.name.as_str(), ed.hidden), ("Daily", 0));
     }
 
     #[test]

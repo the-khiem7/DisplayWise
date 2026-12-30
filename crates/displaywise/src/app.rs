@@ -449,6 +449,28 @@ impl DisplayWiseApp {
                     e.to_string(),
                 ),
             },
+            Effect::RefreshWindows => match self.platform.top_level_windows(true) {
+                Ok(all) => {
+                    if let Some(ed) = self.view.editor.as_mut() {
+                        ed.refresh(all);
+                    }
+                }
+                Err(e) => self.view.toast(
+                    Severity::Error,
+                    "Could not list the open windows",
+                    e.to_string(),
+                ),
+            },
+            Effect::IdentifyDisplays => {
+                self.displays = self.platform.displays().unwrap_or_default();
+                if let Err(e) = notify::identify(self.platform.as_ref(), &self.displays) {
+                    self.view.toast(
+                        Severity::Error,
+                        "Could not show the display numbers",
+                        e.to_string(),
+                    );
+                }
+            }
             Effect::FirstRunDone { settings } => {
                 ctx.send_viewport_cmd(egui::ViewportCommand::Title("DisplayWise Settings".into()));
                 ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(SETTINGS_SIZE.into()));

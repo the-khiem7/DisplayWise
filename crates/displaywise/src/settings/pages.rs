@@ -771,6 +771,12 @@ fn quick_panel(s: &mut SettingsUi, ui: &mut Ui, config: &mut Config, env: &Env) 
                     )
                     .wrap(),
                 );
+                if env.displays.len() > 1 {
+                    ui.add_space(space::XS);
+                    if link(ui, "Identify displays", Some("display")).clicked() {
+                        s.emit(Effect::IdentifyDisplays);
+                    }
+                }
             });
             ui.add_space(space::MD);
             let r = ui.scope(|ui| display_picker(ui, config, env, on)).inner;
@@ -1135,6 +1141,7 @@ pub fn editor_dialog(s: &mut SettingsUi, ctx: &egui::Context, config: &mut Confi
     let inner_w = size::DIALOG_WIDTH_WIDE - 2.0 * space::XL;
     let mut set: Option<(usize, usize)> = None;
     let mut remove = None;
+    let (mut refresh, mut identify) = (false, false);
     let r = widgets::dialog_with(
         ctx,
         "dw-group-editor",
@@ -1178,12 +1185,17 @@ pub fn editor_dialog(s: &mut SettingsUi, ctx: &egui::Context, config: &mut Confi
                         .show(ui, |ui| {
                             ui.set_width(ui.available_width());
                             if ed.windows.is_empty() {
-                                label(
+                                let r = widgets::empty_state_with(
                                     ui,
-                                    "No open window can be saved.",
-                                    text::CAPTION,
-                                    c32(p.text_secondary),
+                                    "window",
+                                    "No open windows can be saved",
+                                    "Open the apps you want in the group, then refresh.",
+                                    Some("Refresh"),
+                                    widgets::ButtonKind::Secondary,
                                 );
+                                if r.is_some_and(|r| r.clicked()) {
+                                    refresh = true;
+                                }
                             }
                             for (w, on) in ed.windows.iter_mut() {
                                 ui.horizontal(|ui| {
@@ -1241,6 +1253,12 @@ pub fn editor_dialog(s: &mut SettingsUi, ctx: &egui::Context, config: &mut Confi
             ui.horizontal(|ui| {
                 label(ui, "Entries", text::BODY_STRONG, c32(p.text_primary));
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    ui.spacing_mut().item_spacing.x = space::SM;
+                    if displays.len() > 1
+                        && link(ui, "Identify displays", Some("display")).clicked()
+                    {
+                        identify = true;
+                    }
                     label(
                         ui,
                         "Each app opens on its display, where it was.",
@@ -1270,22 +1288,40 @@ pub fn editor_dialog(s: &mut SettingsUi, ctx: &egui::Context, config: &mut Confi
                         rr.left_center() + vec2(8.0, 0.0),
                         c32(p.text_secondary),
                     );
+                    let cur = model::entry_display(e, displays);
                     let ng = ui.painter().layout_no_wrap(
                         e.exe_name().to_owned(),
                         font(&typography::BODY_STRONG),
                         c32(p.text_primary),
                     );
                     let nh = ng.size().y;
+                    let (cap, cap_color) = match cur {
+                        Some(_) => (model::placement_text(e).to_owned(), p.text_secondary),
+                        None => (
+                            format!("{}, not connected", model::short_device(&e.display.name)),
+                            p.status_warning,
+                        ),
+                    };
                     let cg = ui.painter().layout_no_wrap(
-                        model::placement_text(e).to_owned(),
+                        cap,
                         font(&typography::CAPTION),
-                        c32(p.text_secondary),
+                        c32(cap_color),
                     );
                     let top = rr.center().y - (nh + cg.size().y) / 2.0;
                     ui.painter()
                         .galley(pos2(rr.left() + 28.0, top), ng, Color32::PLACEHOLDER);
+                    let cap_x = if cur.is_none() {
+                        let at = pos2(
+                            rr.left() + 28.0 + size::ICON_SM / 2.0,
+                            top + nh + cg.size().y / 2.0,
+                        );
+                        icons::paint(ui, "warning-filled", 12.0, at, c32(p.status_warning));
+                        rr.left() + 28.0 + size::ICON_SM + space::XXS
+                    } else {
+                        rr.left() + 28.0
+                    };
                     ui.painter()
-                        .galley(pos2(rr.left() + 28.0, top + nh), cg, Color32::PLACEHOLDER);
+                        .galley(pos2(cap_x, top + nh), cg, Color32::PLACEHOLDER);
                     let mut child = ui.new_child(
                         egui::UiBuilder::new()
                             .max_rect(rr)
@@ -1299,7 +1335,6 @@ pub fn editor_dialog(s: &mut SettingsUi, ctx: &egui::Context, config: &mut Confi
                     {
                         remove = Some(i);
                     }
-                    let cur = model::entry_display(e, displays);
                     let mut pick = cur.unwrap_or(usize::MAX);
                     let mut choices: Vec<(usize, String)> = displays
                         .iter()
@@ -1343,6 +1378,12 @@ pub fn editor_dialog(s: &mut SettingsUi, ctx: &egui::Context, config: &mut Confi
     }
     if let Some(i) = remove {
         ed.remove(i);
+    }
+    if refresh {
+        s.emit(Effect::RefreshWindows);
+    }
+    if identify {
+        s.emit(Effect::IdentifyDisplays);
     }
     match r {
         widgets::DialogResult::Open => {

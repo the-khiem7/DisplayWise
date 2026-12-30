@@ -1226,6 +1226,18 @@ pub fn empty_state(
     line: &str,
     action: Option<&str>,
 ) -> Option<Response> {
+    empty_state_with(ui, icon, title, line, action, ButtonKind::Primary)
+}
+
+/// An empty state whose button has the given kind (Refresh is secondary).
+pub fn empty_state_with(
+    ui: &mut Ui,
+    icon: &'static str,
+    title: &str,
+    line: &str,
+    action: Option<&str>,
+    kind: ButtonKind,
+) -> Option<Response> {
     let p = palette(ui);
     let mut out = None;
     let group = ui.vertical_centered(|ui| {
@@ -1245,7 +1257,12 @@ pub fn empty_state(
         );
         if let Some(a) = action {
             ui.add_space(space::MD);
-            out = Some(Button::primary(a).show(ui));
+            let b = match kind {
+                ButtonKind::Primary => Button::primary(a),
+                ButtonKind::Subtle => Button::subtle(a),
+                _ => Button::secondary(a),
+            };
+            out = Some(b.show(ui));
         }
         ui.add_space(space::LG);
     });
