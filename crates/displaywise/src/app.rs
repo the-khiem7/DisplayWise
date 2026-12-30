@@ -47,6 +47,9 @@ fn group_list(config: &Config) -> Vec<(u64, String)> {
 /// framed window is about 880 by 640.
 pub const SETTINGS_SIZE: [f32; 2] = [size::WINDOW_WIDTH, size::WINDOW_HEIGHT - 32.0];
 
+/// The smallest settings window (client area).
+pub const SETTINGS_MIN: [f32; 2] = [size::WINDOW_MIN_WIDTH, size::WINDOW_MIN_HEIGHT - 32.0];
+
 /// Shows the settings window and gives it the focus; centred the first time.
 fn show_settings(ctx: &egui::Context, placed: &AtomicBool) {
     if !placed.swap(true, Ordering::SeqCst) {
@@ -488,6 +491,7 @@ impl DisplayWiseApp {
             }
             Effect::FirstRunDone { settings } => {
                 ctx.send_viewport_cmd(egui::ViewportCommand::Title("DisplayWise Settings".into()));
+                ctx.send_viewport_cmd(egui::ViewportCommand::MinInnerSize(SETTINGS_MIN.into()));
                 ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(SETTINGS_SIZE.into()));
                 if !settings {
                     ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
@@ -583,6 +587,7 @@ impl eframe::App for DisplayWiseApp {
             first_run::finish(&mut self.view, &mut self.config, false);
             self.apply_config(ctx);
             ctx.send_viewport_cmd(egui::ViewportCommand::Title("DisplayWise Settings".into()));
+            ctx.send_viewport_cmd(egui::ViewportCommand::MinInnerSize(SETTINGS_MIN.into()));
             ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(SETTINGS_SIZE.into()));
         }
         match self.visibility.frame(close_requested, quitting) {
@@ -605,6 +610,8 @@ impl eframe::App for DisplayWiseApp {
             ctx.send_viewport_cmd(egui::ViewportCommand::Title(
                 "Welcome to DisplayWise".into(),
             ));
+            // the welcome is smaller than the settings window may be
+            ctx.send_viewport_cmd(egui::ViewportCommand::MinInnerSize(first_run::SIZE.into()));
             ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(first_run::SIZE.into()));
             show_settings(ctx, &self.placed);
         }

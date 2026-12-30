@@ -12,8 +12,9 @@ use crate::ui::{c32, icons, mark};
 use displaywise_platform::tokens::{elevation, radius, size, space};
 use eframe::egui::{self, vec2, Align, CornerRadius, Layout, Margin, Sense, Stroke, Ui};
 
-/// The size of the welcome window in points (client area).
-pub const SIZE: [f32; 2] = [640.0, 448.0];
+/// The size of the welcome window in points (client area): its content with
+/// one `space.xl` gap above the bottom row, so no empty band is left.
+pub const SIZE: [f32; 2] = [640.0, 345.0];
 
 pub fn show(s: &mut SettingsUi, ui: &mut Ui, config: &mut Config, env: &Env) {
     let p = parts::palette(ui);

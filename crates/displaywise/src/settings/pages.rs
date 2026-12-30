@@ -68,7 +68,7 @@ fn general(s: &mut SettingsUi, ui: &mut Ui, config: &mut Config, env: &Env) {
             Some("display"),
             "Theme",
             Desc::Text("Light, dark, or the same as Windows."),
-            170.0,
+            parts::COMBO_WIDTH + space::MD,
             true,
             |ui| {
                 parts::combo(
@@ -80,7 +80,7 @@ fn general(s: &mut SettingsUi, ui: &mut Ui, config: &mut Config, env: &Env) {
                         (ThemeChoice::Light, "Light".into()),
                         (ThemeChoice::Dark, "Dark".into()),
                     ],
-                    130.0,
+                    parts::COMBO_WIDTH,
                 )
             },
         );
@@ -91,7 +91,7 @@ fn general(s: &mut SettingsUi, ui: &mut Ui, config: &mut Config, env: &Env) {
             Some("layout"),
             "Accent colour",
             Desc::Text("The drag panel keeps the DisplayWise teal."),
-            170.0,
+            parts::COMBO_WIDTH + space::MD,
             true,
             |ui| {
                 parts::combo(
@@ -102,7 +102,7 @@ fn general(s: &mut SettingsUi, ui: &mut Ui, config: &mut Config, env: &Env) {
                         (AccentChoice::System, "Windows accent".into()),
                         (AccentChoice::Brand, "DisplayWise teal".into()),
                     ],
-                    130.0,
+                    parts::COMBO_WIDTH,
                 )
             },
         );
@@ -289,12 +289,6 @@ fn switcher(s: &mut SettingsUi, ui: &mut Ui, config: &mut Config) {
                 });
             });
         });
-    learn_more(
-        ui,
-        &mut s.help_open,
-        "switcher",
-        "The panel shows when a window's title bar is dragged. The four quarters, the left and right halves and the top and bottom halves are the eight layouts; the display buttons move the window to another display at the same layout. Touch dragging is not covered.",
-    );
     section(ui, "Snap layouts");
     if parts::info_bar_action_below(
         ui,

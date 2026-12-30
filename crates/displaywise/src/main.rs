@@ -19,7 +19,6 @@ mod ui;
 mod visibility;
 
 use config::Config;
-use displaywise_platform::tokens::size;
 use eframe::egui;
 use switcher::SwitcherHandle;
 
@@ -60,7 +59,7 @@ fn main() -> eframe::Result {
             .with_title("DisplayWise Settings")
             .with_icon(std::sync::Arc::new(ui::mark::window_icon()))
             .with_inner_size(app::SETTINGS_SIZE)
-            .with_min_inner_size([size::WINDOW_MIN_WIDTH, size::WINDOW_MIN_HEIGHT - 32.0])
+            .with_min_inner_size(app::SETTINGS_MIN)
             .with_visible(false)
             // the framework shows the window after its first frame; keeping it far
             // off screen until the first show from the tray avoids a visible flash

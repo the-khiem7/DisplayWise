@@ -476,7 +476,13 @@ pub fn check_box(ui: &mut Ui, on: &mut bool, name: &str) -> Response {
     resp
 }
 
-/// A combo box of fixed width named for its row.
+/// The width of the combo boxes of the General page, room for the longest
+/// choice (`DisplayWise teal`) so both boxes are the same width.
+pub const COMBO_WIDTH: f32 = 168.0;
+
+/// A combo box of fixed width named for its row. The chosen item is drawn
+/// in `color.text.primary` on the accent soft fill (egui's own colour for a
+/// selected item is the accent text colour, too faint on that fill).
 pub fn combo<T: PartialEq + Copy>(
     ui: &mut Ui,
     id: &str,
@@ -491,6 +497,7 @@ pub fn combo<T: PartialEq + Copy>(
         .unwrap_or_default();
     let mut changed = false;
     let chevron = c32(palette(ui).text_secondary);
+    let text = c32(palette(ui).text_primary);
     let mut r = egui::ComboBox::from_id_salt(id)
         .width(width)
         .selected_text(shown)
@@ -499,7 +506,8 @@ pub fn combo<T: PartialEq + Copy>(
         })
         .show_ui(ui, |ui| {
             for (v, l) in choices {
-                if ui.selectable_label(v == value, l).clicked() && v != value {
+                let label = RichText::new(l).color(text);
+                if ui.selectable_label(v == value, label).clicked() && v != value {
                     *value = *v;
                     changed = true;
                 }

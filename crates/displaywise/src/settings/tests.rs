@@ -569,3 +569,137 @@ fn ring_painted(r: &Run, b: accesskit::Rect) -> bool {
         })
     })
 }
+
+#[test]
+fn the_welcome_window_fits_its_content() {
+    let size = super::first_run::SIZE;
+    let ctx = context(&Theme::LIGHT);
+    ctx.enable_accesskit();
+    let mut ui = SettingsUi::new(&Config::default());
+    let (mut config, env) = (Config::default(), base_env());
+    let mut nodes = Vec::new();
+    for _ in 0..3 {
+        let mut out = ctx.run_ui(
+            RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(size[0], size[1]),
+                )),
+                ..Default::default()
+            },
+            |root| {
+                let _ = ui.show(root, &mut config, &env);
+            },
+        );
+        out.textures_delta.clear();
+        if let Some(u) = out.platform_output.accesskit_update {
+            nodes = u.nodes.into_iter().map(|(_, n)| n).collect();
+        }
+    }
+    let cards = find(&nodes, Role::Group, "Quick panel")
+        .and_then(|n| n.bounds())
+        .expect("feature card");
+    let done = find(&nodes, Role::Button, "Done")
+        .and_then(|n| n.bounds())
+        .expect("Done");
+    let band = done.y0 - cards.y1;
+    let xl = f64::from(displaywise_platform::tokens::space::XL);
+    assert!(
+        band >= xl - 1.0 && band <= xl + 1.0,
+        "the space under the cards is one gap: {band}"
+    );
+    assert!(
+        (f64::from(size[1]) - done.y1 - xl).abs() <= 1.0,
+        "the bottom margin is the page margin"
+    );
+}
+#[test]
+fn the_switcher_page_has_one_learn_more_link() {
+    let mut r = Run::new(config());
+    r.ui.page = Page::Switcher;
+    let nodes = r.settle();
+    let n = nodes
+        .iter()
+        .filter(|n| n.label() == Some("Learn more"))
+        .count();
+    assert_eq!(n, 1);
+}
+
+#[test]
+fn the_theme_and_accent_boxes_have_one_width() {
+    let mut r = Run::new(config());
+    let nodes = r.settle();
+    let w = |label: &str| {
+        let b = nodes
+            .iter()
+            .find(|n| n.label() == Some(label) && n.role() != Role::Label)
+            .and_then(|n| n.bounds())
+            .unwrap_or_else(|| panic!("{label} box"));
+        b.x1 - b.x0
+    };
+    assert_eq!(w("Theme"), w("Accent colour"));
+}
+
+#[test]
+fn the_chosen_combo_item_is_primary_text_on_the_soft_accent_with_contrast() {
+    use displaywise_platform::contrast::{over, ratio};
+    use displaywise_platform::theme::{FixedValues, Preferences};
+    use displaywise_platform::tokens::AccentShades;
+    // a yellow Windows accent, the case seen on a real screen
+    let c = displaywise_platform::raster::Color::rgb;
+    let gold = AccentShades {
+        accent: c(0xff, 0xb9, 0x00),
+        light1: c(0xff, 0xc8, 0x3d),
+        light2: c(0xff, 0xd6, 0x6b),
+        light3: c(0xff, 0xe4, 0x99),
+        dark1: c(0xc7, 0x8e, 0x00),
+        dark2: c(0x8f, 0x66, 0x00),
+        dark3: c(0x5c, 0x41, 0x00),
+    };
+    for light in [true, false] {
+        for accent in [None, Some(gold)] {
+            let theme = Theme::resolve(
+                Preferences::default(),
+                &FixedValues {
+                    light_mode: Some(light),
+                    accent,
+                    ..FixedValues::default()
+                },
+            );
+            let p = theme.palette;
+            let fill = over(p.accent_soft, p.surface_flyout);
+            let r = ratio(p.text_primary, fill);
+            assert!(r >= 4.5, "light {light} accent {accent:?}: {r}");
+        }
+    }
+    // the open Theme box draws its chosen item in text.primary
+    let mut r = Run::new(config());
+    r.config.appearance.theme = crate::config::ThemeChoice::Light;
+    let nodes = r.settle();
+    let b = nodes
+        .iter()
+        .find(|n| n.label() == Some("Theme") && n.role() != Role::Label)
+        .and_then(|n| n.bounds())
+        .unwrap();
+    r.click(center(b));
+    r.settle();
+    let want = crate::ui::c32(crate::ui::widgets::theme(&r.ctx).palette.text_primary);
+    let colours: Vec<egui::Color32> = LAST_SHAPES.with(|s| {
+        s.borrow()
+            .iter()
+            .filter_map(|shape| match shape {
+                egui::Shape::Text(t) if t.galley.text() == "Light" => {
+                    t.galley.job.sections.first().map(|s| s.format.color)
+                }
+                _ => None,
+            })
+            .collect()
+    });
+    // the closed box text takes the widget colour when painted (placeholder)
+    let listed: Vec<_> = colours
+        .iter()
+        .filter(|c| **c != egui::Color32::PLACEHOLDER)
+        .collect();
+    assert!(!listed.is_empty(), "the open list shows Light: {colours:?}");
+    assert!(listed.iter().all(|c| **c == want), "{colours:?}");
+}
