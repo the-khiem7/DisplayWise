@@ -1,6 +1,6 @@
 # DisplayWise v0.2.0 screen inventory
 
-Status: draft for v0.2.0. Each candidate screen or concern was looked at against the v0.1.0 code and gets one decision: **build** (part of v0.2.0), **later** (kept for a later release), or **skip** (not planned). The visual rules are in `design-system.md`.
+Status: reviewed for v0.2.0. Each candidate screen or concern was looked at against the v0.1.0 code and gets one decision: **build** (part of v0.2.0), **later** (kept for a later release), or **skip** (not planned). The visual rules are in `design-system.md`.
 
 ## What v0.1.0 shows today
 
@@ -51,11 +51,13 @@ Status: draft for v0.2.0. Each candidate screen or concern was looked at against
 | Settings search | skip | Six short pages do not need search |
 | Quit confirmation | skip | Quitting is harmless and the lock is released on exit |
 | Crash or diagnostics report window | later | Useful for bug reports; needs a privacy review of what it would collect |
-| Per-display wallpaper, brightness and app swap screens | later | Features of the v0.2 backlog, not part of the look overhaul |
+| Per-display wallpaper, brightness and app swap screens | later | Features of the v0.3 backlog, not part of the look overhaul |
 | Touch-first variant of the quick panel | later | No touch device to test with; tiles already keep 40 point targets |
 | Windows system notifications instead of own toasts | skip | System notifications from an unpackaged app need an app identity registration (a shortcut with an application id), which writes outside the app's own folder; own toasts need none |
 
-## Open items
+## Settled items
 
-- The `overlay` hotkey (`hotkeys.overlay_toggle`, default `Ctrl+Alt+Space`) has no feature since the full-screen grid was removed. The Hotkeys page should not list it; it stays in the configuration file so older files load, and it should stop blocking other hotkeys. This needs a decision before Phase 13.
-- The display mode segmented control should show the current mode. Reading it needs a read-only query of the display configuration (`QueryDisplayConfig`); when that fails no segment is selected.
+- The `overlay` hotkey (`hotkeys.overlay_toggle`, default `Ctrl+Alt+Space`) has no feature since the full-screen grid was removed. The Hotkeys page does not list it and it no longer blocks other hotkeys; it stays in the configuration file so older files load.
+- The display mode segmented control shows the current mode, read with a read-only query of the display configuration (`QueryDisplayConfig`); when that fails no segment is selected.
+- The accent follows the Windows accent with the brand teal as fallback and setting; the drag panel keeps the brand teal. See `design-system.md`, Settled choices.
+- The per-display wallpaper, brightness and app swap screens belong to the v0.3 feature backlog.
