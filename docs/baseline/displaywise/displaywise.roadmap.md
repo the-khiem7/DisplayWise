@@ -24,7 +24,7 @@ code_ref: "2f239e3"
 | Phase 9 | v0.2.0 design system and tokens | done (documents and assets; no build) |
 | Phase 10 | v0.2.0 sketches | done; picks recorded as DW-D22 |
 | Phase 11 | v0.2.0 shell and shared components | in progress: tokens, theme and components built headless (11a); the window checks wait for a test slot and the renderer choice |
-| Phase 12 | v0.2.0 quick panel | planned |
+| Phase 12 | v0.2.0 quick panel | headless done, real-window e2e waiting for a test slot |
 | Phase 13 | v0.2.0 settings with left navigation | planned |
 | Phase 14 | v0.2.0 other screens | planned |
 | Phase 15 | v0.2.0 polish, accessibility, scale tests, release | planned |
@@ -296,6 +296,17 @@ Rules for every v0.2.0 phase:
 - Real-machine effects: the end-to-end test opens the panel and presses its buttons with the mouse on the panel only; microphone mute and unmute of the default device, restored after the test as in v0.1.0; one screenshot file in a temporary folder, deleted at once; the show desktop, display mode and recorder calls stay faked. No display mode change. Needs a test slot.
 - Disk: incremental builds, under 1 GB more in `target`.
 - Exit criteria: every action works from the new panel with mouse and keyboard; the panel follows the app mode and the accent; a screen reader tree lists every control with a name; screenshots match the picked sketch.
+- Status note 12a (headless, no window shown): headless done, real-window e2e waiting for a test slot.
+  - Layout (`panel_layout`): header, tiles three then two per row, the display mode segmented control, the group rows or the empty state card, the status line; every size from the tokens, rounded per size. Measured at 100 percent, in points: body 360 by 444 (sketch 360 by 444), header 40, tiles 106 or 107 by 72 and 164 by 72, segmented control 336 by 64 with segments 81 by 58, group rows 344 by 40, settings button 40 by 40, empty card 336 by 204, status line 360 by 40. At 115 percent every size is within 0.5 point of these. Unit tests at 100, 125, 150, 175 and 200 percent check sizes, even padding, no overlaps and hit tests; targets are at least `size.control-panel` (the `Edit` link 32 high).
+  - Drawing (`panel_draw`): the software canvas with per-pixel alpha and the `elevation.3` shadow, as the drag panel; states rest, hover, pressed, focus ring (inner and outer ring), on, off, disabled, busy (progress ring) and unavailable; captions `On`, `Muted`, `No microphone`, `Off`, `Display 1`, `Turned off`; error line on `color.status.error-soft`. Text is cut with an ellipsis; a test measures every fixed text in the system font at six scales. Text uses `Segoe UI Variable Text` and its `Semibold` face (a weight the face lacks would be emboldened by GDI). Pixel tests cover the key cells in both themes.
+  - Display mode: `Platform::projection_mode` reads `QueryDisplayConfig` (`QDC_DATABASE_CURRENT`, read only); the panel reads it on open and every 500 ms while open; no segment is selected when it fails. The fake platform answers it in tests.
+  - Keyboard (`panel_focus`): Tab and Shift+Tab over the controls in reading order with the segmented control as one stop, arrow keys between the segments (they move the focus; Enter or Space applies a mode, because a mode change reconfigures the displays), Enter and Space press, Esc closes; the ring shows only after a key.
+  - Accessibility (`panel_a11y`): an AccessKit tree (window, settings button, tile group with toggle buttons, radio group, link, list with `Launch <name>` buttons or the empty state group, status line polite or assertive), served by the AccessKit Windows adapter on `WM_GETOBJECT`; unit tests on the tree and a dump per state. No screen reader was run.
+  - Motion (`panel_motion`): hover and press fades in `motion.fast`, open fade and slide in `motion.enter`; none with reduced motion. No close motion.
+  - Window (`panel_host`): a layered window with `UpdateLayeredWindow`; a press on the shadow closes the panel like a click outside. Code only, not run. The settings button opens the settings window at the quick panel section, the `Edit` link and the empty state button at App groups (scrolled to in the v0.1.0 window until Phase 13).
+  - Evidence (private): `.kiro/displaywise/acceptance/v02-p12-*`: seven states (rest, active, launching, empty, hover, pressed, disabled) in light and dark at 100 and 115 percent, a side-by-side with the sketch render per sketch state, and the sizes with the tree dump. Written by the ignored test `panel::snapshot` without a window.
+  - Differs from the sketch on purpose: group rows have no `3 apps` caption (the panel gets names only); while a group starts, the other rows are disabled (v0.1.0 behaviour); the empty state button is 144 by 40 (`size.control-panel`, the sketch draws 136 by 32).
+  - Needs the test slot: the panel e2e test (`panel::e2e`, adapted to the shadow margin, not run) and one look at the real panel: does the main use work end to end with mouse, touch and keyboard, and does it look and feel like a finished Windows 11 panel.
 
 ## Phase 13: v0.2.0 settings with left navigation
 
@@ -348,7 +359,7 @@ Set aside on 2026-12-18: no separate bug list is collected now; work focuses on 
 
 ## Next action
 
-v0.1 is done. v0.2.0 is planned as a UI and UX overhaul (Phases 9 to 15). Phase 9 (design system and tokens) is done. Phase 10 is done (DW-D22). Phase 11a (tokens, theme, components, headless gallery, renderer measurements) is done; next: the renderer choice (glow or wgpu) and the Phase 11 window checks in a test slot. The feature backlog above moves to v0.3 (DW-D21).
+v0.1 is done. v0.2.0 is planned as a UI and UX overhaul (Phases 9 to 15). Phase 9 (design system and tokens) is done. Phase 10 is done (DW-D22). Phase 11a (tokens, theme, components, headless gallery, renderer measurements) is done; Phase 12a (quick panel, headless) is done; next: the renderer choice (glow or wgpu) and the Phase 11 window checks in a test slot. The feature backlog above moves to v0.3 (DW-D21).
 
 Not verified, needs a two-display machine (pure-logic tests cover the arithmetic):
 
