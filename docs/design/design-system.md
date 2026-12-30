@@ -12,6 +12,7 @@ Status: reviewed for v0.2.0. This file is the single source of the visual langua
 | `icons/*.svg` | The icon set, one file per icon and variant |
 | `icons/index.html` | The icon contact sheet in the light and the dark theme, generated |
 | `tools/build_tokens.py` | Writes `tokens.css`; `--check` fails when it is stale or when the token names here and in `tokens.json` differ |
+| `tools/build_tokens_rs.py` | Writes the Rust module `crates/displaywise-platform/src/tokens.rs` from `tokens.json`; `--check` fails when it is stale |
 | `tools/check_contrast.py` | Checks every listed colour pair against WCAG 2.2 AA and fails below it |
 | `tools/build_icon_sheet.py` | Checks the icon rules and writes the contact sheet; `--check` fails when an icon breaks a rule or the table below and the files differ |
 
@@ -42,7 +43,7 @@ A token name is a dotted path, for example `color.surface.card`. The same name i
 |---|---|---|
 | This file and `tokens.json` | dotted | `color.surface.card` |
 | CSS (sketches, landing page) | custom property, dots become dashes | `--color-surface-card` |
-| Rust (`displaywise-platform::tokens`) | module path and snake case | `tokens::color::SURFACE_CARD` (a `Theme` field for colours) |
+| Rust (`displaywise-platform::tokens`) | module path and upper snake case; colours are `Palette` fields; `type` is `typography`, a leading `2x` or `3x` is `xx` or `xxx` | `tokens::size::ICON_SM`, `tokens::space::XXL`, `theme.palette.surface_card` |
 
 Colours resolve per theme (`light`, `dark`, `contrast`). Sizes are points; code multiplies them by `dpi / 96` and rounds each size on its own to whole pixels, as the drag panel model already does. In CSS one point is one pixel at 100 percent, and the 115 percent sketches use page zoom.
 
@@ -225,7 +226,7 @@ The settings window asks Windows for the main window backdrop material (Mica, `D
 
 ### Accent
 
-The accent comes from the Windows accent colour, read at start and when Windows reports a change (`UISettings` accent colour values, read only). The brand teal is used when the system value cannot be read and when the setting `appearance.accent` is `brand`. Windows gives the accent with three lighter and three darker shades; DisplayWise takes them in this order:
+The accent comes from the Windows accent colour, read at start and when Windows reports a change (the accent palette of the current user's Windows personalization, read only: the `AccentPalette` value holds the accent and its six shades). The brand teal is used when the system value cannot be read and when the setting `appearance.accent` is `brand`. Windows gives the accent with three lighter and three darker shades; DisplayWise takes them in this order:
 
 | Token | Light theme | Dark theme | Brand (light / dark) | System sample (light / dark) |
 |---|---|---|---|---|
