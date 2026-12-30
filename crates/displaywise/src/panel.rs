@@ -11,7 +11,7 @@ mod controller;
 #[cfg(all(test, windows))]
 mod e2e;
 #[cfg(test)]
-mod fake;
+pub(crate) mod fake;
 pub mod model;
 #[cfg(all(test, windows))]
 mod snapshot;

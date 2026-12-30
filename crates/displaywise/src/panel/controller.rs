@@ -322,6 +322,7 @@ impl Controller {
         let l = layout(&view, self.dpi);
         self.rect = dock_rect(self.work, (l.width, l.height), dock_margin(self.dpi));
         self.host.show(view, self.rect, self.dpi);
+        self.platform.set_toast_avoid(Some(self.rect));
         self.open = true;
         self.watching = None;
         self.last_run = None;
@@ -345,6 +346,7 @@ impl Controller {
 
     fn closed(&mut self, reason: Option<CloseReason>) {
         self.open = false;
+        self.platform.set_toast_avoid(None);
         self.watching = None;
         self.publish(|i| {
             i.open = false;
@@ -459,11 +461,20 @@ impl Controller {
         std::thread::sleep(HIDE_WAIT);
         let result = self.platform.screenshot(self.monitor, &dir);
         self.host.conceal(false);
+        if let Ok(path) = &result {
+            crate::notify::deliver(
+                self.platform.as_ref(),
+                crate::notify::screenshot_toast(path),
+            );
+        }
         self.model.screenshot_done(result);
     }
 
     fn launch_group(&mut self, id: u64) {
-        match self.runner.start(id) {
+        match self
+            .runner
+            .start_from(id, crate::groups::runner::Origin::Panel)
+        {
             Ok(()) => {
                 self.watching = Some(id);
                 self.last_run = None;
@@ -502,6 +513,7 @@ impl Controller {
         let l = layout(&view, self.dpi);
         self.rect = dock_rect(self.work, (l.width, l.height), dock_margin(self.dpi));
         self.host.update(view, self.rect);
+        self.platform.set_toast_avoid(Some(self.rect));
         let rect = self.rect;
         self.publish(|i| i.rect = Some(rect));
     }

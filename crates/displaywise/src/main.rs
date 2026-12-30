@@ -4,6 +4,7 @@ mod app;
 mod config;
 mod cursor;
 mod groups;
+mod notify;
 mod panel;
 mod settings;
 mod snap_note;

@@ -5,6 +5,8 @@
 //! else is passed to the real platform, or answers "unsupported".
 
 use displaywise_platform::geometry::PxRect;
+use displaywise_platform::switcher_panel::DisplayArea;
+use displaywise_platform::toast::ToastSpec;
 use displaywise_platform::{
     DisplayInfo, DragEvent, DragWatch, Platform, PlatformError, ProjectionMode, Result, WindowId,
     WindowInfo,
@@ -25,6 +27,9 @@ pub struct FakePlatform {
     displays: Mutex<Option<Vec<DisplayInfo>>>,
     shots: Mutex<Vec<PathBuf>>,
     mode: Mutex<Option<ProjectionMode>>,
+    toasts: Mutex<Vec<ToastSpec>>,
+    avoid: Mutex<Option<PxRect>>,
+    identified: Mutex<Vec<Vec<u32>>>,
 }
 
 impl FakePlatform {
@@ -41,6 +46,9 @@ impl FakePlatform {
             displays: Mutex::default(),
             shots: Mutex::default(),
             mode: Mutex::new(Some(ProjectionMode::Extend)),
+            toasts: Mutex::default(),
+            avoid: Mutex::default(),
+            identified: Mutex::default(),
         }
     }
 
@@ -94,6 +102,22 @@ impl FakePlatform {
     /// The faked calls so far, in order.
     pub fn calls(&self) -> Vec<String> {
         self.calls.lock().unwrap().clone()
+    }
+
+    /// The toasts asked for, in order; none is shown.
+    pub fn toasts(&self) -> Vec<ToastSpec> {
+        self.toasts.lock().unwrap().clone()
+    }
+
+    /// The rectangle the toasts keep clear of.
+    #[allow(dead_code)]
+    pub fn toast_avoid(&self) -> Option<PxRect> {
+        *self.avoid.lock().unwrap()
+    }
+
+    /// The numbers of each identify request; no badge is shown.
+    pub fn identified(&self) -> Vec<Vec<u32>> {
+        self.identified.lock().unwrap().clone()
     }
 
     /// Paths returned by faked screenshots.
@@ -226,5 +250,20 @@ impl Platform for FakePlatform {
 
     fn open_screen_recorder(&self) -> Result<()> {
         self.record("recorder".into())
+    }
+
+    fn show_toast(&self, toast: ToastSpec) -> Result<()> {
+        self.toasts.lock().unwrap().push(toast);
+        Ok(())
+    }
+
+    fn set_toast_avoid(&self, rect: Option<PxRect>) {
+        *self.avoid.lock().unwrap() = rect;
+    }
+
+    fn identify_displays(&self, areas: &[DisplayArea]) -> Result<()> {
+        let numbers = areas.iter().map(|a| a.number).collect();
+        self.identified.lock().unwrap().push(numbers);
+        Ok(())
     }
 }

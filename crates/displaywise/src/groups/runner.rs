@@ -21,11 +21,23 @@ pub struct RunState {
     pub done: bool,
 }
 
+/// Where a launch was started, which decides where its result shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Origin {
+    /// The settings window, which shows the result in the group card.
+    Settings,
+    /// The tray menu: the result shows as a toast.
+    Tray,
+    /// The quick panel: the result shows in the panel and as a toast.
+    Panel,
+}
+
 #[derive(Default)]
 struct Shared {
     groups: Vec<Group>,
     timeout_secs: u32,
     run: Option<RunState>,
+    origin: Option<Origin>,
 }
 
 /// Starts group launches. Cloning gives another handle to the same state.
@@ -61,9 +73,15 @@ impl GroupRunner {
         shared.timeout_secs = timeout_secs;
     }
 
-    /// Starts a group on a background thread. Fails when the group is
-    /// unknown or another launch is still running.
+    /// Starts a group from the settings window on a background thread.
+    /// Fails when the group is unknown or another launch is still running.
     pub fn start(&self, group_id: u64) -> Result<(), String> {
+        self.start_from(group_id, Origin::Settings)
+    }
+
+    /// Starts a group on a background thread and remembers where it was
+    /// started.
+    pub fn start_from(&self, group_id: u64, origin: Origin) -> Result<(), String> {
         let (group, options) = {
             let mut shared = self.lock();
             if shared.run.as_ref().is_some_and(|r| !r.done) {
@@ -86,6 +104,7 @@ impl GroupRunner {
                 results: vec![None; group.entries.len()],
                 done: group.entries.is_empty(),
             });
+            shared.origin = Some(origin);
             (group, LaunchOptions::with_timeout_secs(shared.timeout_secs))
         };
         (self.on_change)();
@@ -117,6 +136,11 @@ impl GroupRunner {
     /// Progress of the running or last finished launch.
     pub fn snapshot(&self) -> Option<RunState> {
         self.lock().run.clone()
+    }
+
+    /// Where the running or last finished launch was started.
+    pub fn origin(&self) -> Option<Origin> {
+        self.lock().origin
     }
 
     /// True while a launch is running.
