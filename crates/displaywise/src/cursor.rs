@@ -41,11 +41,9 @@ impl CursorSettings {
 }
 
 /// The hotkeys of the other features, which the lock hotkey must not repeat.
-pub fn other_hotkeys(config: &Config) -> [&str; 2] {
-    [
-        config.hotkeys.overlay_toggle.as_str(),
-        config.hotkeys.quick_panel.as_str(),
-    ]
+/// The leftover overlay hotkey is not one of them (DW-D21 c).
+pub fn other_hotkeys(config: &Config) -> [&str; 1] {
+    [config.hotkeys.quick_panel.as_str()]
 }
 
 /// What the tools report to the settings window, the tray and the panel.

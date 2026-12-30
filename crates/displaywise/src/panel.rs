@@ -45,11 +45,9 @@ impl PanelSettings {
 }
 
 /// The hotkeys of the other features, which the panel hotkey must not repeat.
-pub fn other_hotkeys(config: &Config) -> [&str; 2] {
-    [
-        config.hotkeys.overlay_toggle.as_str(),
-        config.hotkeys.lock_cursor.as_str(),
-    ]
+/// The leftover overlay hotkey is not one of them (DW-D21 c).
+pub fn other_hotkeys(config: &Config) -> [&str; 1] {
+    [config.hotkeys.lock_cursor.as_str()]
 }
 
 #[cfg(test)]
@@ -66,6 +64,21 @@ mod tests {
         assert!(s.enabled);
         assert_eq!((s.display.as_str(), s.hotkey.as_str()), ("D2", "F9"));
         assert_eq!(s.screenshot_dir, "X");
+    }
+
+    #[test]
+    fn the_leftover_overlay_hotkey_is_no_conflict() {
+        let mut config = Config::default();
+        config.hotkeys.quick_panel = config.hotkeys.overlay_toggle.clone();
+        assert!(displaywise_platform::hotkey::validate(
+            &config.hotkeys.quick_panel,
+            &other_hotkeys(&config)
+        )
+        .is_ok());
+        assert_eq!(
+            crate::cursor::other_hotkeys(&Config::default()),
+            ["Ctrl+Alt+P"]
+        );
     }
 
     #[test]

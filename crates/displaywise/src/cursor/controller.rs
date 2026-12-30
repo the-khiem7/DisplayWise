@@ -130,7 +130,8 @@ fn apply_hotkey(
     let Some(host) = host else {
         return;
     };
-    if !settings.lock_enabled {
+    if !settings.lock_enabled || settings.hotkey.trim().is_empty() {
+        // turned off, or cleared on purpose in the settings: no hotkey and no problem
         host.set_hotkey(None);
         return;
     }

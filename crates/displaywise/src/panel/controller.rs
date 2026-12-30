@@ -279,7 +279,8 @@ impl Controller {
             return;
         }
         self.hotkey_applied = Some(wanted);
-        if !self.settings.enabled {
+        if !self.settings.enabled || self.settings.hotkey.trim().is_empty() {
+            // turned off, or cleared on purpose in the settings: no hotkey and no problem
             self.host.set_hotkey(None);
             self.publish(|i| i.hotkey_status.clear());
             return;
