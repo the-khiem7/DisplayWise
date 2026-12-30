@@ -406,7 +406,7 @@ Each component lists its parts, sizes, states and what a screen reader hears (ro
 | Text box | `size.control` high, `radius.md`, `color.control.fill`, `size.stroke` `color.stroke.control` with a `color.stroke.control-strong` bottom edge that turns into a 2 point accent edge on focus | rest, hover, focus, invalid, disabled | Role edit with its row title as name |
 | Slider | `size.slider-track` track in `color.stroke.control-strong`, `size.slider-thumb` thumb, accent fill left of the thumb, value shown as caption | rest, hover, pressed, disabled, focus (arrow keys) | Role slider with name, value and range |
 | Progress ring | `size.progress-sm` or `size.progress-lg`, accent stroke 2 points | indeterminate, determinate | Role progress bar with a name |
-| Display picker | A row of small display shapes in their real arrangement (scaled to fit `size.display-picker-height`), each with its number; the chosen one in accent | rest, hover, selected, not connected | Radio group, each display named `Display 2, 2560 by 1440, primary` |
+| Display picker | A row of small display shapes in their real arrangement (scaled to fit `size.display-picker-height`), each with its number, the same number its drag panel badge and the identify badge show (the number in the device name; a display without one takes the lowest free number); the chosen one in accent | rest, hover, selected, not connected | Radio group, each display named `Display 2, 2560 by 1440, primary` |
 
 ## Window anatomy
 
