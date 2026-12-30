@@ -3,8 +3,8 @@ baseline_schema: "3.1.0"
 pack: "displaywise"
 document: "roadmap"
 status: "active"
-updated: "2026-12-18"
-code_ref: "659b2bd"
+updated: "2026-12-30"
+code_ref: "05cc9b3"
 ---
 
 # DisplayWise - Roadmap
@@ -18,9 +18,9 @@ code_ref: "659b2bd"
 | Phase 3 | App Groups | done |
 | Phase 4 | Quick Panel | done |
 | Phase 5 | Cursor tools | done |
-| Phase 6 | Brand, README and landing | built, awaiting review |
-| Phase 7 | MVP v0.1 release candidate | ready for publish decision |
-| Phase 8 | Window Switcher rework: drag panel | done on one display (rc.6, tighter panel of DW-D19); two-display items verified by unit tests only |
+| Phase 6 | Brand, README and landing | published |
+| Phase 7 | MVP v0.1 release | released as v0.1.0 (Latest, 2026-12-30) |
+| Phase 8 | Window Switcher rework: drag panel | done on one display (tighter panel of DW-D19, shipped in v0.1.0); two-display items verified by unit tests only |
 
 Execution: phases run in order and every step ends with its own commit. Nothing is pushed or published without an explicit go.
 
@@ -128,14 +128,14 @@ Execution: phases run in order and every step ends with its own commit. Nothing 
 - Depends on: Phase 2
 - Work: brand signature, README with illustrations (light and dark), landing page when it fits, using a headless browser for the images. Original identity only (DW-D6).
 - Acceptance: README and assets reviewed.
-- Status note: built, awaiting review. The look is a clean, calm one with a single teal accent and a split-screen mark (DW-D13). The sources are in `assets/source/`, the light and dark images in `assets/`, the README is rewritten, the landing page is `docs/index.html` (no network request, follows the system theme, checked in a headless browser at desktop and phone width; speed and accessibility scores not run) and the tray icon is drawn in code from the mark. Open: the executable has no icon resource, the images were not seen on a hosting site or a phone, the tray icon was not seen on a real taskbar, and nothing is published (no Pages setting, no push).
+- Status note: published with v0.1.0. The look is a clean, calm one with a single teal accent and a split-screen mark (DW-D13). The sources are in `assets/source/`, the light and dark images in `assets/`, the README is rewritten, the landing page is `docs/index.html` (no network request, follows the system theme, checked in a headless browser at desktop and phone width; speed and accessibility scores not run) and the tray icon is drawn in code from the mark. Open: the executable has no icon resource, the images were not seen on a hosting site or a phone, the tray icon was not seen on a real taskbar, and nothing is published (no Pages setting, no push).
 
-## Phase 7: MVP v0.1 release candidate
+## Phase 7: MVP v0.1 release
 
 - Depends on: Phase 2, Phase 3, Phase 4, Phase 5, Phase 6
 - Work: release build, installer or portable executable, changelog, leak check that no other vendor or product is named anywhere (DW-D6).
-- Acceptance: approval recorded; publish only on an explicit go.
-- Status: ready for publish decision. Version `0.1.0-rc.6` is committed, the changelog has its section, the single executable and its SHA-256 are built in `dist/` (kept out of git). Nothing is pushed, tagged or published.
+- Acceptance: approval recorded; publish only on an explicit go. Met: the go was given and v0.1.0 is published.
+- Status: released as v0.1.0 (Latest) on 2026-12-30. The single executable is `DisplayWise-0.1.0-windows-x64.exe`, 16578048 bytes, SHA-256 `8828ffc24e0bc7c2ebf12c9e840280290676f9dfa6f057d8050b360112c700b1`, attached to the release. It follows the release candidates rc.1 to rc.7; their notes below stay as history. The steps under "Publish later" were the plan and are done.
 
 ### Release notes: 0.1.0-rc.6
 
@@ -238,6 +238,20 @@ Set aside on 2026-12-18: no separate bug list is collected now; work focuses on 
 
 ## Next action
 
-Phase 4 verification waiting list: touch input, the real show desktop call, the real projection mode change, the real screen recording app, real global hotkey presses and a second display. Phase 5 (Cursor tools) is done; Phase 6 (brand, README and landing) is built and awaits the review. Phase 7 is ready for the publish decision. Phase 8 (drag panel) is done on one display; its two-display items are covered by unit tests only. Release candidate 6 (tighter panel, DW-D19) is built and waits for the publish decision. The two-display checks of Phases 1, 2, 3 and 4 stay on the waiting list until a two-display machine is available.
+v0.1 is done. The v0.2 backlog (above) waits for a go before any work starts.
 
-Decision: release candidate 6 (tighter panel spacing, DW-D19) is published as a pre-release on 2026-12-18 [user]. Public history stays as it is [user].
+Not verified, needs a two-display machine (pure-logic tests cover the arithmetic):
+
+- two displays at once for the Window Switcher, App Groups, the quick panel dock and the cursor lock, including a display left of or above the primary one;
+- displays of mixed scale (for example 100 percent next to 150 percent);
+- a drop outside every target on a second display.
+
+Not verified, other conditions:
+
+- touch and pen input on the quick panel (no touch device was present);
+- the real show desktop call, the real projection mode change and the real screen recording app from the quick panel;
+- real global hotkey presses (quick panel, cursor lock);
+- tray clicks and the tray tooltip on a real taskbar;
+- the real session lock screen and a real change of the display configuration.
+
+Decision: release candidate 6 (tighter panel spacing, DW-D19) was published as a pre-release on 2026-12-18 [user]. Public history stays as it is [user]. v0.1.0 was published on 2026-12-30 [user].
