@@ -20,12 +20,22 @@ fn input(events: Vec<Event>) -> RawInput {
     }
 }
 
+/// Every shape of a frame, groups opened.
+fn flatten(shape: &egui::Shape, out: &mut Vec<egui::Shape>) {
+    match shape {
+        egui::Shape::Vec(v) => v.iter().for_each(|s| flatten(s, out)),
+        s => out.push(s.clone()),
+    }
+}
+
 struct Run {
     ctx: egui::Context,
     ui: SettingsUi,
     config: Config,
     env: super::Env,
     effects: Vec<Effect>,
+    /// What the window reports for the native window focus.
+    window_focused: bool,
 }
 
 impl Run {
@@ -38,16 +48,26 @@ impl Run {
             config,
             env: base_env(),
             effects: Vec::new(),
+            window_focused: true,
         }
     }
 
     fn frame(&mut self, events: Vec<Event>) -> Vec<accesskit::Node> {
         let (ui, config, env) = (&mut self.ui, &mut self.config, &self.env);
         let mut fx = Vec::new();
-        let mut out = self.ctx.run_ui(input(events), |root| {
+        let mut raw = input(events);
+        raw.focused = self.window_focused;
+        let mut out = self.ctx.run_ui(raw, |root| {
             fx.extend(ui.show(root, config, env));
         });
         out.textures_delta.clear();
+        LAST_SHAPES.with(|s| {
+            let mut all = Vec::new();
+            for c in &out.shapes {
+                flatten(&c.shape, &mut all);
+            }
+            *s.borrow_mut() = all;
+        });
         self.effects.extend(fx);
         match out.platform_output.accesskit_update {
             Some(u) => {
@@ -192,6 +212,7 @@ fn node_ids(r: &Run) -> Vec<accesskit::NodeId> {
 
 thread_local! {
     static LAST_IDS: std::cell::RefCell<Vec<accesskit::NodeId>> = const { std::cell::RefCell::new(Vec::new()) };
+    static LAST_SHAPES: std::cell::RefCell<Vec<egui::Shape>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 #[test]
 fn every_page_names_its_controls_and_shows_no_path_or_user_name() {
@@ -381,4 +402,170 @@ fn the_pages_render_without_a_window_at_both_scales() {
             assert!(lit > 200, "{}: accent painted ({lit})", shot.name);
         }
     }
+}
+
+fn center(b: accesskit::Rect) -> egui::Pos2 {
+    egui::pos2(((b.x0 + b.x1) / 2.0) as f32, ((b.y0 + b.y1) / 2.0) as f32)
+}
+
+fn press_with(r: &mut Run, k: Key, modifiers: Modifiers) {
+    r.frame(vec![Event::Key {
+        key: k,
+        physical_key: None,
+        pressed: true,
+        repeat: false,
+        modifiers,
+    }]);
+}
+
+/// The window takes input while Windows reports another window active, as
+/// it does for input sent to a background window or a focus notice that
+/// comes after the click.
+fn inactive(r: &mut Run) {
+    r.window_focused = false;
+}
+
+#[test]
+fn a_click_on_the_hotkey_box_starts_capture_and_saves_the_combination() {
+    for active in [true, false] {
+        let mut r = Run::new(config());
+        if !active {
+            inactive(&mut r);
+        }
+        r.settle();
+        r.click(nav_point(Page::Hotkeys));
+        let nodes = r.settle();
+        let b = find(&nodes, Role::Button, "Open the quick panel hotkey")
+            .and_then(|n| n.bounds())
+            .expect("quick panel hotkey box");
+        // A real pointer: move, press, release on the box, then on its Edit
+        // text; the frames after the click keep capture mode.
+        for at in [center(b), egui::pos2(b.x1 as f32 - 12.0, center(b).y)] {
+            r.ui.hotkeys.captures[0].capturing = false;
+            r.click(at);
+            let nodes = r.settle();
+            assert!(
+                r.ui.hotkeys.captures[0].capturing,
+                "a click at {at:?} starts capture (active window {active})"
+            );
+            assert!(
+                nodes
+                    .iter()
+                    .any(|n| n.description() == Some("Press a combination")),
+                "the box says Press a combination"
+            );
+        }
+        assert!(
+            r.effects.contains(&Effect::PauseHotkeys(true)),
+            "the app's own hotkeys stop while the box captures"
+        );
+        let ctrl_alt = Modifiers {
+            ctrl: true,
+            alt: true,
+            ..Modifiers::NONE
+        };
+        press_with(&mut r, Key::K, ctrl_alt);
+        r.settle();
+        assert!(!r.ui.hotkeys.captures[0].capturing);
+        assert_eq!(r.config.hotkeys.quick_panel, "Ctrl+Alt+K");
+        assert!(r.effects.contains(&Effect::ConfigChanged));
+        assert_eq!(
+            r.effects.last(),
+            Some(&Effect::PauseHotkeys(false)),
+            "the hotkeys come back after the capture"
+        );
+    }
+}
+
+#[test]
+fn capture_ends_when_the_person_leaves_the_window_or_clicks_elsewhere() {
+    let mut r = Run::new(config());
+    r.ui.page = Page::Hotkeys;
+    let nodes = r.settle();
+    let b = find(&nodes, Role::Button, "Open the quick panel hotkey")
+        .and_then(|n| n.bounds())
+        .unwrap();
+    r.click(center(b));
+    assert!(r.ui.hotkeys.captures[0].capturing);
+    r.frame(vec![Event::WindowFocused(false)]);
+    assert!(!r.ui.hotkeys.captures[0].capturing, "alt-tab away cancels");
+    r.click(center(b));
+    assert!(r.ui.hotkeys.captures[0].capturing);
+    r.click(egui::pos2(500.0, 400.0));
+    assert!(
+        !r.ui.hotkeys.captures[0].capturing,
+        "a click elsewhere cancels"
+    );
+    assert_eq!(r.config.hotkeys.quick_panel, "Ctrl+Alt+P", "nothing saved");
+    // A window that hides while capturing gives the hotkeys back.
+    r.click(center(b));
+    r.settle();
+    assert!(r.ui.end_capture());
+    assert!(!r.ui.hotkeys.captures[0].capturing);
+}
+
+#[test]
+fn tab_on_the_hotkeys_page_shows_a_focus_ring_on_the_hotkey_box() {
+    for active in [true, false] {
+        let mut r = Run::new(config());
+        if !active {
+            inactive(&mut r);
+        }
+        r.ui.page = Page::Hotkeys;
+        r.settle();
+        let mut labels = Vec::new();
+        for _ in 0..12 {
+            r.key(Key::Tab);
+            let nodes = r.settle();
+            if let Some(id) = r.ctx.memory(|m| m.focused()) {
+                let aid = id.accesskit_id();
+                if let Some(l) = nodes
+                    .iter()
+                    .zip(node_ids(&r))
+                    .find(|(_, nid)| *nid == aid)
+                    .and_then(|(n, _)| n.label().map(str::to_owned))
+                {
+                    labels.push(l);
+                }
+            }
+            if labels.last().map(String::as_str) == Some("Open the quick panel hotkey") {
+                break;
+            }
+        }
+        assert_eq!(
+            labels.last().map(String::as_str),
+            Some("Open the quick panel hotkey"),
+            "Tab reaches the box: {labels:?}"
+        );
+        // The ring is painted: the outer ring colour shows just outside the box.
+        let nodes = r.settle();
+        let b = find(&nodes, Role::Button, "Open the quick panel hotkey")
+            .and_then(|n| n.bounds())
+            .unwrap();
+        assert!(
+            ring_painted(&r, b),
+            "a focus ring around the box (active window {active})"
+        );
+        // Enter on the focused box starts capture as a click does.
+        r.key(Key::Enter);
+        assert!(r.ui.hotkeys.captures[0].capturing);
+    }
+}
+
+/// True when the last frame painted a stroke in the focus ring colour
+/// around `b`.
+fn ring_painted(r: &Run, b: accesskit::Rect) -> bool {
+    let ring = crate::ui::c32(crate::ui::widgets::theme(&r.ctx).palette.focus_outer);
+    let want = egui::Rect::from_min_max(
+        egui::pos2(b.x0 as f32, b.y0 as f32),
+        egui::pos2(b.x1 as f32, b.y1 as f32),
+    );
+    LAST_SHAPES.with(|s| {
+        s.borrow().iter().any(|shape| match shape {
+            egui::Shape::Rect(rs) => {
+                rs.stroke.color == ring && rs.rect.contains_rect(want) && rs.rect != want
+            }
+            _ => false,
+        })
+    })
 }

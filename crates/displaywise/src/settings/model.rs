@@ -133,6 +133,10 @@ pub enum Effect {
     /// Show the number badge on every display for 3 seconds.
     IdentifyDisplays,
     RetrySave,
+    /// A hotkey box started (`true`) or ended (`false`) capture mode. While
+    /// it captures, the app's own global hotkeys are unregistered, or Windows
+    /// would hand the combination to them instead of to the box.
+    PauseHotkeys(bool),
     /// The welcome window was closed; `settings` opens the settings after it.
     FirstRunDone {
         settings: bool,

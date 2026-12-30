@@ -339,6 +339,19 @@ impl DisplayWiseApp {
         self.save_config();
     }
 
+    /// Registers the features' hotkeys again, or unregisters them while a
+    /// hotkey box captures a combination.
+    fn pause_hotkeys(&mut self, paused: bool) {
+        let mut panel = PanelSettings::from_config(&self.config);
+        let mut cursor = CursorSettings::from_config(&self.config);
+        if paused {
+            panel.hotkey.clear();
+            cursor.hotkey.clear();
+        }
+        self.panel.apply(panel, group_list(&self.config));
+        self.cursor.apply(cursor);
+    }
+
     /// Shows the lock state in the tray: the menu label and the tooltip.
     fn sync_tray(&mut self) {
         self.refresh_tray_menu();
@@ -387,6 +400,7 @@ impl DisplayWiseApp {
         match effect {
             Effect::ConfigChanged => self.apply_config(ctx),
             Effect::RetrySave => self.save_config(),
+            Effect::PauseHotkeys(paused) => self.pause_hotkeys(paused),
             Effect::SetAutostart(on) => match self.platform.set_autostart(on) {
                 Ok(()) => self.autostart = Some(on),
                 Err(e) => self.view.toast(
@@ -577,6 +591,9 @@ impl eframe::App for DisplayWiseApp {
                 ctx.request_repaint();
             }
             Action::CancelCloseAndHide => {
+                if self.view.end_capture() {
+                    self.pause_hotkeys(false);
+                }
                 ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
                 ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
             }

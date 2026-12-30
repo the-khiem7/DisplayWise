@@ -680,7 +680,7 @@ fn display_picker(ui: &mut Ui, config: &mut Config, env: &Env, enabled: bool) ->
                     Color32::PLACEHOLDER,
                 );
             }
-            if resp.has_focus() && widgets::keyboard_mode(ui.ctx()) {
+            if widgets::holds_focus(&resp) && widgets::keyboard_mode(ui.ctx()) {
                 widgets::focus_ring(ui, r, radius::MD);
             }
             if resp.clicked() {

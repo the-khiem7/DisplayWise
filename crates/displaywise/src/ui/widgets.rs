@@ -117,8 +117,18 @@ pub fn focus_ring(ui: &Ui, rect: Rect, r: f32) {
     );
 }
 
+/// True when the widget holds egui's keyboard focus. Unlike
+/// [`Response::has_focus`] this does not also ask whether the native window
+/// is the active one: a window can take clicks and keys while Windows still
+/// reports another window active (input sent to a background window, or the
+/// focus notice arriving after the click), and the focus state must not be
+/// dropped then.
+pub fn holds_focus(resp: &Response) -> bool {
+    resp.ctx.memory(|m| m.has_focus(resp.id))
+}
+
 fn ring_if_focused(ui: &Ui, resp: &Response, rect: Rect, r: f32) {
-    if resp.has_focus() && keyboard_mode(ui.ctx()) {
+    if holds_focus(resp) && keyboard_mode(ui.ctx()) {
         focus_ring(ui, rect, r);
     }
 }
@@ -389,7 +399,7 @@ impl Button {
 /// the control has keyboard focus. The text is also the control's description.
 pub fn tooltip(resp: Response, text: &str) -> Response {
     describe_ctx(&resp.ctx, resp.id, text);
-    if resp.has_focus() && keyboard_mode(&resp.ctx) {
+    if holds_focus(&resp) && keyboard_mode(&resp.ctx) {
         resp.show_tooltip_text(text.to_owned());
         resp
     } else {
@@ -681,7 +691,7 @@ pub fn segmented(
         if resp.clicked() && !is_sel {
             changed_to = Some(i);
         }
-        if resp.has_focus() {
+        if holds_focus(&resp) {
             focused = Some(i);
         }
         let state = Interact::of(&resp);
@@ -860,7 +870,7 @@ pub fn nav(ui: &mut Ui, items: &[(&'static str, &str)], selected: &mut usize, wi
             *selected = i;
             changed = true;
         }
-        if resp.has_focus() {
+        if holds_focus(&resp) {
             focus = Some(i);
         }
     }
@@ -1722,8 +1732,15 @@ pub fn hotkey_capture_box(
         resp.request_focus();
     }
     if state.capturing {
-        if !resp.has_focus() && !resp.clicked() && ui.memory(|m| m.focused().is_some()) {
-            // Focus moved away by the pointer: leave capture mode.
+        let window_left = ui.input(|i| {
+            i.events
+                .iter()
+                .any(|e| matches!(e, Event::WindowFocused(false)))
+        });
+        let elsewhere = ui.memory(|m| m.focused().is_some_and(|id| id != resp.id));
+        if !resp.clicked() && (window_left || elsewhere || !holds_focus(&resp)) {
+            // Focus moved to another control or the person left the window:
+            // leave capture mode.
             state.capturing = false;
             event = CaptureEvent::Cancelled;
         } else {
@@ -1890,7 +1907,7 @@ pub fn text_box(
     ui.ctx()
         .accesskit_node_builder(resp.id, |n| n.set_label(name.to_owned()));
     let r = resp.rect;
-    let (w, c) = if resp.has_focus() {
+    let (w, c) = if holds_focus(&resp) {
         (2.0, p.accent_default)
     } else if error.is_some() {
         (size::STROKE, p.status_error)

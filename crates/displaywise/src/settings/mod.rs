@@ -51,6 +51,8 @@ pub struct SettingsUi {
     pub help_open: HashSet<&'static str>,
     /// True while the welcome content is shown instead of the pages.
     pub first_run: bool,
+    /// True while the app's hotkeys are paused for a capture box.
+    hotkeys_paused: bool,
     effects: Vec<Effect>,
 }
 
@@ -67,6 +69,7 @@ impl SettingsUi {
             save_error: None,
             help_open: HashSet::new(),
             first_run: !config.first_run_seen,
+            hotkeys_paused: false,
             effects: Vec::new(),
         }
     }
@@ -105,7 +108,21 @@ impl SettingsUi {
             self.dialogs(ui.ctx(), config, env);
         }
         self.toast_layer(ui.ctx());
+        let capturing = self.hotkeys.captures.iter().any(|c| c.capturing);
+        if capturing != self.hotkeys_paused {
+            self.hotkeys_paused = capturing;
+            self.emit(Effect::PauseHotkeys(capturing));
+        }
         std::mem::take(&mut self.effects)
+    }
+
+    /// Ends every capture, for a window that hides; true when the app's
+    /// hotkeys were paused and must be registered again.
+    pub fn end_capture(&mut self) -> bool {
+        for c in &mut self.hotkeys.captures {
+            c.capturing = false;
+        }
+        std::mem::take(&mut self.hotkeys_paused)
     }
 
     fn shell(&mut self, ui: &mut Ui, config: &mut Config, env: &Env) {
@@ -252,7 +269,7 @@ impl SettingsUi {
                 clicked = Some(*page);
                 resp.request_focus();
             }
-            if resp.has_focus() {
+            if widgets::holds_focus(&resp) {
                 focused = Some(*page);
                 // The arrow keys move between pages here, not egui's focus.
                 ui.memory_mut(|m| {

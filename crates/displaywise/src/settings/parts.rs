@@ -298,7 +298,7 @@ pub fn link(ui: &mut Ui, label: &str, icon: Option<&'static str>) -> Response {
             c,
         );
     }
-    if resp.has_focus() && widgets::keyboard_mode(ui.ctx()) {
+    if widgets::holds_focus(&resp) && widgets::keyboard_mode(ui.ctx()) {
         widgets::focus_ring(ui, rect, radius::MD);
     }
     resp
@@ -470,7 +470,7 @@ pub fn check_box(ui: &mut Ui, on: &mut bool, name: &str) -> Response {
             c32(p.text_on_accent),
         );
     }
-    if resp.has_focus() && widgets::keyboard_mode(ui.ctx()) {
+    if widgets::holds_focus(&resp) && widgets::keyboard_mode(ui.ctx()) {
         widgets::focus_ring(ui, rect, radius::SM);
     }
     resp
