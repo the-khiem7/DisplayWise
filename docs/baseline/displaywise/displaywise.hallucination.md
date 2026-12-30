@@ -3,8 +3,8 @@ baseline_schema: "3.1.0"
 pack: "displaywise"
 document: "hallucination"
 status: "active"
-updated: "2026-12-18"
-code_ref: "659b2bd"
+updated: "2026-12-31"
+code_ref: "3f3c790"
 ---
 
 # DisplayWise - Decisions and open questions
@@ -32,6 +32,7 @@ code_ref: "659b2bd"
 | DW-D17 | Window Switcher panel details | closed, (c), (d), (g) and (i) superseded by DW-D18 | DW-D14, DW-D16, DW-Q2 |
 | DW-D18 | Window Switcher panel follows the cursor | closed, the stem of (C) and the sizes of (G) superseded by DW-D19 | DW-D16, DW-D17 |
 | DW-D19 | Panel spacing: two cards, 6-point padding, larger content | closed | DW-D17, DW-D18 |
+| DW-D20 | v0.2.0 UI toolkit for the settings window and the native panels | proposed, waiting for a decision | DW-D5, DW-D8, DW-D10, DW-D13 |
 
 ## Closed decisions
 
@@ -216,6 +217,47 @@ code_ref: "659b2bd"
 - What breaks if ignored: the panel would keep wide empty margins and smaller targets than the approved sketch.
 - Rejected: one merged card (the two cards are kept) [user].
 - Not covered: a real second display (the two-button display card) and mixed scales across displays; covered by the model unit tests only.
+
+## Proposed decisions
+
+### DW-D20: v0.2.0 UI toolkit: stay with egui and a custom theme, keep the native panels
+
+- Status: proposed on 2026-12-31, not decided. The target look is `docs/design/design-system.md`, the screens are `docs/design/screen-inventory.md`.
+- Question: can the current toolkit give the settings window and the dialogs a Windows 11 look (layered surfaces, system backdrop, system font, accent colour, rounded cards, icons, motion, accessibility), or does v0.2.0 need another toolkit?
+- Scope of the question: only the settings window, the first run window and the dialogs are egui today (`displaywise::app`, `groups_ui`, about 950 lines). The quick panel (GDI, DW-D10), the drag panel, the badges and the preview (software canvas and layered windows, DW-D8, DW-D17) do not use egui, so their new look does not depend on this choice.
+- Measured in the code at `3f3c790` [agent]:
+  - Versions in `Cargo.lock`: eframe and egui 0.38.1, winit 0.30.13, accesskit 0.25.2 with accesskit_windows 0.35.3, wgpu 30.0.2.
+  - eframe is used with its default features (`accesskit`, `default_fonts`, `system_fonts`, `wgpu` and others), so the settings window renders through wgpu, not glow. The DW-D8 spike measured the glow renderer.
+  - The settings window uses the default egui look: no custom `Visuals`, no custom fonts, no images, no animation; errors use `Color32::LIGHT_RED`.
+  - The v0.1.0 executable is 16578048 bytes; `cargo tree -p displaywise` lists 273 crates.
+- Facts from sources [agent]:
+  - egui 0.34 replaced its glyph rasterizer with Skrifa and vello_cpu, turned on font hinting and added an API for font variations; 0.35 added harfrust shaping, configurable hinting and subpixel binning ([epaint changelog](https://github.com/emilk/egui/blob/main/crates/epaint/CHANGELOG.md)). Variable system fonts can therefore be loaded with chosen axes.
+  - egui 0.32 brought much better SVG support and images inside buttons ([egui 0.32.0 release](https://github.com/emilk/egui/releases/tag/0.32.0)); SVG loading lives in `egui_extras` ([docs.rs](https://docs.rs/crate/egui_extras/latest)).
+  - eframe enables AccessKit by default on native platforms ([egui accessibility guide](https://github.com/emilk/egui/blob/main/docs/accessibility.md)).
+  - eframe 0.38.1 has `wgpu` among its default features and `glow` as an option ([docs.rs features](https://docs.rs/crate/eframe/0.38.1/features)).
+  - On Windows the wgpu swapchain is composited as opaque, so a transparent eframe window shows black; the glow renderer with a transparent window and a fully transparent clear colour gives per-pixel alpha ([engineering notes of an egui shell](https://github.com/Geguchh024/nook/blob/main/docs/NOTES.md), measured on Windows 11 build 26300). The system backdrop is rectangular with fixed DWM corners, which suits a normal framed window.
+  - winit offers a system backdrop and a corner preference for Windows windows ([winit docs](https://docs.rs/winit/latest/winit/platform/windows/trait.WindowAttributesExtWindows.html)); the backdrop values are listed in [DWM_SYSTEMBACKDROP_TYPE](https://learn.microsoft.com/en-us/windows/win32/api/dwmapi/ne-dwmapi-dwm_systembackdrop_type). Another toolkit reported the backdrop as applied while DWM never received it ([report](https://github.com/AvaloniaUI/Avalonia/issues/22867)), so the result has to be read back and seen, not assumed.
+  - Slint 1.19.1 is the current release ([releases](https://github.com/slint-ui/slint/releases)); its Windows-style widget theme was reworked in 1.1 and AccessKit is always on ([Slint 1.1](https://slint.dev/blog/slint-1.1-released)). It is offered under GPLv3, a royalty-free licence or a commercial licence ([LICENSE](https://github.com/slint-ui/slint/blob/master/LICENSE.md)); its maintainers say a GPL or AGPL app uses it under the GPL at no cost ([discussion](https://github.com/slint-ui/slint/discussions/7596)). One user reports a 6.5 MB release binary ([discussion](https://github.com/slint-ui/slint/discussions/9570)); another reports idle memory going from about 19.5 MB to about 155.5 MB on 1.18 with the Skia renderer ([issue](https://github.com/slint-ui/slint/issues/13470)).
+  - A web view app on Windows uses the system WebView2 and ships a small native binary ([overview](https://dev.to/huzaifa207/electron-vs-tauri-how-to-choose-for-your-next-desktop-app-392e)); the web view runs its own browser processes.
+  - The Windows Rust bindings have no plans for UWP or WinUI XAML ([windows-rs issue](https://github.com/microsoft/windows-rs/issues/2153), [XAML removal](https://github.com/microsoft/windows-rs/pull/1836)), so the system's own modern controls are not reachable from Rust.
+  - Content was rephrased for compliance with licensing restrictions.
+- Options:
+
+| | A: egui 0.38 with a custom theme (recommended) | B: Slint 1.19 for the settings window | C: web view for the settings window (native controls not viable) |
+|---|---|---|---|
+| Look reach | Full control of fills, strokes, radii, shadows, fonts and per-state visuals; SVG icons; animation helpers; backdrop through the window handle after a switch to glow; text drawn by the library, not by the system text renderer | Ready Windows-style widgets, declarative markup, good animation; backdrop needs the window handle as well; custom look means restyling its widgets | Everything CSS can do; the HTML sketches become the UI almost as they are |
+| Accessibility | AccessKit on by default; names for icon-only controls set by hand | AccessKit always on | Browser accessibility tree, strong |
+| Binary size | 16.6 MB today with wgpu; switching to glow is expected to shrink it (to be measured in Phase 11); icons add an SVG renderer | Reported about 6.5 MB for one app; real size depends on the renderer; eframe can go only if the tray loop moves too | Small binary; the system web view adds tens of MB of memory per window process at run time |
+| Build time and disk | No new toolkit; one feature switch and `egui_extras`; the shared `target` stays as it is | A second UI toolkit and its compiler in the build, a renderer (Skia downloads prebuilt binaries); a few GB more in `target` during the switch | Web view crates plus an HTML and script layer with its own tooling; a second language in the repo |
+| Effort | Theme module, about 15 shared widgets, settings pages rewritten on them; the logic stays | Rewrite of every settings screen in a new language, bridge to the app state, possibly removal of eframe | Rewrite of every settings screen in HTML and script, an IPC layer for every setting, packaging of the assets |
+| Risk | Backdrop with glow may flash or fail (fallback: opaque layers); text sharpness at 115 percent must be checked | New toolkit risks (memory report above), two toolkits during the move | Startup time and memory of the web view for a tray app that should stay light; a second security surface (script) |
+| Licence fit with AGPL-3.0 | MIT or Apache-2.0, fits | GPLv3 option fits (AGPL-3.0 section 13 allows combining with GPLv3 code) | Web view crates MIT or Apache-2.0, fits; the system web view is part of Windows |
+
+- Recommendation: option A [agent]. The gap is the missing theme, not a missing capability: every element of the design system maps to an egui feature that exists in 0.38 (custom `Visuals` and `Style`, system fonts with variations, rounded and shadowed shapes, SVG images, animation helpers, AccessKit). The native panels keep their own drawing and take the same tokens, so one design system covers both. A keeps one toolkit, the licence and the build as they are, and has the smallest rewrite.
+- Conditions on A [agent]: Phase 11 starts with a measured spike on one window: glow instead of wgpu, a transparent window, the main window backdrop set on the window handle and read back with `DwmGetWindowAttribute`, a dark title bar, `Segoe UI Variable` loaded from the system fonts folder, release size before and after, and screenshots at 100 and 115 percent in both themes. When the backdrop flashes or does not apply, the settings window ships with the opaque surfaces of the design system and the backdrop stays off. When text at 115 percent is visibly softer than system text in the screenshots, the choice is raised again with option B as the alternative.
+- Why not B: it would buy ready widgets at the cost of a full rewrite in a new language and a second toolkit during the move, while the panels the user sees most are native anyway [agent].
+- Why not C: it gives the richest look, but a tray tool that starts with Windows should not carry browser processes, and every setting would cross an IPC layer [agent].
+- What breaks if ignored: v0.2.0 starts its screens on a toolkit choice nobody made, and the sketches of Phase 10 may assume effects (backdrop, shadows, motion) the chosen toolkit cannot reach.
 
 ## Open questions
 
