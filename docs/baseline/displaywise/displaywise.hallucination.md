@@ -34,6 +34,7 @@ code_ref: "2f239e3"
 | DW-D19 | Panel spacing: two cards, 6-point padding, larger content | closed | DW-D17, DW-D18 |
 | DW-D20 | v0.2.0 UI toolkit for the settings window and the native panels | proposed, waiting for a decision | DW-D5, DW-D8, DW-D10, DW-D13 |
 | DW-D21 | v0.2.0 design choices: accent, drag panel teal, overlay hotkey, backlog release, display mode, backdrop | closed | DW-D2, DW-D7, DW-D10, DW-D13, DW-D19 |
+| DW-D22 | v0.2.0 sketch picks per screen | closed | DW-D15, DW-D20, DW-D21 |
 
 ## Closed decisions
 
@@ -231,6 +232,18 @@ code_ref: "2f239e3"
 - Details settled while building the tokens [agent]: brand `color.accent.text` in the light theme is `#08695d` (the hover shade), because `#0a7f70` reached only 4.42:1 on `color.surface.base`; brand `color.accent.pressed` light is `#0b7466` so white text keeps 4.5:1; `color.stroke.control-strong` light is `#7d8592` (was `#8b93a0`, 2.9:1 on the hover fill); `elevation.3` takes the values the drag panel draws (0 / 1 / 4 and 0 / 13 / 34; dark alphas 27 and 47 percent, the draft said 50 and 60). Icons use a 24 grid in `docs/design/icons/` instead of the 20 point grid under `assets/icons/` of the draft.
 - Why: the system accent makes the app feel native while the teal keeps the approved drag panel look [user]; the overlay hotkey has no feature since the full-screen grid was removed and blocked other hotkeys [user]; v0.2.0 is taken by the overhaul [user]; a read-only query changes nothing on the machine [user]; the backdrop needs a transparent framed window and floating panels already draw their own shadow [user].
 - What breaks if ignored: a fixed teal everywhere ignores the user's Windows accent; a system accent on the drag panel changes the approved look; the dead hotkey keeps refusing combinations for no feature.
+### DW-D22: v0.2.0 sketch picks per screen
+
+- Decision: one direction per screen of the Phase 10 sketches, picked by the project owner [user]:
+  - 01 quick panel: a, the tile grid, with the tile labels `Desktop` and `Record`;
+  - 02 settings shell: a, a 240 point left navigation;
+  - 03 General: a; 04 Window switcher: b, a hero card with a picture of the drag panel; 05 Cursor: a; 06 Hotkeys: a; 07 Quick panel page: a; 08 App groups: a; 09 About: b;
+  - 10 first run: a; 11 group editor: a, and the wait time stays on the App groups page; 12 hotkey capture: a; 13 toasts: a, bottom right of the work area, 360 points wide;
+  - 14 empty and error states: as sketched; 15 tray menu: a; 16 drag panel: tokens only, look unchanged.
+  - A hotkey conflict message names the feature that holds the combination.
+- Why: every build screen of the inventory needs one picked direction before its code starts (DW-D15) [user].
+- What breaks if ignored: Phases 12 to 14 would build screens with no agreed look.
+- Not covered: the picks were made on headless renders of the sketches; the built screens are compared with them in the phases that build them.
 ## Proposed decisions
 
 ### DW-D20: v0.2.0 UI toolkit: stay with egui and a custom theme, keep the native panels

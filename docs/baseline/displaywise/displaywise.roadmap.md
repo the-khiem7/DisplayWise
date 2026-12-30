@@ -256,6 +256,7 @@ Rules for every v0.2.0 phase:
 - Real-machine effects: none (headless browser renders in a temporary folder).
 - Disk: about 50 to 100 MB of renders; no Cargo build.
 - Exit criteria: every build screen of the inventory has a picked direction; no code of Phases 11 to 14 starts before the pick of its screens.
+- Status note: done. One direction per screen is picked and recorded as DW-D22.
 
 ## Phase 11: v0.2.0 shell and shared components
 
