@@ -3,7 +3,7 @@ baseline_schema: "3.1.0"
 pack: "displaywise"
 document: "introduction"
 status: "active"
-updated: "2026-12-18"
+updated: "2026-12-31"
 code_ref: "659b2bd"
 ---
 
@@ -39,7 +39,7 @@ DisplayWise is a lightweight desktop app that makes working across several displ
 | Cursor tools | Lock cursor to one display; shake to locate |
 | Tray and settings | Tray icon, settings window, start with Windows, TOML config |
 
-Planned after MVP (v0.2): swap apps between two displays, synced brightness across displays (DDC/CI for external, WMI for built-in), multi-finger touch gestures, per-display wallpaper.
+Planned for v0.3, after the v0.2.0 UI and UX overhaul: swap apps between two displays, synced brightness across displays (DDC/CI for external, WMI for built-in), multi-finger touch gestures, per-display wallpaper.
 
 ## Window Switcher interaction
 

@@ -4,7 +4,7 @@ pack: "displaywise"
 document: "hallucination"
 status: "active"
 updated: "2026-12-31"
-code_ref: "3f3c790"
+code_ref: "2f239e3"
 ---
 
 # DisplayWise - Decisions and open questions
@@ -14,12 +14,12 @@ code_ref: "3f3c790"
 | ID | About | Status | Related |
 |---|---|---|---|
 | DW-D1 | Target platform for the first release | closed | - |
-| DW-D2 | Touch gestures release slot | closed | - |
+| DW-D2 | Touch gestures release slot | closed, release slot moved to v0.3 by DW-D21 | DW-D21 |
 | DW-D3 | License | closed | - |
 | DW-D4 | Product name | closed | - |
 | DW-D5 | UI and system stack | closed | DW-D8 |
 | DW-D6 | Product identity and references to other products | closed | DW-D4 |
-| DW-D7 | MVP v0.1 feature scope | closed | DW-D2 |
+| DW-D7 | MVP v0.1 feature scope | closed, the post-MVP backlog moved to v0.3 by DW-D21 | DW-D2, DW-D21 |
 | DW-D8 | Drag overlay window approach (was DW-Q1) | closed | DW-D5 |
 | DW-D9 | App group storage and relaunch rules | closed | DW-D7 |
 | DW-D10 | Quick panel window approach and docking | closed | DW-D5, DW-D8 |
@@ -33,6 +33,7 @@ code_ref: "3f3c790"
 | DW-D18 | Window Switcher panel follows the cursor | closed, the stem of (C) and the sizes of (G) superseded by DW-D19 | DW-D16, DW-D17 |
 | DW-D19 | Panel spacing: two cards, 6-point padding, larger content | closed | DW-D17, DW-D18 |
 | DW-D20 | v0.2.0 UI toolkit for the settings window and the native panels | proposed, waiting for a decision | DW-D5, DW-D8, DW-D10, DW-D13 |
+| DW-D21 | v0.2.0 design choices: accent, drag panel teal, overlay hotkey, backlog release, display mode, backdrop | closed | DW-D2, DW-D7, DW-D10, DW-D13, DW-D19 |
 
 ## Closed decisions
 
@@ -218,6 +219,18 @@ code_ref: "3f3c790"
 - Rejected: one merged card (the two cards are kept) [user].
 - Not covered: a real second display (the two-button display card) and mixed scales across displays; covered by the model unit tests only.
 
+### DW-D21: v0.2.0 design choices settled with the design system
+
+- Decision: settled on 2026-12-31 by the project owner [user], recorded in `docs/design/design-system.md` (Settled choices):
+  - (a) The accent follows the Windows accent colour; the brand teal is the fallback and a setting (`appearance.accent = brand`).
+  - (b) The drag panel, its badges and previews keep the approved brand teal whatever the accent setting is (`color.brand.*` tokens).
+  - (c) The leftover `hotkeys.overlay_toggle` is dropped from the settings UI and from hotkey validation; it stays in the configuration file so older files load.
+  - (d) The post-MVP feature backlog (app swap, synced brightness, touch gestures, per-display wallpaper) moves to v0.3; v0.2.0 is the UI and UX overhaul. Changes the release slot of DW-D2 and DW-D7.
+  - (e) The quick panel shows the current display mode as the selected segment, read with a query only (`QueryDisplayConfig`); no segment is selected when the query fails.
+  - (f) The real system backdrop (Mica) is used only on the settings window; floating panels stay opaque layered windows with their own shadow.
+- Details settled while building the tokens [agent]: brand `color.accent.text` in the light theme is `#08695d` (the hover shade), because `#0a7f70` reached only 4.42:1 on `color.surface.base`; brand `color.accent.pressed` light is `#0b7466` so white text keeps 4.5:1; `color.stroke.control-strong` light is `#7d8592` (was `#8b93a0`, 2.9:1 on the hover fill); `elevation.3` takes the values the drag panel draws (0 / 1 / 4 and 0 / 13 / 34; dark alphas 27 and 47 percent, the draft said 50 and 60). Icons use a 24 grid in `docs/design/icons/` instead of the 20 point grid under `assets/icons/` of the draft.
+- Why: the system accent makes the app feel native while the teal keeps the approved drag panel look [user]; the overlay hotkey has no feature since the full-screen grid was removed and blocked other hotkeys [user]; v0.2.0 is taken by the overhaul [user]; a read-only query changes nothing on the machine [user]; the backdrop needs a transparent framed window and floating panels already draw their own shadow [user].
+- What breaks if ignored: a fixed teal everywhere ignores the user's Windows accent; a system accent on the drag panel changes the approved look; the dead hotkey keeps refusing combinations for no feature.
 ## Proposed decisions
 
 ### DW-D20: v0.2.0 UI toolkit: stay with egui and a custom theme, keep the native panels

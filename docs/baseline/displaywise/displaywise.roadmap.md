@@ -4,7 +4,7 @@ pack: "displaywise"
 document: "roadmap"
 status: "active"
 updated: "2026-12-31"
-code_ref: "3f3c790"
+code_ref: "2f239e3"
 ---
 
 # DisplayWise - Roadmap
@@ -21,8 +21,8 @@ code_ref: "3f3c790"
 | Phase 6 | Brand, README and landing | published |
 | Phase 7 | MVP v0.1 release | released as v0.1.0 (Latest, 2026-12-30) |
 | Phase 8 | Window Switcher rework: drag panel | done on one display (tighter panel of DW-D19, shipped in v0.1.0); two-display items verified by unit tests only |
-| Phase 9 | v0.2.0 design system and tokens | planned; the design system draft is written |
-| Phase 10 | v0.2.0 sketches | planned; waits for Phase 9 |
+| Phase 9 | v0.2.0 design system and tokens | done (documents and assets; no build) |
+| Phase 10 | v0.2.0 sketches | planned; Phase 9 is done |
 | Phase 11 | v0.2.0 shell and shared components | planned; waits for the sketch pick and DW-D20 |
 | Phase 12 | v0.2.0 quick panel | planned |
 | Phase 13 | v0.2.0 settings with left navigation | planned |
@@ -240,11 +240,12 @@ Rules for every v0.2.0 phase:
 
 - Depends on: Phase 8
 - Goal: one source of visual truth that code and sketches share.
-- Steps: (1) review `docs/design/design-system.md` (type, spacing, radii, elevation, colour tokens light, dark and high contrast, states, icon list and licence rule, motion, components); (2) generate `tokens.css` from its tables for the sketches (a small script or by hand, checked by a test that compares names); (3) a contrast check of every text and state pair against its surface (4.5:1 text, 3:1 non-text), as a unit test over the token tables once they exist in code (Phase 11) and as a script over `tokens.css` now; (4) draw the icon set as SVG under `assets/icons/` on the 20 point grid; (5) settle the open token questions (accent source default, drag panel accent).
+- Steps: (1) review `docs/design/design-system.md` (type, spacing, radii, elevation, colour tokens light, dark and high contrast, states, icon list and licence rule, motion, components); (2) generate `tokens.css` from its tables for the sketches (a small script or by hand, checked by a test that compares names); (3) a contrast check of every text and state pair against its surface (4.5:1 text, 3:1 non-text), as a unit test over the token tables once they exist in code (Phase 11) and as a script over `tokens.css` now; (4) draw the icon set as SVG under `docs/design/icons/` on a 24 grid; (5) settle the open token questions (accent source default, drag panel accent).
 - Evidence: the reviewed design system file, `tokens.css`, the icon SVG files with a contact sheet page, the contrast check output.
 - Real-machine effects: none (documents, a stylesheet and SVG files; the contact sheet is rendered headless in a temporary folder).
 - Disk: under 5 MB; no Cargo build.
 - Exit criteria: every token used by the Phase 10 sketches exists in the tables; every icon listed has light and dark renders on the contact sheet; contrast check passes; the accent questions are answered.
+- Status note (2026-12-31): done. `docs/design/design-system.md` reviewed (status reviewed, settled choices of DW-D21, tokens added for every size the components name); `docs/design/tokens.json` is the source and `docs/design/tokens.css` is generated from it with light, dark and contrast themes, a system accent sample and reduced motion; `tools/build_tokens.py --check` passes (no stale output, the token names of the file and the tables match both ways). Contrast: `tools/check_contrast.py` passes 348 of 348 pairs (58 pairs in six theme and accent combinations: light and dark with the brand and the system sample accent, and two Windows contrast theme samples); lowest text ratio 4.53:1 (white on the pressed system sample accent), lowest non-text ratio 3.44:1 (light `color.stroke.control-strong` on the hover fill); five tokens exempt as decorative or disabled. Icons: 42 files (34 icons and 8 filled variants) under `docs/design/icons/`, own drawings, AGPL-3.0; `tools/build_icon_sheet.py --check` passes; the contact sheet `docs/design/icons/index.html` was rendered headless at 1300 by 2600 pixels in a temporary folder and looked at in both themes, then deleted. Value changes found by the check are listed in DW-D21. DW-D20 stays proposed; nothing in this phase depends on it.
 
 ## Phase 10: v0.2.0 sketches
 
@@ -310,7 +311,7 @@ Rules for every v0.2.0 phase:
 
 Set aside on 2026-12-18: no separate bug list is collected now; work focuses on the core feature, the layout boxes of the Window Switcher (Phase 8, DW-D16).
 
-## Backlog (v0.2)
+## Backlog (v0.3)
 
 - Swap apps between two displays.
 - Synced brightness across displays (DDC/CI via dxva2, WMI for built-in panel).
@@ -327,7 +328,7 @@ Set aside on 2026-12-18: no separate bug list is collected now; work focuses on 
 
 ## Next action
 
-v0.1 is done. v0.2.0 is planned as a UI and UX overhaul (Phases 9 to 15). Next: review the design system (Phase 9) and decide DW-D20 (toolkit); the sketches of Phase 10 start after the token review. The feature backlog above was named v0.2 in DW-D7; its release slot after the overhaul is not decided.
+v0.1 is done. v0.2.0 is planned as a UI and UX overhaul (Phases 9 to 15). Phase 9 (design system and tokens) is done. Next: the sketches of Phase 10 on `docs/design/tokens.css`, and a decision on DW-D20 (toolkit) before Phase 11. The feature backlog above moves to v0.3 (DW-D21).
 
 Not verified, needs a two-display machine (pure-logic tests cover the arithmetic):
 
