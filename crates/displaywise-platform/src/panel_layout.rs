@@ -466,6 +466,44 @@ pub fn dock_rect(work: PxRect, size: (i32, i32), margin: i32) -> PxRect {
     }
 }
 
+/// A side of a display.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Edge {
+    Left,
+    Top,
+    Right,
+    Bottom,
+}
+
+/// The area the panel docks in. With an auto-hide taskbar Windows reports the
+/// whole display as the work area, and the bar slides in over that edge when
+/// the pointer reaches it, covering the panel. `bars` are the auto-hide bars
+/// of the display (edge and thickness in pixels); a work area side that lies
+/// on such an edge gives up the bar's thickness, as it would for a bar that
+/// is always shown.
+pub fn dock_area(work: PxRect, monitor: PxRect, bars: &[(Edge, i32)]) -> PxRect {
+    let mut a = work;
+    for &(edge, thick) in bars {
+        let thick = thick.max(0);
+        match edge {
+            Edge::Bottom if work.bottom >= monitor.bottom => {
+                a.bottom = a.bottom.min(monitor.bottom - thick)
+            }
+            Edge::Top if work.top <= monitor.top => a.top = a.top.max(monitor.top + thick),
+            Edge::Right if work.right >= monitor.right => {
+                a.right = a.right.min(monitor.right - thick)
+            }
+            Edge::Left if work.left <= monitor.left => a.left = a.left.max(monitor.left + thick),
+            _ => {}
+        }
+    }
+    if a.right <= a.left || a.bottom <= a.top {
+        work
+    } else {
+        a
+    }
+}
+
 /// The gap between the panel and the work area edge at the given DPI
 /// (`size.panel-dock`).
 pub fn dock_margin(dpi: u32) -> i32 {
@@ -785,6 +823,44 @@ pub(crate) mod tests {
         assert_eq!(b.width(), 540);
         assert_eq!(b.right, 1920 + 2560 - 18);
         assert_eq!(dock_margin(144), 18);
+    }
+
+    #[test]
+    fn an_auto_hide_taskbar_keeps_the_panel_on_screen_and_clear_of_the_bar() {
+        // auto-hide: Windows reports the work area as the whole display
+        let monitor = PxRect::from_size(0, 0, 1920, 1080);
+        let dpi = 110; // 114 percent
+        let l = layout(&sample(1, ""), dpi);
+        let m = dock_margin(dpi);
+        let plain = dock_rect(monitor, (l.width, l.height), m);
+        assert!(plain.bottom <= monitor.bottom && plain.right <= monitor.right);
+        // the shadow margin of the window may pass the edge; the body does not
+        // (the 1131 seen on a 1080 display was this transparent margin)
+        assert_eq!(
+            surface_rect(plain, dpi).bottom,
+            1080 - m + surface_margin(dpi)
+        );
+        // the bar that slides in at the bottom no longer covers the panel
+        let area = dock_area(monitor, monitor, &[(Edge::Bottom, 48)]);
+        assert_eq!(area, PxRect::from_size(0, 0, 1920, 1032));
+        let r = dock_rect(area, (l.width, l.height), m);
+        assert_eq!(r.bottom, 1080 - 48 - m);
+        assert!(r.top >= monitor.top);
+        // a bar on the right moves the panel left; one on the top leaves it be
+        let right = dock_area(monitor, monitor, &[(Edge::Right, 60)]);
+        assert_eq!(
+            dock_rect(right, (l.width, l.height), m).right,
+            1920 - 60 - m
+        );
+        assert_eq!(dock_area(monitor, monitor, &[(Edge::Top, 48)]).bottom, 1080);
+        // a bar that is always shown already holds its room: nothing changes
+        let work = PxRect::from_size(0, 0, 1920, 1032);
+        assert_eq!(dock_area(work, monitor, &[(Edge::Bottom, 48)]), work);
+        assert_eq!(dock_area(work, monitor, &[]), work);
+        // a display of another monitor layout, left of the primary one
+        let left = PxRect::from_size(-1920, 0, 1920, 1080);
+        let a = dock_area(left, left, &[(Edge::Bottom, 48)]);
+        assert_eq!((a.left, a.bottom), (-1920, 1032));
     }
 
     #[test]

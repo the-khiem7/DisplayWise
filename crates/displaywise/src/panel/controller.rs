@@ -7,7 +7,7 @@ use crate::groups::runner::{GroupRunner, RunState};
 use displaywise_platform::geometry::PxRect;
 use displaywise_platform::hotkey;
 use displaywise_platform::panel_host::{CloseReason, PanelEvent, PanelHost};
-use displaywise_platform::panel_layout::{dock_margin, dock_rect, layout, SettingsPage};
+use displaywise_platform::panel_layout::{dock_area, dock_margin, dock_rect, layout, SettingsPage};
 use displaywise_platform::Platform;
 use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex};
@@ -315,7 +315,12 @@ impl Controller {
         };
         let display = &displays[index];
         self.monitor = monitor_rect(display);
-        self.work = display.work;
+        // read-only: an auto-hide taskbar slides in over the reported work area
+        self.work = dock_area(
+            display.work,
+            self.monitor,
+            &displaywise_platform::panel_host::autohide_bars(self.monitor),
+        );
         self.dpi = display.dpi;
         self.model.on_panel_opened(self.platform.as_ref());
         self.mode_read = Instant::now();

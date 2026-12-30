@@ -991,3 +991,59 @@ mod tests {
         }
     }
 }
+
+/// The auto-hide taskbars on the edges of the display at `monitor`, with
+/// their thickness in pixels (read only, through `SHAppBarMessage`).
+pub fn autohide_bars(monitor: PxRect) -> Vec<(crate::panel_layout::Edge, i32)> {
+    use crate::panel_layout::Edge;
+    use windows::Win32::Foundation::RECT;
+    use windows::Win32::UI::Shell::{
+        SHAppBarMessage, ABE_BOTTOM, ABE_LEFT, ABE_RIGHT, ABE_TOP, ABM_GETAUTOHIDEBAREX, APPBARDATA,
+    };
+    use windows::Win32::UI::WindowsAndMessaging::GetWindowRect;
+    let rc = RECT {
+        left: monitor.left,
+        top: monitor.top,
+        right: monitor.right,
+        bottom: monitor.bottom,
+    };
+    let mut out = Vec::new();
+    for (edge, abe) in [
+        (Edge::Bottom, ABE_BOTTOM),
+        (Edge::Top, ABE_TOP),
+        (Edge::Left, ABE_LEFT),
+        (Edge::Right, ABE_RIGHT),
+    ] {
+        let mut data = APPBARDATA {
+            cbSize: std::mem::size_of::<APPBARDATA>() as u32,
+            uEdge: abe,
+            rc,
+            ..Default::default()
+        };
+        // SAFETY: `data` is sized and filled as the message asks; the call
+        // only reads the shell's state.
+        let bar = unsafe { SHAppBarMessage(ABM_GETAUTOHIDEBAREX, &mut data) };
+        if bar == 0 {
+            continue;
+        }
+        let mut r = RECT::default();
+        // SAFETY: reads the rectangle of the bar window the shell named.
+        if unsafe { GetWindowRect(HWND(bar as *mut _), &mut r) }.is_err() {
+            continue;
+        }
+        let thick = match edge {
+            Edge::Bottom | Edge::Top => r.bottom - r.top,
+            Edge::Left | Edge::Right => r.right - r.left,
+        };
+        // a hidden bar keeps its size; a value past a quarter of the display
+        // is not a taskbar
+        let limit = match edge {
+            Edge::Bottom | Edge::Top => monitor.height() / 4,
+            Edge::Left | Edge::Right => monitor.width() / 4,
+        };
+        if thick > 0 && thick <= limit {
+            out.push((edge, thick));
+        }
+    }
+    out
+}
