@@ -505,6 +505,41 @@ pub enum EditorMode {
     Edit(u64),
 }
 
+/// True when a text holds a file path: a drive (`C:\`, `C:/`) or a network
+/// path (`\\server`).
+pub fn has_path(text: &str) -> bool {
+    let b = text.as_bytes();
+    text.contains("\\\\")
+        || b.windows(3)
+            .any(|w| w[0].is_ascii_alphabetic() && w[1] == b':' && (w[2] == b'\\' || w[2] == b'/'))
+}
+
+/// The program name of a window: its file name without `.exe`.
+pub fn program_name(w: &WindowInfo) -> String {
+    let name = w
+        .exe_path
+        .as_ref()
+        .and_then(|p| p.file_stem())
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    if name.is_empty() || has_path(&name) {
+        "Program".to_owned()
+    } else {
+        name
+    }
+}
+
+/// How the group editor names a window: its title, or the program name when
+/// the title holds a path (a console window shows the full path of its
+/// program, with the user name, as its title).
+pub fn window_label(w: &WindowInfo) -> String {
+    if w.title.trim().is_empty() || has_path(&w.title) {
+        program_name(w)
+    } else {
+        w.title.clone()
+    }
+}
+
 /// The group editor dialog: a name, the open windows to pick from (new
 /// groups only) and the entries with their display.
 #[derive(Debug, Clone)]

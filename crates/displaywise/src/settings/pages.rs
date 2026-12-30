@@ -1200,9 +1200,10 @@ pub fn editor_dialog(s: &mut SettingsUi, ctx: &egui::Context, config: &mut Confi
                                 }
                             }
                             for (w, on) in ed.windows.iter_mut() {
+                                let name = model::window_label(w);
                                 ui.horizontal(|ui| {
                                     ui.set_min_height(40.0);
-                                    parts::check_box(ui, on, &w.title);
+                                    parts::check_box(ui, on, &name);
                                     let (ir, _) = ui.allocate_exact_size(
                                         vec2(size::ICON_SM, size::ICON_SM),
                                         Sense::hover(),
@@ -1218,7 +1219,7 @@ pub fn editor_dialog(s: &mut SettingsUi, ctx: &egui::Context, config: &mut Confi
                                         ui.spacing_mut().item_spacing.y = 0.0;
                                         ui.add(
                                             egui::Label::new(
-                                                egui::RichText::new(&w.title)
+                                                egui::RichText::new(&name)
                                                     .text_style(egui::TextStyle::Name(
                                                         text::BODY_STRONG.into(),
                                                     ))

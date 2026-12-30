@@ -1,7 +1,7 @@
 //! Windows: listing open application windows, starting a program and
 //! maximizing a window.
 
-use crate::apps::WindowInfo;
+use crate::apps::{is_console_class, WindowInfo};
 use crate::cmdline::{build_command_line, split_command_line};
 use crate::drag::{is_trackable, WindowId};
 use crate::geometry::PxRect;
@@ -172,7 +172,8 @@ unsafe extern "system" fn collect(h: HWND, data: LPARAM) -> BOOL {
     let id = h.0 as WindowId;
     // SAFETY: read-only queries on a handle.
     unsafe {
-        if !is_trackable(&window_facts(id)) || IsIconic(h).as_bool() {
+        let facts = window_facts(id);
+        if !is_trackable(&facts) || IsIconic(h).as_bool() || is_console_class(&facts.class) {
             return TRUE;
         }
         if GetWindow(h, GW_OWNER).is_ok_and(|owner| !owner.0.is_null()) {

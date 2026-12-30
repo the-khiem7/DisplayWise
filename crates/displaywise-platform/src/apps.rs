@@ -38,6 +38,16 @@ impl WindowInfo {
     }
 }
 
+/// Class name of a classic console window (`conhost`).
+pub const CONSOLE_CLASS: &str = "ConsoleWindowClass";
+
+/// True for a console window. Its program is a shell or a command line tool
+/// started from it; starting that program again from a group would open a
+/// console or run the tool, so console windows are never offered.
+pub fn is_console_class(class: &str) -> bool {
+    class == CONSOLE_CLASS
+}
+
 /// Tells whether a window can be saved in a group: its executable path is
 /// known and it is not a host process for other applications.
 pub fn is_relaunchable(window: &WindowInfo) -> bool {
@@ -239,5 +249,12 @@ mod tests {
             match_window(&list, &query(10, "editor.exe", &[], &[1], false)),
             None
         );
+    }
+
+    #[test]
+    fn console_windows_are_told_apart_by_their_class() {
+        assert!(is_console_class("ConsoleWindowClass"));
+        assert!(!is_console_class("CASCADIA_HOSTING_WINDOW_CLASS"));
+        assert!(!is_console_class("Notepad"));
     }
 }

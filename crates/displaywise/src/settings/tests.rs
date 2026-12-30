@@ -703,3 +703,74 @@ fn the_chosen_combo_item_is_primary_text_on_the_soft_accent_with_contrast() {
     assert!(!listed.is_empty(), "the open list shows Light: {colours:?}");
     assert!(listed.iter().all(|c| **c == want), "{colours:?}");
 }
+
+/// Every text of the last frame: the accessible names, values and
+/// descriptions, and the painted text.
+fn all_text(nodes: &[accesskit::Node]) -> Vec<String> {
+    let mut out: Vec<String> = nodes
+        .iter()
+        .flat_map(|n| [n.label(), n.value(), n.description()])
+        .flatten()
+        .map(str::to_owned)
+        .collect();
+    LAST_SHAPES.with(|s| {
+        for shape in s.borrow().iter() {
+            if let egui::Shape::Text(t) = shape {
+                out.push(t.galley.text().to_owned());
+            }
+        }
+    });
+    out
+}
+
+#[test]
+fn group_screens_never_show_a_path_or_the_user_name() {
+    use super::model::{has_path, GroupEditor};
+    use displaywise_platform::geometry::PxRect;
+    use displaywise_platform::WindowInfo;
+    let user = std::env::var("USERNAME").unwrap_or_default().to_lowercase();
+    // a console window: its title is the full path of its program, with the
+    // short form of the user folder
+    let console = |id: isize, title: &str| WindowInfo {
+        id,
+        pid: id as u32,
+        title: title.to_owned(),
+        exe_path: Some(std::path::PathBuf::from(
+            "C:\\Users\\SAMPLE~1\\AppData\\Local\\Temp\\tool.exe",
+        )),
+        args: Some(Vec::new()),
+        frame: PxRect::from_size(40, 40, 900, 700),
+        maximized: false,
+    };
+    let windows = vec![
+        console(1, "C:\\Users\\SAMPLE~1\\AppData\\Local\\Temp\\tool.exe"),
+        console(2, "\\\\server\\share\\tool.exe - log"),
+        console(3, "Administrator: D:/Work/build"),
+    ];
+    let mut r = Run::new(config());
+    r.ui.page = Page::AppGroups;
+    let mut texts = all_text(&r.settle());
+    r.ui.editor = Some(GroupEditor::new_group(windows));
+    for (_, on) in r.ui.editor.as_mut().unwrap().windows.iter_mut() {
+        *on = true;
+    }
+    let nodes = r.settle();
+    let shown = all_text(&nodes);
+    assert!(
+        shown.iter().filter(|t| *t == "tool").count() >= 3,
+        "each window is named by its program: {shown:?}"
+    );
+    texts.extend(shown);
+    for t in &texts {
+        assert!(!has_path(t), "a path in {t:?}");
+        assert!(
+            !t.to_lowercase().contains("sample~1"),
+            "user folder in {t:?}"
+        );
+        if !user.is_empty() {
+            assert!(!t.to_lowercase().contains(&user), "user name in {t:?}");
+        }
+    }
+    assert!(has_path("C:\\x") && has_path("c:/x") && has_path("\\\\srv\\x"));
+    assert!(!has_path("Notes: 3 open") && !has_path("Project notes - Editor"));
+}
