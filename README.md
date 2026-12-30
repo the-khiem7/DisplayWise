@@ -44,10 +44,10 @@ Start a group from the settings window or from the tray menu under `Launch group
 
 A small panel docks in the bottom right corner of the display you choose, clear of an auto-hide taskbar. Its tiles offer:
 
-- `Show desktop`
-- `Mic`, to mute or unmute the default microphone
+- `Desktop`, to show the desktop
+- `Microphone`, to mute or unmute the default microphone
 - `Screenshot`, a PNG of the display the panel sits on
-- `Record screen`, which opens the system screen recording tool
+- `Record`, which opens the system screen recording tool
 - a display mode control with the four modes: PC only, duplicate, extend, second only (with one display, only PC only can be picked)
 - your app groups
 - the cursor lock
@@ -141,13 +141,13 @@ Change a hotkey in the settings: click its box and press the new combination. A 
 
 - Tested on one display only. Not yet seen on a second display: several display buttons, the move to another display, the badges and previews there, a display left of or above the primary one, mixed scales, groups spread over two displays, the lock with several displays. The panel's two-display behaviour is covered by unit tests only.
 - Touch input for the quick panel has not been tried. The panel handles touch and pen messages like the mouse, but no touch device was used.
-- The real `Show desktop`, display mode and screen recorder actions were faked in tests because they act on other programs. The real hotkey presses and the real Windows lock screen were not exercised.
+- The real `Desktop`, display mode and screen recorder actions were faked in tests because they act on other programs. The real hotkey presses and the real Windows lock screen were not exercised.
 - Windows of programs that run as administrator are not seen by a normal run of DisplayWise and cannot be saved in a group. Packaged apps shown through the application frame host cannot be saved either.
 - The lock is system wide. Another program that sets its own cursor clip replaces it, and a full screen program may override it while it runs.
 - Windows 11 can show its own snap layouts bar at the top of the screen as soon as you start to drag a window, even when the window is far from the top edge. That is a Windows feature, so while it is on, both panels show during a drag. DisplayWise leaves that setting alone and never changes it. To turn the Windows bar off, open Settings > System > Multitasking > Snap windows and switch off "Show snap layouts when I drag a window to the top of my screen". The settings window has a button that opens that page.
 - Software shipped with some devices can show its own drag helper at the same time.
 - Software that ships with some devices can show its own helper windows during a drag and act on the same drop.
-- `Record screen` only opens the system recording tool. You start and stop the recording there.
+- `Record` only opens the system recording tool. You start and stop the recording there.
 
 ## License
 
