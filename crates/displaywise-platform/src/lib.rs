@@ -159,6 +159,11 @@ pub trait Platform: Send + Sync {
     fn set_mic_muted(&self, muted: bool) -> Result<()>;
     /// Opens the operating system display switch with the given mode. This changes how the displays are used.
     fn set_projection(&self, mode: ProjectionMode) -> Result<()>;
+    /// The display mode in use, read from the display configuration. A read
+    /// only: nothing is changed.
+    fn projection_mode(&self) -> Result<ProjectionMode> {
+        Err(PlatformError::Unsupported)
+    }
     /// Saves the pixels of rea (physical pixels of the virtual desktop) as a PNG file in dir, creating dir when needed, and returns the file path. Nothing is copied to the clipboard.
     fn screenshot(&self, area: PxRect, dir: &Path) -> Result<std::path::PathBuf>;
     /// Opens the operating system screen recording tool. It cannot be stopped from here.

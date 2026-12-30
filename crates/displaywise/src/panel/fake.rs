@@ -1,6 +1,6 @@
 //! A platform for tests of the quick panel. The actions that change the
 //! desktop (show desktop, display mode, screen recorder) are always faked and
-//! only counted. The microphone and the screenshot are faked unless a real
+//! only counted; the display mode query is faked too. The microphone and the screenshot are faked unless a real
 //! platform is given and the matching `real_*` switch is turned on. Everything
 //! else is passed to the real platform, or answers "unsupported".
 
@@ -24,6 +24,7 @@ pub struct FakePlatform {
     real_screenshot: AtomicBool,
     displays: Mutex<Option<Vec<DisplayInfo>>>,
     shots: Mutex<Vec<PathBuf>>,
+    mode: Mutex<Option<ProjectionMode>>,
 }
 
 impl FakePlatform {
@@ -39,6 +40,7 @@ impl FakePlatform {
             real_screenshot: AtomicBool::new(false),
             displays: Mutex::default(),
             shots: Mutex::default(),
+            mode: Mutex::new(Some(ProjectionMode::Extend)),
         }
     }
 
@@ -65,6 +67,11 @@ impl FakePlatform {
 
     pub fn set_mic(&self, state: Option<bool>) {
         *self.mic.lock().unwrap() = state;
+    }
+
+    /// The display mode the read-only query reports; `None` makes it fail.
+    pub fn set_mode(&self, mode: Option<ProjectionMode>) {
+        *self.mode.lock().unwrap() = mode;
     }
 
     pub fn mic(&self) -> Option<bool> {
@@ -200,6 +207,11 @@ impl Platform for FakePlatform {
 
     fn set_projection(&self, mode: ProjectionMode) -> Result<()> {
         self.record(format!("projection:{}", mode.label()))
+    }
+
+    fn projection_mode(&self) -> Result<ProjectionMode> {
+        // a read, never recorded as a call
+        self.mode.lock().unwrap().ok_or(PlatformError::Unsupported)
     }
 
     fn screenshot(&self, area: PxRect, dir: &Path) -> Result<PathBuf> {

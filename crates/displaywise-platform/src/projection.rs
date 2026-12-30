@@ -45,6 +45,19 @@ impl ProjectionMode {
     }
 }
 
+/// The mode for a display topology id as the display configuration query
+/// reports it (`DISPLAYCONFIG_TOPOLOGY_ID`: internal 1, clone 2, extend 4,
+/// external 8). `None` for any other value.
+pub fn from_topology(id: u32) -> Option<ProjectionMode> {
+    match id {
+        1 => Some(ProjectionMode::PcScreenOnly),
+        2 => Some(ProjectionMode::Duplicate),
+        4 => Some(ProjectionMode::Extend),
+        8 => Some(ProjectionMode::SecondScreenOnly),
+        _ => None,
+    }
+}
+
 /// File name of the display switch program inside the system folder.
 pub const SWITCH_PROGRAM: &str = "DisplaySwitch.exe";
 
@@ -73,6 +86,18 @@ mod tests {
         labels.sort_unstable();
         labels.dedup();
         assert_eq!(labels.len(), 4);
+    }
+
+    #[test]
+    fn topology_ids_map_to_the_four_modes() {
+        let got: Vec<_> = [1u32, 2, 4, 8]
+            .iter()
+            .map(|id| from_topology(*id).unwrap())
+            .collect();
+        assert_eq!(got, ProjectionMode::ALL);
+        for other in [0u32, 3, 16, 0x8000_0000] {
+            assert_eq!(from_topology(other), None);
+        }
     }
 
     #[test]

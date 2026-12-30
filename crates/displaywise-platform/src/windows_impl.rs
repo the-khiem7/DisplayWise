@@ -238,6 +238,10 @@ impl Platform for WindowsPlatform {
         crate::windows_actions::screenshot(area, dir)
     }
 
+    fn projection_mode(&self) -> Result<crate::ProjectionMode> {
+        crate::windows_actions::projection_mode()
+    }
+
     fn open_screen_recorder(&self) -> Result<()> {
         crate::windows_actions::open_screen_recorder()
     }

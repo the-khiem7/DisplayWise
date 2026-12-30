@@ -122,6 +122,38 @@ pub fn set_projection(mode: ProjectionMode) -> Result<()> {
         .map_err(|e| os_error("starting the display switch", e))
 }
 
+/// The display mode in use. A read of the display configuration database
+/// (`QueryDisplayConfig` with `QDC_DATABASE_CURRENT`); nothing is changed.
+pub fn projection_mode() -> Result<ProjectionMode> {
+    use windows::Win32::Devices::Display::{
+        GetDisplayConfigBufferSizes, QueryDisplayConfig, DISPLAYCONFIG_MODE_INFO,
+        DISPLAYCONFIG_PATH_INFO, DISPLAYCONFIG_TOPOLOGY_ID, QDC_DATABASE_CURRENT,
+    };
+    let (mut paths, mut modes) = (0u32, 0u32);
+    // SAFETY: out pointers to local counters.
+    unsafe { GetDisplayConfigBufferSizes(QDC_DATABASE_CURRENT, &mut paths, &mut modes) }
+        .ok()
+        .map_err(|e| os_error("reading the display configuration size", e))?;
+    let mut path_info = vec![DISPLAYCONFIG_PATH_INFO::default(); paths.max(1) as usize];
+    let mut mode_info = vec![DISPLAYCONFIG_MODE_INFO::default(); modes.max(1) as usize];
+    let mut topology = DISPLAYCONFIG_TOPOLOGY_ID(0);
+    // SAFETY: the arrays have the sizes the counters say.
+    unsafe {
+        QueryDisplayConfig(
+            QDC_DATABASE_CURRENT,
+            &mut paths,
+            path_info.as_mut_ptr(),
+            &mut modes,
+            mode_info.as_mut_ptr(),
+            Some(&mut topology),
+        )
+    }
+    .ok()
+    .map_err(|e| os_error("reading the display configuration", e))?;
+    projection::from_topology(topology.0 as u32)
+        .ok_or_else(|| PlatformError::Os(format!("unknown display topology {}", topology.0)))
+}
+
 pub fn open_screen_recorder() -> Result<()> {
     // SAFETY: both strings are static wide strings.
     let result = unsafe {
