@@ -1168,8 +1168,12 @@ pub fn editor_dialog(s: &mut SettingsUi, ctx: &egui::Context, config: &mut Confi
                         text::BODY_STRONG,
                         c32(p.text_primary),
                     );
+                    let any = !ed.windows.is_empty();
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                         ui.spacing_mut().item_spacing.x = 0.0;
+                        if !any {
+                            return;
+                        }
                         if link(ui, "Select none", None).clicked() {
                             ed.windows.iter_mut().for_each(|w| w.1 = false);
                         }
@@ -1178,10 +1182,12 @@ pub fn editor_dialog(s: &mut SettingsUi, ctx: &egui::Context, config: &mut Confi
                         }
                     });
                 });
+                // the empty state is taller than the list, which scrolls
+                let list_h = if ed.windows.is_empty() { 240.0 } else { 160.0 };
                 list_frame(ui, &p, |ui| {
                     egui::ScrollArea::vertical()
                         .id_salt("dw-editor-windows")
-                        .max_height(160.0)
+                        .max_height(list_h)
                         .show(ui, |ui| {
                             ui.set_width(ui.available_width());
                             if ed.windows.is_empty() {
