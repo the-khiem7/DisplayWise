@@ -9,6 +9,7 @@ pub mod fonts;
 pub mod gallery;
 pub mod headless;
 pub mod icons;
+pub mod mark;
 pub mod style;
 pub mod widgets;
 

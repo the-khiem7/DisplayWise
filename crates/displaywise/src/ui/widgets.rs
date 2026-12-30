@@ -1663,6 +1663,24 @@ pub fn hotkey_capture(
     others: &[(&str, &str)],
     enabled: bool,
 ) -> (Response, CaptureEvent) {
+    let out = hotkey_capture_box(ui, state, feature, others, enabled, false);
+    if let Some(err) = &state.error {
+        error_line(ui, err);
+    }
+    out
+}
+
+/// The capture control without its error line, for rows that place the line
+/// themselves. `refused` draws the error border for a problem the caller
+/// reports, such as Windows refusing the saved combination.
+pub fn hotkey_capture_box(
+    ui: &mut Ui,
+    state: &mut HotkeyCapture,
+    feature: &str,
+    others: &[(&str, &str)],
+    enabled: bool,
+    refused: bool,
+) -> (Response, CaptureEvent) {
     let p = palette(ui);
     let mut event = CaptureEvent::None;
     let width = 240.0f32.min(ui.available_width());
@@ -1735,7 +1753,7 @@ pub fn hotkey_capture(
         }
     }
     if ui.is_rect_visible(rect) {
-        let border = if state.error.is_some() {
+        let border = if state.error.is_some() || (refused && !state.capturing) {
             Stroke::new(size::STROKE, c32(p.status_error))
         } else if state.capturing {
             Stroke::new(2.0, c32(p.accent_default))
@@ -1790,9 +1808,6 @@ pub fn hotkey_capture(
         );
         ui.painter().galley(pos, g, Color32::PLACEHOLDER);
         ring_if_focused(ui, &resp, rect, radius::MD);
-    }
-    if let Some(err) = &state.error {
-        error_line(ui, err);
     }
     (resp, event)
 }
@@ -1902,6 +1917,23 @@ pub fn dialog(
     busy: bool,
     body: impl FnOnce(&mut Ui),
 ) -> DialogResult {
+    dialog_with(ctx, id, title, wide, primary, true, secondary, busy, body)
+}
+
+/// [`dialog`] with a primary button that may be disabled, for forms that
+/// are not complete yet.
+#[allow(clippy::too_many_arguments)]
+pub fn dialog_with(
+    ctx: &egui::Context,
+    id: &str,
+    title: &str,
+    wide: bool,
+    primary: &str,
+    primary_enabled: bool,
+    secondary: &str,
+    busy: bool,
+    body: impl FnOnce(&mut Ui),
+) -> DialogResult {
     let t = theme(ctx);
     let p = t.palette;
     let width = if wide {
@@ -1938,7 +1970,12 @@ pub fn dialog(
                 if Button::secondary(secondary).show(ui).clicked() {
                     result = DialogResult::Secondary;
                 }
-                if Button::primary(primary).busy(busy).show(ui).clicked() {
+                if Button::primary(primary)
+                    .enabled(primary_enabled)
+                    .busy(busy)
+                    .show(ui)
+                    .clicked()
+                {
                     result = DialogResult::Primary;
                 }
             });
