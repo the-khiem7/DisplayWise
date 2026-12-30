@@ -9,6 +9,7 @@ mod panel;
 mod settings;
 mod snap_note;
 mod switcher;
+mod tray_menu;
 // The shared look and components of v0.2.0; the gallery parts are used by the
 // examples and tests only.
 #[allow(dead_code)]

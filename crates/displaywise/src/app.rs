@@ -2,11 +2,13 @@
 
 use crate::config::Config;
 use crate::cursor::{CursorHandle, CursorSettings};
-use crate::groups::runner::GroupRunner;
+use crate::groups::runner::{GroupRunner, Origin};
+use crate::notify::{self, Feedback, RunEnd};
 use crate::panel::{PanelHandle, PanelSettings};
 use crate::settings::model::{self, GroupEditor};
 use crate::settings::{first_run, Effect, Env, Page, SettingsUi};
 use crate::switcher::SwitcherHandle;
+use crate::tray_menu::{self, BuiltMenu, Command, TrayState};
 use crate::ui::widgets::{Severity, Toast};
 use crate::ui::{fonts, mark, style};
 use crate::visibility::{Action, WindowVisibility};
@@ -15,14 +17,15 @@ use displaywise_platform::shell_open::{open_multitasking_settings, ShellOpener, 
 #[cfg(not(windows))]
 use displaywise_platform::theme;
 use displaywise_platform::theme::Theme;
+use displaywise_platform::toast::ToastAction;
 use displaywise_platform::tokens::size;
-use displaywise_platform::Platform;
+use displaywise_platform::{DisplayInfo, Platform};
 use eframe::egui;
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
-use tray_icon::menu::{CheckMenuItem, Menu, MenuEvent, MenuId, MenuItem, Submenu};
+use tray_icon::menu::{MenuEvent, MenuId};
 use tray_icon::{Icon, TrayIcon, TrayIconBuilder};
 
 /// Builds the tray icon from the brand mark (teal rounded square, two panes).
@@ -64,6 +67,47 @@ fn resolve_theme(config: &Config) -> Theme {
     Theme::resolve(config.appearance.preferences(), &system)
 }
 
+/// Something the tray menu, the quick panel or a toast asked the window for.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Request {
+    Page(Page),
+    NewGroup,
+    Toast(ToastAction),
+}
+
+/// What the tray menu shows for the configuration and the feature states.
+fn tray_state(
+    config: &Config,
+    cursor: &crate::cursor::CursorInfo,
+    panel_hotkey_ok: bool,
+) -> TrayState {
+    TrayState {
+        panel_enabled: config.panel.enabled,
+        panel_hotkey: if config.panel.enabled && panel_hotkey_ok {
+            config.hotkeys.quick_panel.clone()
+        } else {
+            String::new()
+        },
+        lock_enabled: cursor.lock_enabled,
+        locked: cursor.locked(),
+        lock_hotkey: if cursor.lock_enabled && cursor.hotkey_status.is_empty() {
+            config.hotkeys.lock_cursor.clone()
+        } else {
+            String::new()
+        },
+        groups: group_list(config),
+    }
+}
+
+/// The DPI of the primary display, where the taskbar and its menu are.
+fn menu_dpi(displays: &[DisplayInfo]) -> u32 {
+    displays
+        .iter()
+        .find(|d| d.primary)
+        .or(displays.first())
+        .map_or(96, |d| d.dpi)
+}
+
 /// Application state: the tray icon plus the settings window contents.
 pub struct DisplayWiseApp {
     platform: Arc<dyn Platform>,
@@ -74,11 +118,12 @@ pub struct DisplayWiseApp {
     runner: GroupRunner,
     panel: PanelHandle,
     cursor: CursorHandle,
-    lock_item: CheckMenuItem,
     shown_lock: (bool, Option<String>),
-    group_menu: Submenu,
-    group_items: Arc<Mutex<HashMap<MenuId, u64>>>,
-    shown_groups: Vec<(u64, String)>,
+    /// The state and DPI the tray menu was built for.
+    shown_menu: Option<(TrayState, u32)>,
+    menu: Option<BuiltMenu>,
+    commands: Arc<Mutex<HashMap<MenuId, Command>>>,
+    requests: Arc<Mutex<Vec<Request>>>,
     quitting: Arc<AtomicBool>,
     placed: Arc<AtomicBool>,
     /// The settings page the quick panel asked for; taken once.
@@ -87,9 +132,9 @@ pub struct DisplayWiseApp {
     view: SettingsUi,
     theme: Theme,
     theme_checked: f64,
+    displays: Vec<DisplayInfo>,
     welcome_shown: bool,
-    /// The last launch state turned into a toast: (group, done).
-    toasted_run: Option<(u64, bool)>,
+    feedback: Feedback,
     roots: Vec<(PathBuf, &'static str)>,
     _tray: TrayIcon,
 }
@@ -106,43 +151,24 @@ impl DisplayWiseApp {
         config: Config,
         switcher: SwitcherHandle,
     ) -> Result<Self, Box<dyn std::error::Error + Send + Sync>> {
-        let panel_item = MenuItem::new("Quick panel", true, None);
-        let lock_item = CheckMenuItem::new(
-            "Lock cursor to this display",
-            config.cursor.lock_enabled,
-            false,
-            None,
-        );
-        let settings_item = MenuItem::new("Settings", true, None);
-        let quit_item = MenuItem::new("Quit", true, None);
-        let menu = Menu::new();
-        let group_menu = Submenu::new("Launch group", false);
-        menu.append_items(&[
-            &panel_item,
-            &lock_item,
-            &group_menu,
-            &settings_item,
-            &quit_item,
-        ])?;
-
+        let displays = platform.displays().unwrap_or_default();
+        let first_state = tray_state(&config, &Default::default(), true);
+        let dpi = menu_dpi(&displays);
+        let built = tray_menu::build(&tray_menu::entries(&first_state), dpi)?;
         let tray = TrayIconBuilder::new()
-            .with_menu(Box::new(menu))
+            .with_menu(Box::new(built.menu.clone()))
             .with_tooltip("DisplayWise")
             .with_icon(tray_icon_image())
             .build()?;
+        let commands = Arc::new(Mutex::new(built.commands.clone()));
 
         ctx.set_fonts(fonts::definitions(&fonts::SystemFonts::new()).0);
         let theme = resolve_theme(&config);
         style::apply(ctx, &theme);
 
         let quitting = Arc::new(AtomicBool::new(false));
-        let handler_ctx = ctx.clone();
-        let handler_quitting = Arc::clone(&quitting);
-        let panel_id = panel_item.id().clone();
-        let lock_id = lock_item.id().clone();
-        let settings_id = settings_item.id().clone();
         let placed = Arc::new(AtomicBool::new(false));
-        let quit_id = quit_item.id().clone();
+        let requests: Arc<Mutex<Vec<Request>>> = Arc::default();
         let repaint_ctx = ctx.clone();
         let runner = GroupRunner::new(Arc::clone(&platform), move || repaint_ctx.request_repaint());
         runner.sync(&config.groups, config.app_groups.launch_timeout_secs);
@@ -171,37 +197,66 @@ impl DisplayWiseApp {
                 ctx.request_repaint();
             }));
         }
-        let handler_placed = Arc::clone(&placed);
-        let handler_panel = panel.clone();
-        let handler_cursor = cursor.clone();
-        let group_items: Arc<Mutex<HashMap<MenuId, u64>>> = Arc::default();
-        let handler_items = Arc::clone(&group_items);
-        let handler_runner = runner.clone();
-        MenuEvent::set_event_handler(Some(Arc::new(move |event: MenuEvent| {
-            let group = handler_items
-                .lock()
-                .ok()
-                .and_then(|items| items.get(&event.id).copied());
-            if let Some(group_id) = group {
-                if let Err(e) = handler_runner.start(group_id) {
-                    eprintln!("{e}");
+        {
+            // a pressed toast button comes back here from the toast thread
+            let (ctx, requests) = (ctx.clone(), Arc::clone(&requests));
+            platform.set_toast_handler(Arc::new(move |action| {
+                if let Ok(mut r) = requests.lock() {
+                    r.push(Request::Toast(action));
                 }
-            } else if event.id == panel_id {
-                handler_panel.toggle();
-            } else if event.id == lock_id {
-                handler_cursor.toggle();
-            } else if event.id == settings_id {
-                show_settings(&handler_ctx, &handler_placed);
-            } else if event.id == quit_id {
-                handler_quitting.store(true, Ordering::SeqCst);
-                handler_ctx.send_viewport_cmd(egui::ViewportCommand::Close);
-            }
-            handler_ctx.request_repaint();
-        })));
+                ctx.request_repaint();
+            }));
+        }
+        {
+            let ctx = ctx.clone();
+            let quitting = Arc::clone(&quitting);
+            let placed = Arc::clone(&placed);
+            let panel = panel.clone();
+            let cursor = cursor.clone();
+            let runner = runner.clone();
+            let commands = Arc::clone(&commands);
+            let requests = Arc::clone(&requests);
+            let platform = Arc::clone(&platform);
+            MenuEvent::set_event_handler(Some(Arc::new(move |event: MenuEvent| {
+                let command = commands.lock().ok().and_then(|c| c.get(&event.id).copied());
+                let ask = |r: Request| {
+                    if let Ok(mut q) = requests.lock() {
+                        q.push(r);
+                    }
+                };
+                match command {
+                    Some(Command::QuickPanel) => panel.toggle(),
+                    Some(Command::ToggleLock) => cursor.toggle(),
+                    Some(Command::Launch(id)) => {
+                        if let Err(e) = runner.start_from(id, Origin::Tray) {
+                            notify::deliver(
+                                platform.as_ref(),
+                                notify::error_toast("Could not launch the group", e),
+                            );
+                        }
+                    }
+                    Some(Command::NewGroup) => {
+                        ask(Request::NewGroup);
+                        show_settings(&ctx, &placed);
+                    }
+                    Some(Command::Settings) => show_settings(&ctx, &placed),
+                    Some(Command::About) => {
+                        ask(Request::Page(Page::About));
+                        show_settings(&ctx, &placed);
+                    }
+                    Some(Command::Quit) => {
+                        quitting.store(true, Ordering::SeqCst);
+                        ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                    }
+                    None => {}
+                }
+                ctx.request_repaint();
+            })));
+        }
 
         let autostart = platform.autostart_enabled().ok();
         let view = SettingsUi::new(&config);
-        let mut app = Self {
+        Ok(Self {
             platform,
             config_path,
             config,
@@ -210,11 +265,11 @@ impl DisplayWiseApp {
             runner,
             panel,
             cursor,
-            lock_item,
             shown_lock: (false, None),
-            group_menu,
-            group_items,
-            shown_groups: Vec::new(),
+            shown_menu: Some((first_state, dpi)),
+            menu: Some(built),
+            commands,
+            requests,
             quitting,
             placed,
             settings_page,
@@ -222,38 +277,35 @@ impl DisplayWiseApp {
             view,
             theme,
             theme_checked: 0.0,
+            displays,
             welcome_shown: false,
-            toasted_run: None,
+            feedback: Feedback::default(),
             roots: model::known_roots(),
             _tray: tray,
-        };
-        app.refresh_group_menu();
-        Ok(app)
+        })
     }
 
-    /// Rebuilds the tray entries that launch a group when the groups changed.
-    fn refresh_group_menu(&mut self) {
-        let wanted = group_list(&self.config);
-        if wanted == self.shown_groups {
+    /// Rebuilds the tray menu when what it shows changed.
+    fn refresh_tray_menu(&mut self) {
+        let info = self.cursor.info();
+        let panel_ok = self.panel.info().hotkey_status.is_empty();
+        let state = tray_state(&self.config, &info, panel_ok);
+        let dpi = menu_dpi(&self.displays);
+        if self.shown_menu.as_ref() == Some(&(state.clone(), dpi)) {
             return;
         }
-        for item in self.group_menu.items() {
-            if let Some(entry) = item.as_menuitem() {
-                let _ = self.group_menu.remove(entry);
+        match tray_menu::build(&tray_menu::entries(&state), dpi) {
+            Ok(built) => {
+                self._tray.set_menu(Some(Box::new(built.menu.clone())));
+                if let Ok(mut c) = self.commands.lock() {
+                    *c = built.commands.clone();
+                }
+                // the old menu and then its bitmaps go only now
+                self.menu = Some(built);
+                self.shown_menu = Some((state, dpi));
             }
+            Err(e) => eprintln!("tray menu not rebuilt: {e}"),
         }
-        let mut ids = HashMap::new();
-        for (id, name) in &wanted {
-            let item = MenuItem::new(name, true, None);
-            if self.group_menu.append(&item).is_ok() {
-                ids.insert(item.id().clone(), *id);
-            }
-        }
-        self.group_menu.set_enabled(!wanted.is_empty());
-        if let Ok(mut items) = self.group_items.lock() {
-            *items = ids;
-        }
-        self.shown_groups = wanted;
     }
 
     fn save_config(&mut self) {
@@ -278,7 +330,7 @@ impl DisplayWiseApp {
             &self.config.groups,
             self.config.app_groups.launch_timeout_secs,
         );
-        self.refresh_group_menu();
+        self.refresh_tray_menu();
         let theme = resolve_theme(&self.config);
         if theme != self.theme {
             self.theme = theme;
@@ -287,16 +339,15 @@ impl DisplayWiseApp {
         self.save_config();
     }
 
-    /// Shows the lock state in the tray: the check mark and the tooltip.
+    /// Shows the lock state in the tray: the menu label and the tooltip.
     fn sync_tray(&mut self) {
+        self.refresh_tray_menu();
         let info = self.cursor.info();
         let now = (info.lock_enabled, info.locked_display.clone());
         if now == self.shown_lock {
             return;
         }
         self.shown_lock = now;
-        self.lock_item.set_enabled(info.lock_enabled);
-        self.lock_item.set_checked(info.locked());
         let _ = self._tray.set_tooltip(Some(info.tooltip()));
     }
 
@@ -310,7 +361,7 @@ impl DisplayWiseApp {
         Env {
             version: env!("CARGO_PKG_VERSION").to_owned(),
             autostart: self.autostart,
-            displays: self.platform.displays().unwrap_or_default(),
+            displays: self.displays.clone(),
             cursor: self.cursor.info(),
             panel_hotkey_status: self.panel.info().hotkey_status,
             run: self.runner.snapshot(),
@@ -408,48 +459,84 @@ impl DisplayWiseApp {
         }
     }
 
-    /// A toast when a launch ends, with the count of placed windows.
-    fn toast_finished_run(&mut self) {
-        let Some(run) = self.runner.snapshot() else {
-            return;
+    /// The toasts for a finished launch and a change of the cursor lock.
+    fn feedback(&mut self) {
+        let info = self.cursor.info();
+        let hotkey = if info.hotkey_status.is_empty() {
+            self.config.hotkeys.lock_cursor.clone()
+        } else {
+            String::new()
         };
-        let now = (run.group_id, run.done);
-        if self.toasted_run == Some(now) {
-            return;
+        for t in self.feedback.cursor(&info, &self.displays, &hotkey) {
+            notify::deliver(self.platform.as_ref(), t);
         }
-        let first = self.toasted_run.is_none();
-        self.toasted_run = Some(now);
-        if !run.done || first {
-            return;
+        let run = self.runner.snapshot();
+        match self.feedback.run(run.as_ref(), self.runner.origin()) {
+            None => {}
+            Some(RunEnd::Native(t)) => notify::deliver(self.platform.as_ref(), t),
+            Some(RunEnd::Settings(run)) => {
+                let (placed, total) = model::placed_count(&run);
+                self.view.toasts.push(Toast {
+                    severity: if placed == total {
+                        Severity::Success
+                    } else {
+                        Severity::Warning
+                    },
+                    title: format!("{}: {placed} of {total} placed", run.group_name),
+                    line: String::new(),
+                    action: None,
+                });
+            }
         }
-        let (placed, total) = model::placed_count(&run);
-        self.view.toasts.push(Toast {
-            severity: if placed == total {
-                Severity::Success
-            } else {
-                Severity::Warning
-            },
-            title: format!("{}: {placed} of {total} placed", run.group_name),
-            line: String::new(),
-            action: None,
-        });
+    }
+
+    /// Carries out what the tray menu and the toasts asked for.
+    fn requests(&mut self, ctx: &egui::Context) {
+        let list = self
+            .requests
+            .lock()
+            .map(|mut r| std::mem::take(&mut *r))
+            .unwrap_or_default();
+        for r in list {
+            match r {
+                Request::Page(p) => self.view.go(ctx, p),
+                Request::NewGroup => {
+                    self.view.go(ctx, Page::AppGroups);
+                    self.run_effect(ctx, Effect::NewGroup);
+                }
+                Request::Toast(ToastAction::ShowGroupResult(_)) => {
+                    self.view.go(ctx, Page::AppGroups);
+                    show_settings(ctx, &self.placed);
+                }
+                Request::Toast(ToastAction::OpenFolder(dir)) => {
+                    if let Err(e) = ShellOpener.open(&dir.to_string_lossy()) {
+                        notify::deliver(
+                            self.platform.as_ref(),
+                            notify::error_toast("Could not open the folder", e.to_string()),
+                        );
+                    }
+                }
+            }
+        }
     }
 }
-
 impl eframe::App for DisplayWiseApp {
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
-        self.sync_tray();
-        self.toast_finished_run();
-        // The system theme has no change notice yet: read it every 2 seconds.
+        // The system theme and the displays have no change notice here: read
+        // them every 2 seconds.
         let now = ctx.input(|i| i.time);
         if now - self.theme_checked > 2.0 {
             self.theme_checked = now;
+            self.displays = self.platform.displays().unwrap_or_default();
             let theme = resolve_theme(&self.config);
             if theme != self.theme {
                 self.theme = theme;
                 style::apply(ctx, &theme);
             }
         }
+        self.sync_tray();
+        self.feedback();
+        self.requests(ctx);
         if let Some(page) = self.settings_page.lock().ok().and_then(|mut p| p.take()) {
             self.view.go(ctx, Page::from(page));
         }
