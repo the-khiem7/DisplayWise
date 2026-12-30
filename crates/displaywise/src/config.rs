@@ -10,7 +10,56 @@ use std::path::{Path, PathBuf};
 /// Version 2 added app groups, version 3 the quick panel, version 4 the cursor tools.
 /// Version 5 dropped the halves and quarters options of the window switcher: the drag panel
 /// always offers every layout. Old files still load; the two keys are read and ignored.
-pub const CONFIG_VERSION: u32 = 5;
+/// Version 6 added the appearance section and the first run flag. A file of an older version
+/// comes from a person who already used the app, so it counts as past the first run.
+pub const CONFIG_VERSION: u32 = 6;
+
+/// The app mode setting: follow Windows, or always light or dark.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ThemeChoice {
+    #[default]
+    System,
+    Light,
+    Dark,
+}
+
+/// Where the accent colour comes from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum AccentChoice {
+    /// The Windows accent colour, the brand teal when it cannot be used.
+    #[default]
+    System,
+    /// Always the DisplayWise teal.
+    Brand,
+}
+
+/// Look of the settings window and the panels.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Appearance {
+    pub theme: ThemeChoice,
+    pub accent: AccentChoice,
+}
+
+impl Appearance {
+    /// The theme preferences these settings stand for.
+    pub fn preferences(&self) -> displaywise_platform::theme::Preferences {
+        use displaywise_platform::theme::{AccentSource, AppMode, Preferences};
+        Preferences {
+            mode: match self.theme {
+                ThemeChoice::System => AppMode::System,
+                ThemeChoice::Light => AppMode::Light,
+                ThemeChoice::Dark => AppMode::Dark,
+            },
+            accent: match self.accent {
+                AccentChoice::System => AccentSource::System,
+                AccentChoice::Brand => AccentSource::Brand,
+            },
+        }
+    }
+}
 
 /// Errors from reading or writing the configuration.
 #[derive(Debug, thiserror::Error)]
@@ -30,7 +79,9 @@ pub enum ConfigError {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Hotkeys {
-    /// Shows or hides the window switcher overlay.
+    /// Left over from the removed full-screen overlay (DW-D21 c): kept so older
+    /// files load and write back unchanged, never registered, never shown and
+    /// not checked for conflicts.
     pub overlay_toggle: String,
     /// Locks or releases the cursor on the current display.
     pub lock_cursor: String,
@@ -147,6 +198,8 @@ impl CursorConfig {
 pub struct Config {
     /// Layout version of the file.
     pub version: u32,
+    /// True once the welcome window was closed; it is shown only before that.
+    pub first_run_seen: bool,
     /// Global hotkeys.
     pub hotkeys: Hotkeys,
     /// Window switcher.
@@ -157,6 +210,8 @@ pub struct Config {
     pub panel: PanelConfig,
     /// Cursor lock and shake to locate.
     pub cursor: CursorConfig,
+    /// Theme and accent.
+    pub appearance: Appearance,
     /// Saved app groups; there is no limit on their number.
     pub groups: Vec<Group>,
 }
@@ -170,6 +225,8 @@ impl Default for Config {
             app_groups: AppGroupsConfig::default(),
             panel: PanelConfig::default(),
             cursor: CursorConfig::default(),
+            appearance: Appearance::default(),
+            first_run_seen: false,
             groups: Vec::new(),
         }
     }
@@ -183,19 +240,40 @@ impl Config {
     }
 
     /// Brings a file written by an older version up to the current layout.
-    /// Sections added later are filled with their defaults while parsing, so
-    /// only the version number changes.
-    fn migrated(mut self) -> Self {
+    /// Sections added later are filled with their defaults while parsing; a
+    /// file older than version 6 marks the first run as seen.
+    fn migrated(mut self, had_version: bool) -> Self {
         if self.version < CONFIG_VERSION {
+            if self.version < 6 && had_version {
+                self.first_run_seen = true;
+            }
             self.version = CONFIG_VERSION;
         }
         self
     }
 
+    /// The defaults with the values a person may reset, keeping the app
+    /// groups, the first run flag and the leftover overlay hotkey.
+    pub fn reset_settings(&self) -> Self {
+        let mut fresh = Self {
+            groups: self.groups.clone(),
+            first_run_seen: self.first_run_seen,
+            ..Self::default()
+        };
+        fresh.hotkeys.overlay_toggle = self.hotkeys.overlay_toggle.clone();
+        fresh
+    }
+
     /// Loads the configuration; a missing file yields the defaults.
     pub fn load_from(path: &Path) -> Result<Self, ConfigError> {
         match std::fs::read_to_string(path) {
-            Ok(text) => Ok(toml::from_str::<Self>(&text)?.migrated()),
+            Ok(text) => {
+                let had_version = toml::from_str::<toml::Table>(&text)
+                    .map(|t| t.contains_key("version"))
+                    .unwrap_or(false);
+                let parsed = toml::from_str::<Self>(&text)?;
+                Ok(parsed.migrated(had_version))
+            }
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Self::default()),
             Err(e) => Err(e.into()),
         }
@@ -393,7 +471,7 @@ mod tests {
         config.hotkeys.quick_panel = "Ctrl+Shift+F9".to_owned();
         config.save_to(&path).unwrap();
         let text = std::fs::read_to_string(&path).unwrap();
-        assert!(text.contains("[panel]") && text.contains("version = 5"));
+        assert!(text.contains("[panel]") && text.contains("version = 6"));
         assert_eq!(Config::load_from(&path).unwrap(), config);
     }
 
@@ -492,7 +570,7 @@ mod tests {
         assert_eq!(loaded.cursor.shake_sensitivity, 7);
         loaded.save_to(&path).unwrap();
         let text = std::fs::read_to_string(&path).unwrap();
-        assert!(text.contains("version = 5"));
+        assert!(text.contains("version = 6"));
         assert!(
             !text.contains("halves") && !text.contains("quarters"),
             "{text}"
@@ -501,14 +579,136 @@ mod tests {
     }
 
     #[test]
-    fn version_five_round_trips() {
+    fn version_six_round_trips() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("config.toml");
         let mut config = Config::default();
         config.switcher.enabled = false;
         config.save_to(&path).unwrap();
         let text = std::fs::read_to_string(&path).unwrap();
-        assert!(text.contains("[switcher]") && text.contains("version = 5"));
+        assert!(text.contains("[switcher]") && text.contains("version = 6"));
         assert_eq!(Config::load_from(&path).unwrap(), config);
+    }
+
+    /// A file as v0.1.0 wrote it (layout version 5).
+    const V010_FILE: &str = r#"version = 5
+
+[hotkeys]
+overlay_toggle = "Ctrl+Alt+Space"
+lock_cursor = "Ctrl+Shift+F8"
+quick_panel = "Ctrl+Alt+P"
+
+[switcher]
+enabled = false
+
+[app_groups]
+launch_timeout_secs = 20
+
+[panel]
+enabled = true
+display = "\\\\.\\DISPLAY2"
+screenshot_dir = ""
+
+[cursor]
+lock_enabled = true
+shake_enabled = false
+shake_sensitivity = 7
+
+[[groups]]
+id = 1
+name = "Code"
+
+[[groups.entries]]
+exe_path = "C:\\Apps\\editor.exe"
+args = []
+show_state = "normal"
+dpi = 96
+
+[groups.entries.display]
+name = "\\\\.\\DISPLAY1"
+index = 0
+width = 1920
+height = 1080
+
+[groups.entries.rect]
+x = 0
+y = 0
+width = 800
+height = 600
+"#;
+
+    #[test]
+    fn a_v010_file_migrates_to_version_six_and_keeps_every_value() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("config.toml");
+        std::fs::write(&path, V010_FILE).unwrap();
+        let loaded = Config::load_from(&path).unwrap();
+        assert_eq!(loaded.version, 6);
+        assert!(loaded.first_run_seen, "an existing user skips the welcome");
+        assert_eq!(loaded.appearance, Appearance::default());
+        assert_eq!(loaded.hotkeys.overlay_toggle, "Ctrl+Alt+Space");
+        assert_eq!(loaded.hotkeys.lock_cursor, "Ctrl+Shift+F8");
+        assert!(!loaded.switcher.enabled);
+        assert_eq!(loaded.app_groups.launch_timeout_secs, 20);
+        assert_eq!(loaded.panel.display, "\\\\.\\DISPLAY2");
+        assert_eq!(loaded.cursor.shake_sensitivity, 7);
+        assert_eq!(loaded.groups[0].entries[0].exe_name(), "editor.exe");
+        loaded.save_to(&path).unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(text.contains("version = 6") && text.contains("first_run_seen = true"));
+        assert!(text.contains("[appearance]") && text.contains("theme = \"system\""));
+        assert!(text.contains("overlay_toggle"), "the old key is kept");
+        assert_eq!(Config::load_from(&path).unwrap(), loaded);
+    }
+
+    #[test]
+    fn a_new_install_has_not_seen_the_first_run() {
+        let dir = tempfile::tempdir().unwrap();
+        let fresh = Config::load_from(&dir.path().join("none.toml")).unwrap();
+        assert!(!fresh.first_run_seen);
+        // a partial file without a version line is of the current layout
+        let path = dir.path().join("config.toml");
+        std::fs::write(&path, "[cursor]\nshake_enabled = false\n").unwrap();
+        assert!(!Config::load_from(&path).unwrap().first_run_seen);
+    }
+
+    #[test]
+    fn appearance_round_trips_and_maps_to_theme_preferences() {
+        use displaywise_platform::theme::{AccentSource, AppMode};
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("config.toml");
+        let mut config = Config::default();
+        config.appearance = Appearance {
+            theme: ThemeChoice::Dark,
+            accent: AccentChoice::Brand,
+        };
+        config.first_run_seen = true;
+        config.save_to(&path).unwrap();
+        let text = std::fs::read_to_string(&path).unwrap();
+        assert!(text.contains("theme = \"dark\"") && text.contains("accent = \"brand\""));
+        let loaded = Config::load_from(&path).unwrap();
+        assert_eq!(loaded, config);
+        let p = loaded.appearance.preferences();
+        assert_eq!((p.mode, p.accent), (AppMode::Dark, AccentSource::Brand));
+        std::fs::write(&path, "version = 6\n[appearance]\ntheme = \"purple\"\n").unwrap();
+        assert!(matches!(
+            Config::load_from(&path),
+            Err(ConfigError::Parse(_))
+        ));
+    }
+
+    #[test]
+    fn reset_keeps_groups_and_the_first_run_flag() {
+        let mut config = Config::default();
+        config.groups = vec![sample_group(4, "Code")];
+        config.first_run_seen = true;
+        config.switcher.enabled = false;
+        config.hotkeys.quick_panel = "F9".to_owned();
+        config.appearance.theme = ThemeChoice::Light;
+        let reset = config.reset_settings();
+        assert_eq!(reset.groups, config.groups);
+        assert!(reset.first_run_seen && reset.switcher.enabled);
+        assert_eq!(reset.hotkeys.quick_panel, "Ctrl+Alt+P");
+        assert_eq!(reset.appearance, Appearance::default());
     }
 }
