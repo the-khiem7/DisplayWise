@@ -5,8 +5,11 @@
 use crate::geometry::PxRect;
 use crate::raster::{Canvas, Color, Mask, RectF};
 use crate::switcher_panel::{scale, Hit, PanelGeometry, BADGE_H, BADGE_W};
+use crate::tokens::{self, elevation, Palette, ShadowLayer};
 
 /// Colours of one look (light or dark), following the system app mode.
+/// The values come from the design tokens (`color.*` and `elevation.3`); the
+/// accent is always the brand teal (`color.brand.*`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Theme {
     pub surface: Color,
@@ -25,39 +28,37 @@ pub struct Theme {
 }
 
 impl Theme {
+    /// The drag panel colours of a token palette and its `elevation.3`
+    /// shadow layers (near layer first, as the tokens list them).
+    pub const fn from_tokens(p: &Palette, shadows: &[ShadowLayer]) -> Theme {
+        let none = Color::rgba(0, 0, 0, 0);
+        let (near, far) = match shadows {
+            [near, far, ..] => (near.color, far.color),
+            [one] => (none, one.color),
+            [] => (none, none),
+        };
+        Theme {
+            surface: p.surface_card,
+            soft: p.surface_soft,
+            text: p.text_primary,
+            line: p.stroke_card,
+            accent: p.brand_default,
+            accent_soft: p.brand_soft,
+            on_accent: p.brand_on,
+            box_fill: p.box_fill,
+            box_line: p.box_line,
+            shadow: far,
+            shadow_near: near,
+            badge: p.badge_fill,
+            badge_text: p.badge_text,
+        }
+    }
+
     /// Light look: white cards and the teal accent.
-    pub const LIGHT: Theme = Theme {
-        surface: Color::rgb(0xff, 0xff, 0xff),
-        soft: Color::rgb(0xf5, 0xf6, 0xf8),
-        text: Color::rgb(0x14, 0x16, 0x1a),
-        line: Color::rgb(0xe4, 0xe7, 0xec),
-        accent: Color::rgb(0x0a, 0x7f, 0x70),
-        accent_soft: Color::rgba(0x0a, 0x7f, 0x70, 41),
-        on_accent: Color::rgb(0xff, 0xff, 0xff),
-        box_fill: Color::rgb(0xee, 0xf0, 0xf4),
-        box_line: Color::rgb(0xb9, 0xc0, 0xcc),
-        shadow: Color::rgba(0x14, 0x16, 0x1a, 46),
-        shadow_near: Color::rgba(0x14, 0x16, 0x1a, 20),
-        badge: Color::rgba(0xff, 0xff, 0xff, 209),
-        badge_text: Color::rgb(0x14, 0x16, 0x1a),
-    };
+    pub const LIGHT: Theme = Theme::from_tokens(&tokens::LIGHT, elevation::LEVEL_3.light);
 
     /// Dark look: dark cards and the bright teal accent.
-    pub const DARK: Theme = Theme {
-        surface: Color::rgb(0x1b, 0x1e, 0x23),
-        soft: Color::rgb(0x16, 0x18, 0x1c),
-        text: Color::rgb(0xf3, 0xf4, 0xf6),
-        line: Color::rgb(0x2a, 0x2e, 0x35),
-        accent: Color::rgb(0x2d, 0xd4, 0xbf),
-        accent_soft: Color::rgba(0x2d, 0xd4, 0xbf, 61),
-        on_accent: Color::rgb(0x0e, 0x10, 0x13),
-        box_fill: Color::rgb(0x26, 0x2a, 0x31),
-        box_line: Color::rgb(0x4a, 0x50, 0x5b),
-        shadow: Color::rgba(0, 0, 0, 120),
-        shadow_near: Color::rgba(0, 0, 0, 70),
-        badge: Color::rgba(0x14, 0x16, 0x1b, 209),
-        badge_text: Color::rgb(0xf3, 0xf4, 0xf6),
-    };
+    pub const DARK: Theme = Theme::from_tokens(&tokens::DARK, elevation::LEVEL_3.dark);
 
     /// The look for the system app mode.
     pub fn for_mode(light: bool) -> Theme {
@@ -66,6 +67,11 @@ impl Theme {
         } else {
             Theme::DARK
         }
+    }
+
+    /// The look for a resolved theme; in high contrast the system colours.
+    pub fn for_theme(theme: &crate::theme::Theme) -> Theme {
+        Theme::from_tokens(&theme.palette, theme.shadows(&elevation::LEVEL_3))
     }
 }
 
@@ -539,5 +545,71 @@ mod tests {
             near(p.0, 0x2d) && near(p.1, 0xd4) && near(p.2, 0xbf),
             "{p:?}"
         );
+    }
+}
+
+#[cfg(test)]
+mod token_tests {
+    use super::*;
+
+    /// The colour table before it moved to the tokens; the token values must
+    /// give the same pixels.
+    #[test]
+    fn token_colours_equal_the_approved_table() {
+        let light = Theme {
+            surface: Color::rgb(0xff, 0xff, 0xff),
+            soft: Color::rgb(0xf5, 0xf6, 0xf8),
+            text: Color::rgb(0x14, 0x16, 0x1a),
+            line: Color::rgb(0xe4, 0xe7, 0xec),
+            accent: Color::rgb(0x0a, 0x7f, 0x70),
+            accent_soft: Color::rgba(0x0a, 0x7f, 0x70, 41),
+            on_accent: Color::rgb(0xff, 0xff, 0xff),
+            box_fill: Color::rgb(0xee, 0xf0, 0xf4),
+            box_line: Color::rgb(0xb9, 0xc0, 0xcc),
+            shadow: Color::rgba(0x14, 0x16, 0x1a, 46),
+            shadow_near: Color::rgba(0x14, 0x16, 0x1a, 20),
+            badge: Color::rgba(0xff, 0xff, 0xff, 209),
+            badge_text: Color::rgb(0x14, 0x16, 0x1a),
+        };
+        let dark = Theme {
+            surface: Color::rgb(0x1b, 0x1e, 0x23),
+            soft: Color::rgb(0x16, 0x18, 0x1c),
+            text: Color::rgb(0xf3, 0xf4, 0xf6),
+            line: Color::rgb(0x2a, 0x2e, 0x35),
+            accent: Color::rgb(0x2d, 0xd4, 0xbf),
+            accent_soft: Color::rgba(0x2d, 0xd4, 0xbf, 61),
+            on_accent: Color::rgb(0x0e, 0x10, 0x13),
+            box_fill: Color::rgb(0x26, 0x2a, 0x31),
+            box_line: Color::rgb(0x4a, 0x50, 0x5b),
+            shadow: Color::rgba(0, 0, 0, 120),
+            shadow_near: Color::rgba(0, 0, 0, 70),
+            badge: Color::rgba(0x14, 0x16, 0x1b, 209),
+            badge_text: Color::rgb(0xf3, 0xf4, 0xf6),
+        };
+        assert_eq!(Theme::LIGHT, light);
+        assert_eq!(Theme::DARK, dark);
+    }
+
+    #[test]
+    fn the_drag_panel_keeps_the_brand_teal_with_a_system_accent() {
+        let t = crate::theme::Theme {
+            palette: tokens::LIGHT_SYSTEM_SAMPLE,
+            system_accent: true,
+            ..crate::theme::Theme::LIGHT
+        };
+        assert_eq!(Theme::for_theme(&t), Theme::LIGHT);
+    }
+
+    #[test]
+    fn high_contrast_uses_system_colours_and_no_shadow() {
+        let t = crate::theme::Theme {
+            scheme: crate::theme::Scheme::Contrast,
+            palette: tokens::contrast_palette(&tokens::CONTRAST_DARK_SAMPLE),
+            ..crate::theme::Theme::DARK
+        };
+        let p = Theme::for_theme(&t);
+        assert_eq!(p.surface, tokens::CONTRAST_DARK_SAMPLE.window);
+        assert_eq!(p.accent, tokens::CONTRAST_DARK_SAMPLE.highlight);
+        assert_eq!(p.shadow.a, 0);
     }
 }
