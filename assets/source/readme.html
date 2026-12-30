@@ -43,12 +43,13 @@ $("sm").innerHTML = DW.mark(84);
 // Switcher
 $("s1").innerHTML = DW.switcher(120, 36, 1.2);
 
-// Groups: the group card, then the three apps placed.
-const row = (y, n) => `<div class="abs row" style="left:18px;top:${y}px;width:214px;height:44px;border-radius:12px;background:var(--soft);border:1px solid var(--line);padding:0 14px;gap:12px;font-size:19px"><i style="width:14px;height:14px;border-radius:5px;background:var(--accent);display:block"></i>${n}</div>`;
+// Groups: the group card as in the settings page (name, app count, Launch, its saved entries), then the three apps placed.
+const ent = (n) => `<div class="lrow">${DW.ic("window", "sm")}<div class="grow"><div class="strong">${n}</div><div class="cap12">Same size and place</div></div></div>`;
 $("s2").innerHTML =
-  `<div class="abs card" style="left:64px;top:110px;width:250px;height:290px"><div class="abs name" style="left:18px;top:16px;font-size:22px">Code</div>${row(64, "Editor")}${row(118, "Terminal")}${row(172, "Browser")}<div class="abs row" style="left:18px;top:232px;width:214px;height:42px;border-radius:999px;background:var(--accent);color:var(--on-accent);justify-content:center;font-weight:650;font-size:19px">Launch</div></div>` +
-  `<svg class="abs" style="left:334px;top:236px" width="60" height="40" viewBox="0 0 60 40"><path d="M6 20H48M38 9L50 20L38 31" fill="none" stroke="var(--accent)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>` +
-  DW.desk(424, 76, 0.9,
+  `<div class="gcard ui" style="left:40px;top:138px;transform:scale(1.2)"><div class="gh">${DW.ic("app-group")}<div class="grow"><div class="strong">Code</div><div class="cap12">3 apps</div></div><div class="btn2">${DW.ic("launch", "sm")}Launch</div></div>` +
+  `<div class="ents">${ent("Editor")}${ent("Terminal")}${ent("Browser")}</div></div>` +
+  `<svg class="abs" style="left:404px;top:250px" width="60" height="40" viewBox="0 0 60 40"><path d="M6 20H48M38 9L50 20L38 31" fill="none" stroke="var(--accent)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>` +
+  DW.desk(482, 66, 0.85,
     DW.win(14, 14, 380, 406, "Editor", "code") + DW.win(406, 14, 380, 197, "Terminal", "term") + DW.win(406, 223, 380, 197, "Browser", "app"));
 
 // Panel: the quick panel at its own size (360 wide), docked 12 from the bottom right of the work area of a wider desktop.

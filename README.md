@@ -28,7 +28,7 @@ Every display shows its number in the lower left corner while you drag, and the 
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/scene-groups-dark.webp">
-  <img src="assets/scene-groups.webp" alt="A group named Code lists an editor, a terminal and a browser. Its Launch button leads to a desktop where each app sits in its saved place." width="100%">
+  <img src="assets/scene-groups.webp" alt="A group card named Code with three apps and a Launch button lists an editor, a terminal and a browser, each kept at the same size and place. An arrow leads to a desktop where each app sits in its saved place." width="100%">
 </picture>
 
 Open your apps and arrange them. Save the open windows as a named group. A group keeps each app's program path, its arguments when they can be read, its display and its position.
