@@ -129,7 +129,7 @@ pub fn tile_paint(p: &Palette, state: ItemState, hover: f32, press: f32) -> Pain
 }
 
 /// A subtle control (icon button, segment, group row, link): no fill at rest.
-fn subtle_fill(p: &Palette, hover: f32, press: f32) -> Color {
+pub(crate) fn subtle_fill(p: &Palette, hover: f32, press: f32) -> Color {
     let none = Color::rgba(
         p.control_subtle_hover.r,
         p.control_subtle_hover.g,
@@ -143,25 +143,25 @@ fn subtle_fill(p: &Palette, hover: f32, press: f32) -> Color {
     )
 }
 
-struct Painter<'a> {
-    canvas: Canvas,
-    m: i32,
-    dpi: u32,
-    text: TextFn<'a>,
-    icon: IconFn<'a>,
+pub(crate) struct Painter<'a> {
+    pub(crate) canvas: Canvas,
+    pub(crate) m: i32,
+    pub(crate) dpi: u32,
+    pub(crate) text: TextFn<'a>,
+    pub(crate) icon: IconFn<'a>,
 }
 
 impl Painter<'_> {
-    fn p(&self, v: f32) -> i32 {
+    pub(crate) fn p(&self, v: f32) -> i32 {
         px(v, self.dpi)
     }
 
-    fn pf(&self, v: f32) -> f32 {
+    pub(crate) fn pf(&self, v: f32) -> f32 {
         v * self.dpi as f32 / 96.0
     }
 
     /// A body rectangle in canvas coordinates.
-    fn r(&self, r: PxRect) -> RectF {
+    pub(crate) fn r(&self, r: PxRect) -> RectF {
         RectF::new(
             (r.left + self.m) as f32,
             (r.top + self.m) as f32,
@@ -170,12 +170,12 @@ impl Painter<'_> {
         )
     }
 
-    fn style_px(&self, style: TypeStyle) -> (i32, i32) {
+    pub(crate) fn style_px(&self, style: TypeStyle) -> (i32, i32) {
         (self.p(style.size), self.p(style.line))
     }
 
     /// The text cut with an ellipsis to `max` pixels.
-    fn fit(&self, text: &str, size: i32, weight: u16, max: i32) -> Mask {
+    pub(crate) fn fit(&self, text: &str, size: i32, weight: u16, max: i32) -> Mask {
         let full = (self.text)(text, size, weight);
         if full.width as i32 <= max || text.is_empty() {
             return full;
@@ -201,7 +201,7 @@ impl Painter<'_> {
     /// Draws one line of text in a style. `x` is the left edge (or the right
     /// edge with `right`), `line_top` the top of the line box.
     #[allow(clippy::too_many_arguments)]
-    fn line(
+    pub(crate) fn line(
         &mut self,
         text: &str,
         style: TypeStyle,
@@ -226,7 +226,7 @@ impl Painter<'_> {
     }
 
     /// Draws an icon of `size` points with its top left corner at (x, y).
-    fn icon(&mut self, name: &str, size_pt: f32, x: i32, y: i32, color: Color) {
+    pub(crate) fn icon(&mut self, name: &str, size_pt: f32, x: i32, y: i32, color: Color) {
         let s = self.p(size_pt).max(1) as u32;
         if let Some(mask) = (self.icon)(name, s) {
             self.canvas.draw_mask(&mask, x + self.m, y + self.m, color);
@@ -234,7 +234,7 @@ impl Painter<'_> {
     }
 
     /// A busy ring of `size.progress-sm` with its top left corner at (x, y).
-    fn ring(&mut self, x: i32, y: i32, spin: f32, track: Color, color: Color) {
+    pub(crate) fn ring(&mut self, x: i32, y: i32, spin: f32, track: Color, color: Color) {
         let d = self.pf(size::PROGRESS_SM);
         let w = self.pf(space::XXS);
         let (cx, cy) = ((x + self.m) as f32 + d * 0.5, (y + self.m) as f32 + d * 0.5);
@@ -245,8 +245,26 @@ impl Painter<'_> {
             .arc(cx, cy, r, w, spin - tau * 0.375, tau * 0.5, color);
     }
 
+    /// The app mark (teal rounded square with two panes) filling `rect`.
+    pub(crate) fn mark(&mut self, rect: PxRect, p: &Palette) {
+        let mark = self.r(rect);
+        self.canvas
+            .fill_rrect(mark, self.pf(radius::MD), p.brand_default);
+        let side = mark.width();
+        let (bw, bh, bgap) = (side * 0.26, side * 0.58, side * 0.08);
+        let bx = mark.left + (side - (2.0 * bw + bgap)) * 0.5;
+        let by = mark.top + (side - bh) * 0.5;
+        self.canvas
+            .fill_rrect(RectF::new(bx, by, bx + bw, by + bh), bw * 0.22, p.brand_on);
+        self.canvas.fill_rrect(
+            RectF::new(bx + bw + bgap, by, bx + 2.0 * bw + bgap, by + bh),
+            bw * 0.22,
+            p.brand_on.faded(0.55),
+        );
+    }
+
     /// The two-ring keyboard focus outline around a rectangle.
-    fn focus_ring(&mut self, rect: PxRect, radius_pt: f32, p: &Palette) {
+    pub(crate) fn focus_ring(&mut self, rect: PxRect, radius_pt: f32, p: &Palette) {
         let r = self.r(rect);
         let inner = self.pf(size::FOCUS_RING_INNER).max(1.0).round();
         let outer = self.pf(size::FOCUS_RING).max(1.0).round();
@@ -258,7 +276,7 @@ impl Painter<'_> {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Align {
+pub(crate) enum Align {
     Left,
     Right,
     Center,
@@ -305,19 +323,7 @@ pub fn render(
     d.canvas.fill_rrect(body, r_xl, p.surface_card);
 
     // Header: the mark, the name.
-    let mark = d.r(layout.mark);
-    d.canvas.fill_rrect(mark, d.pf(radius::MD), p.brand_default);
-    let side = mark.width();
-    let (bw, bh, bgap) = (side * 0.26, side * 0.58, side * 0.08);
-    let bx = mark.left + (side - (2.0 * bw + bgap)) * 0.5;
-    let by = mark.top + (side - bh) * 0.5;
-    d.canvas
-        .fill_rrect(RectF::new(bx, by, bx + bw, by + bh), bw * 0.22, p.brand_on);
-    d.canvas.fill_rrect(
-        RectF::new(bx + bw + bgap, by, bx + 2.0 * bw + bgap, by + bh),
-        bw * 0.22,
-        p.brand_on.faded(0.55),
-    );
+    d.mark(layout.mark, &p);
     let (_, body_line) = d.style_px(typography::BODY_STRONG);
     let title_top = layout.title.top + (layout.title.height() - body_line) / 2;
     d.line(

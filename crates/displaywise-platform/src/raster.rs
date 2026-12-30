@@ -321,11 +321,69 @@ impl Canvas {
             }
         }
     }
+
+    /// Composites another premultiplied canvas over this one with its top
+    /// left corner at (x, y), scaled by `opacity` (0 to 1).
+    pub fn draw_canvas(&mut self, src: &Canvas, x: i32, y: i32, opacity: f32) {
+        let o = opacity.clamp(0.0, 1.0);
+        if o <= 0.0 {
+            return;
+        }
+        for sy in 0..src.height {
+            let cy = y + sy as i32;
+            if cy < 0 || cy as usize >= self.height {
+                continue;
+            }
+            for sx in 0..src.width {
+                let cx = x + sx as i32;
+                if cx < 0 || cx as usize >= self.width {
+                    continue;
+                }
+                let s = src.pixels[sy * src.width + sx];
+                if s == 0 {
+                    continue;
+                }
+                let ch = |shift: u32| ((s >> shift) & 255) as f32 * o;
+                let (sa, sr, sg, sb) = (ch(24), ch(16), ch(8), ch(0));
+                let i = cy as usize * self.width + cx as usize;
+                let d = self.pixels[i];
+                let inv = 1.0 - sa / 255.0;
+                let mix = |v: f32, shift: u32| -> u32 {
+                    (v + ((d >> shift) & 255) as f32 * inv).round().min(255.0) as u32
+                };
+                self.pixels[i] =
+                    (mix(sa, 24) << 24) | (mix(sr, 16) << 16) | (mix(sg, 8) << 8) | mix(sb, 0);
+            }
+        }
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_canvas_composites_over_another_with_its_opacity() {
+        let mut src = Canvas::new(2, 1);
+        src.fill_rrect(RectF::new(0.0, 0.0, 2.0, 1.0), 0.0, Color::rgb(200, 0, 0));
+        let mut dst = Canvas::new(4, 1);
+        dst.draw_canvas(&src, 1, 0, 1.0);
+        assert_eq!(dst.get(0, 0), Some((0, 0, 0, 0)));
+        assert_eq!(dst.get(1, 0), Some((200, 0, 0, 255)));
+        let mut half = Canvas::new(1, 1);
+        half.draw_canvas(&src, 0, 0, 0.5);
+        let (r, _, _, a) = half.get(0, 0).unwrap();
+        assert!(
+            (126..=129).contains(&a) && (198..=201).contains(&r),
+            "{a} {r}"
+        );
+        half.draw_canvas(&src, -5, 0, 1.0);
+        assert_eq!(
+            half.get(0, 0).unwrap().3,
+            a,
+            "outside the canvas draws nothing"
+        );
+    }
 
     #[test]
     fn filled_rrect_is_opaque_inside_clear_outside_and_soft_on_the_edge() {

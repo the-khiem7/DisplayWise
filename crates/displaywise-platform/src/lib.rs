@@ -32,6 +32,8 @@ pub mod shake;
 pub mod shell_open;
 pub mod switcher_panel;
 pub mod theme;
+pub mod toast;
+pub mod toast_draw;
 #[rustfmt::skip]
 pub mod tokens;
 
