@@ -3,7 +3,10 @@
 
 use crate::groups::runner::RunState;
 use displaywise_platform::geometry::PxRect;
-use displaywise_platform::panel_layout::{ItemState, ItemView, PanelItem, PanelView, Row};
+use displaywise_platform::panel_layout::{
+    GroupRow, ItemState, PanelItem, PanelView, SettingsPage, StatusKind, TileView,
+};
+use displaywise_platform::switcher_panel::display_number;
 use displaywise_platform::{DisplayInfo, Platform, PlatformError, ProjectionMode};
 use std::path::PathBuf;
 
@@ -33,13 +36,14 @@ impl MicState {
         }
     }
 
-    fn label(&self) -> &'static str {
+    /// The microphone tile: state, icon and caption.
+    fn tile(&self) -> (ItemState, &'static str, &'static str) {
         match self {
-            MicState::Unknown => "Mic: ?",
-            MicState::Live => "Mic: on",
-            MicState::Muted => "Mic: muted",
-            MicState::NoDevice => "Mic: none",
-            MicState::Failed(_) => "Mic: error",
+            MicState::Unknown => (ItemState::Normal, "mic", ""),
+            MicState::Live => (ItemState::Active, "mic-filled", "On"),
+            MicState::Muted => (ItemState::Normal, "mic-off", "Muted"),
+            MicState::NoDevice => (ItemState::Unavailable, "mic-off", "No microphone"),
+            MicState::Failed(_) => (ItemState::Normal, "mic", "Error"),
         }
     }
 }
@@ -75,13 +79,15 @@ impl RecorderState {
 pub struct Message {
     pub text: String,
     pub error: bool,
+    /// Something is still running (a group launch).
+    pub busy: bool,
 }
 
 impl Message {
     fn info(text: impl Into<String>) -> Message {
         Message {
             text: text.into(),
-            error: false,
+            ..Message::default()
         }
     }
 
@@ -89,6 +95,15 @@ impl Message {
         Message {
             text: text.into(),
             error: true,
+            busy: false,
+        }
+    }
+
+    fn busy(text: impl Into<String>) -> Message {
+        Message {
+            text: text.into(),
+            error: false,
+            busy: true,
         }
     }
 }
@@ -106,13 +121,20 @@ pub enum CursorView {
 }
 
 impl CursorView {
-    fn label(&self) -> &'static str {
+    /// The cursor lock tile: state, icon and caption.
+    fn tile(&self) -> (ItemState, &'static str, String) {
         match self {
-            CursorView::Disabled => "Cursor lock: disabled",
-            CursorView::Off => "Cursor lock: off",
-            CursorView::On(_) => "Cursor lock: on",
+            CursorView::Disabled => (ItemState::Unavailable, "cursor-lock", "Turned off".into()),
+            CursorView::Off => (ItemState::Normal, "cursor-lock", "Off".into()),
+            CursorView::On(name) => (ItemState::Active, "cursor-lock-filled", display_label(name)),
         }
     }
+}
+
+/// A display as people name it: `Display 2` for the device `\\.\DISPLAY2`,
+/// else the name as it is.
+fn display_label(device: &str) -> String {
+    display_number(device).map_or_else(|| device.to_owned(), |n| format!("Display {n}"))
 }
 
 /// What the controller has to do after a press that needs the window.
@@ -127,6 +149,8 @@ pub enum Effect {
     LaunchGroup(u64),
     /// Lock the display under the cursor, or release the lock.
     ToggleCursorLock,
+    /// Close the panel and open the settings window at a page.
+    OpenSettings(SettingsPage),
 }
 
 /// The state behind the panel.
@@ -136,6 +160,12 @@ pub struct Model {
     pub recorder: RecorderState,
     pub message: Message,
     pub cursor: CursorView,
+    /// The display mode in use, from the read-only query; `None` when the
+    /// query failed.
+    pub mode: Option<ProjectionMode>,
+    /// The group the panel started that is still starting, with its
+    /// progress caption.
+    pub launching: Option<(u64, String)>,
 }
 
 impl Default for Model {
@@ -151,13 +181,22 @@ impl Model {
             recorder: RecorderState::Idle,
             message: Message::default(),
             cursor: CursorView::default(),
+            mode: None,
+            launching: None,
         }
+    }
+
+    /// Reads the display mode in use (a query only).
+    pub fn refresh_mode(&mut self, platform: &dyn Platform) {
+        self.mode = platform.projection_mode().ok();
     }
 
     /// Takes the state of the cursor lock and says what changed.
     pub fn set_cursor(&mut self, shown: CursorView) {
         self.message = match (&self.cursor, &shown) {
-            (_, CursorView::On(name)) => Message::info(format!("Cursor locked to {name}")),
+            (_, CursorView::On(name)) => {
+                Message::info(format!("Cursor locked to {}", display_label(name)))
+            }
             (CursorView::On(_), CursorView::Off) => Message::info("Cursor released"),
             (_, CursorView::Disabled) => Message::info("Cursor lock is turned off"),
             _ => self.message.clone(),
@@ -174,7 +213,9 @@ impl Model {
     pub fn on_panel_opened(&mut self, platform: &dyn Platform) {
         self.recorder = self.recorder.on_panel_opened();
         self.message = Message::default();
+        self.launching = None;
         self.refresh_mic(platform);
+        self.refresh_mode(platform);
     }
 
     /// Handles a press. Simple actions run here; the others are returned
@@ -211,6 +252,7 @@ impl Model {
             PanelItem::Screenshot => Effect::Screenshot,
             PanelItem::CursorLock => Effect::ToggleCursorLock,
             PanelItem::Group(id) => Effect::LaunchGroup(id),
+            PanelItem::Settings(page) => Effect::OpenSettings(page),
         }
     }
 
@@ -262,94 +304,120 @@ impl Model {
     /// Reports why a group could not be started.
     pub fn group_failed(&mut self, why: &str) {
         self.message = Message::error(why.to_owned());
+        self.launching = None;
     }
 
     /// Shows the progress of the group the panel started.
     pub fn group_progress(&mut self, run: &RunState) {
         self.message = group_message(run);
+        self.launching = if run.done {
+            None
+        } else {
+            let total = run.results.len();
+            let finished = run.results.iter().flatten().count();
+            Some((run.group_id, format!("{finished} of {total}")))
+        };
     }
 
     /// The content of the panel.
     pub fn view(&self, groups: &[(u64, String)], group_running: bool) -> PanelView {
-        let button = |item, label: &str, state| ItemView {
-            item,
-            label: label.to_owned(),
-            state,
+        let tile = |item,
+                    label: &str,
+                    (state, icon, caption): (ItemState, &'static str, String),
+                    toggle| {
+            TileView {
+                item,
+                label: label.to_owned(),
+                caption,
+                icon,
+                state,
+                toggle,
+            }
         };
-        let mic_state = match self.mic {
-            MicState::Muted => ItemState::Active,
-            _ => ItemState::Normal,
+        let (mic_state, mic_icon, mic_caption) = self.mic.tile();
+        let record_caption = match self.recorder {
+            RecorderState::Idle => "",
+            RecorderState::Opened => "Opened",
         };
-        let record_label = match self.recorder {
-            RecorderState::Idle => "Record screen",
-            RecorderState::Opened => "Recorder open",
-        };
-        let record_state = match self.recorder {
-            RecorderState::Idle => ItemState::Normal,
-            RecorderState::Opened => ItemState::Active,
-        };
-        let mut rows = vec![
-            Row::Buttons(vec![
-                button(PanelItem::ShowDesktop, "Show desktop", ItemState::Normal),
-                button(PanelItem::Mic, self.mic.label(), mic_state),
-            ]),
-            Row::Buttons(vec![
-                button(PanelItem::Screenshot, "Screenshot", ItemState::Normal),
-                button(PanelItem::Record, record_label, record_state),
-            ]),
-            Row::Buttons(vec![button(
+        let tiles = vec![
+            tile(
+                PanelItem::ShowDesktop,
+                "Desktop",
+                (ItemState::Normal, "show-desktop", String::new()),
+                false,
+            ),
+            tile(
+                PanelItem::Screenshot,
+                "Screenshot",
+                (ItemState::Normal, "screenshot", String::new()),
+                false,
+            ),
+            tile(
+                PanelItem::Record,
+                "Record",
+                (ItemState::Normal, "record", record_caption.to_owned()),
+                false,
+            ),
+            tile(
+                PanelItem::Mic,
+                "Microphone",
+                (mic_state, mic_icon, mic_caption.to_owned()),
+                true,
+            ),
+            tile(
                 PanelItem::CursorLock,
-                self.cursor.label(),
-                match self.cursor {
-                    CursorView::Disabled => ItemState::Disabled,
-                    CursorView::Off => ItemState::Normal,
-                    CursorView::On(_) => ItemState::Active,
-                },
-            )]),
-            Row::Heading("Display mode".to_owned()),
-            Row::Buttons(
-                ProjectionMode::ALL
-                    .iter()
-                    .map(|m| button(PanelItem::Projection(*m), m.label(), ItemState::Normal))
-                    .collect(),
+                "Cursor lock",
+                self.cursor.tile(),
+                true,
             ),
         ];
-        rows.push(Row::Heading(groups_heading(groups.len())));
-        let group_state = if group_running {
-            ItemState::Disabled
-        } else {
-            ItemState::Normal
-        };
-        for (id, name) in groups.iter().take(MAX_GROUPS) {
-            rows.push(Row::Buttons(vec![button(
-                PanelItem::Group(*id),
-                name,
-                group_state,
-            )]));
-        }
+        let rows = groups
+            .iter()
+            .take(MAX_GROUPS)
+            .map(|(id, name)| {
+                let (state, caption) = match &self.launching {
+                    Some((busy, caption)) if busy == id => (ItemState::Busy, caption.clone()),
+                    _ if group_running => (ItemState::Disabled, String::new()),
+                    _ => (ItemState::Normal, String::new()),
+                };
+                GroupRow {
+                    id: *id,
+                    name: name.clone(),
+                    caption,
+                    state,
+                }
+            })
+            .collect();
         PanelView {
-            rows,
+            tiles,
+            mode: self.mode,
+            groups_label: groups_heading(groups.len()),
+            groups: rows,
             status: self.message.text.clone(),
-            status_is_error: self.message.error,
+            status_kind: if self.message.error {
+                StatusKind::Error
+            } else if self.message.busy {
+                StatusKind::Busy
+            } else {
+                StatusKind::Info
+            },
         }
     }
 }
 
 fn groups_heading(count: usize) -> String {
     match count {
-        0 => "App groups: none saved yet".to_owned(),
-        n if n > MAX_GROUPS => format!("App groups ({MAX_GROUPS} of {n}, the rest in settings)"),
+        n if n > MAX_GROUPS => format!("App groups ({MAX_GROUPS} of {n})"),
         _ => "App groups".to_owned(),
     }
 }
-
 /// One line about a group launch: how many windows were placed and what went
 /// wrong with the others.
 pub fn group_message(run: &RunState) -> Message {
     let total = run.results.len();
     let finished = run.results.iter().flatten().count();
     if !run.done {
-        return Message::info(format!(
+        return Message::busy(format!(
             "Starting {}: {finished} of {total} ready",
             run.group_name
         ));
@@ -465,7 +533,11 @@ mod tests {
         assert_eq!(m.mic, MicState::NoDevice);
         m.press(PanelItem::Mic, &p);
         assert_eq!(m.message, Message::error("No microphone found"));
-        assert_eq!(m.view(&[], false).rows.len(), 6);
+        let mic = m.view(&[], false).tiles[3].clone();
+        assert_eq!(
+            (mic.state, mic.icon, mic.caption.as_str()),
+            (ItemState::Unavailable, "mic-off", "No microphone")
+        );
     }
 
     #[test]
@@ -478,7 +550,8 @@ mod tests {
         assert!(matches!(m.mic, MicState::Failed(_)));
         assert!(m.message.error && m.message.text.starts_with("Microphone:"));
         let view = m.view(&[], false);
-        assert!(view.status_is_error);
+        assert_eq!(view.status_kind, StatusKind::Error);
+        assert_eq!(view.tiles[3].caption, "Error");
     }
 
     #[test]
@@ -546,50 +619,71 @@ mod tests {
         let m = Model::new();
         let groups: Vec<(u64, String)> = (1..=8).map(|i| (i, format!("G{i}"))).collect();
         let view = m.view(&groups, false);
-        let group_buttons: Vec<_> = view
-            .rows
-            .iter()
-            .filter_map(|r| match r {
-                Row::Buttons(b) if matches!(b[0].item, PanelItem::Group(_)) => Some(&b[0]),
-                _ => None,
-            })
-            .collect();
-        assert_eq!(group_buttons.len(), MAX_GROUPS);
-        assert!(group_buttons.iter().all(|b| b.state == ItemState::Normal));
-        assert!(matches!(&view.rows[5], Row::Heading(h) if h.contains("6 of 8")));
+        assert_eq!(view.groups.len(), MAX_GROUPS);
+        assert!(view.groups.iter().all(|g| g.state == ItemState::Normal));
+        assert_eq!(view.groups_label, "App groups (6 of 8)");
         let busy = m.view(&groups, true);
-        assert!(busy
-            .rows
-            .iter()
-            .any(|r| matches!(r, Row::Buttons(b) if b[0].state == ItemState::Disabled)));
+        assert!(busy.groups.iter().all(|g| g.state == ItemState::Disabled));
         let none = m.view(&[], false);
-        assert!(matches!(&none.rows[5], Row::Heading(h) if h.contains("none")));
-        assert_eq!(none.rows.len(), 6);
+        assert!(none.groups.is_empty());
+        assert_eq!(none.groups_label, "App groups");
     }
 
     #[test]
-    fn the_cursor_lock_button_shows_its_state() {
+    fn the_launching_group_is_busy_with_its_progress_and_the_others_wait() {
         let mut m = Model::new();
-        let button = |m: &Model| {
-            let view = m.view(&[], false);
-            let Row::Buttons(row) = &view.rows[2] else {
-                panic!("buttons")
-            };
-            row[0].clone()
-        };
-        let b = button(&m);
+        let groups: Vec<(u64, String)> = vec![(1, "Code".into()), (2, "Writing".into())];
+        m.group_progress(&run(false, vec![Some(EntryResult::Placed), None, None]));
+        let view = m.view(&groups, true);
+        assert_eq!(view.groups[0].state, ItemState::Busy);
+        assert_eq!(view.groups[0].caption, "1 of 3");
+        assert_eq!(view.groups[1].state, ItemState::Disabled);
+        assert_eq!(view.status_kind, StatusKind::Busy);
+        m.group_progress(&run(true, vec![Some(EntryResult::Placed); 3]));
+        let view = m.view(&groups, false);
+        assert!(view.groups.iter().all(|g| g.state == ItemState::Normal));
+        assert_eq!(view.status, "Code: 3 of 3 placed");
+        assert_eq!(view.status_kind, StatusKind::Info);
+    }
+
+    #[test]
+    fn the_cursor_lock_tile_shows_its_state() {
+        let mut m = Model::new();
+        let tile = |m: &Model| m.view(&[], false).tiles[4].clone();
+        let t = tile(&m);
         assert_eq!(
-            (b.item, b.label.as_str(), b.state),
-            (PanelItem::CursorLock, "Cursor lock: off", ItemState::Normal)
+            (
+                t.item,
+                t.label.as_str(),
+                t.caption.as_str(),
+                t.state,
+                t.toggle
+            ),
+            (
+                PanelItem::CursorLock,
+                "Cursor lock",
+                "Off",
+                ItemState::Normal,
+                true
+            )
         );
-        m.cursor = CursorView::On("D1".to_owned());
-        let b = button(&m);
+        m.cursor = CursorView::On("\\\\.\\DISPLAY2".to_owned());
+        let t = tile(&m);
         assert_eq!(
-            (b.label.as_str(), b.state),
-            ("Cursor lock: on", ItemState::Active)
+            (t.caption.as_str(), t.state, t.icon),
+            ("Display 2", ItemState::Active, "cursor-lock-filled")
         );
+        m.cursor = CursorView::On("Panel".to_owned());
+        assert_eq!(tile(&m).caption, "Panel");
+        m.cursor = CursorView::Off;
+        m.set_cursor(CursorView::On("\\\\.\\DISPLAY1".to_owned()));
+        assert_eq!(m.message.text, "Cursor locked to Display 1");
         m.cursor = CursorView::Disabled;
-        assert_eq!(button(&m).state, ItemState::Disabled);
+        let t = tile(&m);
+        assert_eq!(
+            (t.state, t.caption.as_str()),
+            (ItemState::Unavailable, "Turned off")
+        );
     }
 
     #[test]
@@ -601,17 +695,67 @@ mod tests {
     }
 
     #[test]
-    fn muted_mic_button_is_highlighted() {
+    fn the_settings_controls_open_their_page() {
+        let p = FakePlatform::new();
         let mut m = Model::new();
-        m.mic = MicState::Muted;
-        let view = m.view(&[], false);
-        let Row::Buttons(first) = &view.rows[0] else {
-            panic!("buttons")
-        };
-        assert_eq!(first[1].label, "Mic: muted");
-        assert_eq!(first[1].state, ItemState::Active);
+        for page in [SettingsPage::QuickPanel, SettingsPage::AppGroups] {
+            assert_eq!(
+                m.press(PanelItem::Settings(page), &p),
+                Effect::OpenSettings(page)
+            );
+        }
+        assert!(p.calls().is_empty());
     }
 
+    #[test]
+    fn a_live_mic_is_lit_and_a_muted_one_is_not() {
+        let mut m = Model::new();
+        m.mic = MicState::Live;
+        let t = m.view(&[], false).tiles[3].clone();
+        assert_eq!(
+            (t.label.as_str(), t.caption.as_str(), t.state, t.icon),
+            ("Microphone", "On", ItemState::Active, "mic-filled")
+        );
+        m.mic = MicState::Muted;
+        let t = m.view(&[], false).tiles[3].clone();
+        assert_eq!(
+            (t.caption.as_str(), t.state, t.icon),
+            ("Muted", ItemState::Normal, "mic-off")
+        );
+    }
+
+    #[test]
+    fn the_tiles_follow_the_picked_sketch() {
+        let mut m = Model::new();
+        let view = m.view(&[], false);
+        let labels: Vec<_> = view.tiles.iter().map(|t| t.label.as_str()).collect();
+        assert_eq!(
+            labels,
+            [
+                "Desktop",
+                "Screenshot",
+                "Record",
+                "Microphone",
+                "Cursor lock"
+            ]
+        );
+        m.recorder = RecorderState::Opened;
+        assert_eq!(m.view(&[], false).tiles[2].caption, "Opened");
+    }
+
+    #[test]
+    fn the_display_mode_is_read_with_the_query_and_none_on_failure() {
+        let p = FakePlatform::new();
+        let mut m = Model::new();
+        p.set_mode(Some(ProjectionMode::Duplicate));
+        m.on_panel_opened(&p);
+        assert_eq!(m.view(&[], false).mode, Some(ProjectionMode::Duplicate));
+        p.set_mode(None);
+        m.refresh_mode(&p);
+        assert_eq!(m.view(&[], false).mode, None);
+        // the query never counts as an action
+        assert!(p.calls().is_empty());
+    }
     fn run(done: bool, results: Vec<Option<EntryResult>>) -> RunState {
         RunState {
             group_id: 1,
@@ -627,7 +771,7 @@ mod tests {
         let waiting = run(false, vec![Some(EntryResult::Placed), None, None]);
         assert_eq!(
             group_message(&waiting),
-            Message::info("Starting Code: 1 of 3 ready")
+            Message::busy("Starting Code: 1 of 3 ready")
         );
         let good = run(
             true,

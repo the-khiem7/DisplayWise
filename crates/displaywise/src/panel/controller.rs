@@ -7,16 +7,22 @@ use crate::groups::runner::{GroupRunner, RunState};
 use displaywise_platform::geometry::PxRect;
 use displaywise_platform::hotkey;
 use displaywise_platform::panel_host::{CloseReason, PanelEvent, PanelHost};
-use displaywise_platform::panel_layout::{dock_margin, dock_rect, layout};
+use displaywise_platform::panel_layout::{dock_margin, dock_rect, layout, SettingsPage};
 use displaywise_platform::Platform;
 use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 /// Time the panel needs to leave the screen before a screenshot is taken.
 const HIDE_WAIT: Duration = Duration::from_millis(250);
 const POLL: Duration = Duration::from_millis(30);
+/// How often the display mode is read again while the panel is open: the
+/// display switch applies a mode some time after it was asked to.
+const MODE_POLL: Duration = Duration::from_millis(500);
+
+/// Opens the settings window at a page.
+pub type SettingsOpener = Arc<dyn Fn(SettingsPage) + Send + Sync>;
 
 enum Command {
     Toggle,
@@ -24,6 +30,7 @@ enum Command {
     #[cfg_attr(not(test), allow(dead_code))]
     Close,
     Apply(PanelSettings, Vec<(u64, String)>),
+    SetOpener(SettingsOpener),
     Stop,
 }
 
@@ -33,7 +40,8 @@ pub struct PanelInfo {
     pub open: bool,
     /// Window handle while open.
     pub window: isize,
-    /// Rectangle the panel was placed at.
+    /// Rectangle the panel body was placed at; the window is larger by the
+    /// shadow margin (`panel_layout::surface_rect`).
     pub rect: Option<PxRect>,
     /// Work area of the dock display.
     pub work: Option<PxRect>,
@@ -44,6 +52,8 @@ pub struct PanelInfo {
     pub last_close: Option<CloseReason>,
     /// Text about the hotkey: empty when fine.
     pub hotkey_status: String,
+    /// The settings page the panel asked for last.
+    pub settings_page: Option<SettingsPage>,
 }
 
 struct Inner {
@@ -133,6 +143,11 @@ impl PanelHandle {
         let _ = self.0.commands.send(Command::Apply(settings, groups));
     }
 
+    /// Sets what opens the settings window when a panel control asks for it.
+    pub fn set_settings_opener(&self, opener: SettingsOpener) {
+        let _ = self.0.commands.send(Command::SetOpener(opener));
+    }
+
     /// The current facts about the panel.
     pub fn info(&self) -> PanelInfo {
         self.0.info.lock().map(|i| i.clone()).unwrap_or_default()
@@ -157,6 +172,8 @@ struct Controller {
     last_run: Option<RunState>,
     hotkey_applied: Option<(bool, String)>,
     cursor: Option<CursorHandle>,
+    opener: Option<SettingsOpener>,
+    mode_read: Instant,
 }
 
 fn run(
@@ -192,6 +209,8 @@ fn run(
         last_run: None,
         hotkey_applied: None,
         cursor,
+        opener: None,
+        mode_read: Instant::now(),
     };
     c.apply_hotkey();
     loop {
@@ -209,6 +228,7 @@ fn run(
         }
         c.poll_group();
         c.poll_cursor();
+        c.poll_mode();
         c.sync_window();
     }
     c.host.hide();
@@ -233,6 +253,7 @@ impl Controller {
             }
             Command::Open => self.open(),
             Command::Close => self.close(),
+            Command::SetOpener(opener) => self.opener = Some(opener),
             Command::Apply(settings, groups) => {
                 let display_changed = settings.display != self.settings.display;
                 self.settings = settings;
@@ -294,6 +315,7 @@ impl Controller {
         self.work = display.work;
         self.dpi = display.dpi;
         self.model.on_panel_opened(self.platform.as_ref());
+        self.mode_read = Instant::now();
         self.model.cursor = self.cursor_view();
         let view = self.model.view(&self.groups, self.runner.is_running());
         let l = layout(&view, self.dpi);
@@ -347,6 +369,14 @@ impl Controller {
                             cursor.toggle();
                         }
                     }
+                    Effect::OpenSettings(page) => {
+                        self.close();
+                        self.publish(|i| i.settings_page = Some(page));
+                        if let Some(open) = &self.opener {
+                            open(page);
+                        }
+                        return;
+                    }
                 }
                 self.refresh();
             }
@@ -391,6 +421,20 @@ impl Controller {
         }
         self.model.set_cursor(shown);
         self.refresh();
+    }
+
+    /// Reads the display mode again now and then while the panel is open,
+    /// so a mode applied by the display switch shows as selected.
+    fn poll_mode(&mut self) {
+        if !self.open || self.mode_read.elapsed() < MODE_POLL {
+            return;
+        }
+        self.mode_read = Instant::now();
+        let before = self.model.mode;
+        self.model.refresh_mode(self.platform.as_ref());
+        if self.model.mode != before {
+            self.refresh();
+        }
     }
 
     /// Publishes the window handle of the open panel.

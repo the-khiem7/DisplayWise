@@ -831,6 +831,8 @@ dependencies = [
 name = "displaywise-platform"
 version = "0.1.0"
 dependencies = [
+ "accesskit",
+ "accesskit_windows",
  "png",
  "resvg",
  "thiserror 2.0.21",

@@ -105,74 +105,7 @@ impl Surface {
     /// Puts the image at `rect` (screen pixels) and shows the result. The
     /// canvas must have the size of the rectangle.
     pub fn set_image(&self, rect: PxRect, canvas: &Canvas) -> Result<()> {
-        let (w, h) = (canvas.width as i32, canvas.height as i32);
-        if w <= 0 || h <= 0 {
-            return Ok(());
-        }
-        // SAFETY: a memory bitmap is created, filled from the canvas, handed to
-        // the layered window and released again; every handle is freed.
-        unsafe {
-            let screen = GetDC(None);
-            let mem = CreateCompatibleDC(Some(screen));
-            let info = BITMAPINFO {
-                bmiHeader: BITMAPINFOHEADER {
-                    biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
-                    biWidth: w,
-                    biHeight: -h,
-                    biPlanes: 1,
-                    biBitCount: 32,
-                    biCompression: BI_RGB.0,
-                    ..Default::default()
-                },
-                ..Default::default()
-            };
-            let mut bits: *mut std::ffi::c_void = std::ptr::null_mut();
-            let bmp = CreateDIBSection(Some(mem), &info, DIB_RGB_COLORS, &mut bits, None, 0);
-            let result = match bmp {
-                Ok(bmp) if !bits.is_null() => {
-                    std::ptr::copy_nonoverlapping(
-                        canvas.pixels.as_ptr(),
-                        bits as *mut u32,
-                        canvas.pixels.len(),
-                    );
-                    let old = SelectObject(mem, bmp.into());
-                    let dst = POINT {
-                        x: rect.left,
-                        y: rect.top,
-                    };
-                    let size = SIZE { cx: w, cy: h };
-                    let src = POINT { x: 0, y: 0 };
-                    let blend = BLENDFUNCTION {
-                        BlendOp: AC_SRC_OVER as u8,
-                        BlendFlags: 0,
-                        SourceConstantAlpha: 255,
-                        AlphaFormat: AC_SRC_ALPHA as u8,
-                    };
-                    let r = UpdateLayeredWindow(
-                        self.hwnd,
-                        Some(screen),
-                        Some(&dst),
-                        Some(&size),
-                        Some(mem),
-                        Some(&src),
-                        COLORREF(0),
-                        Some(&blend),
-                        ULW_ALPHA,
-                    );
-                    SelectObject(mem, old);
-                    let _ = DeleteObject(bmp.into());
-                    r.map_err(|e| os_err("UpdateLayeredWindow", e))
-                }
-                Ok(bmp) => {
-                    let _ = DeleteObject(bmp.into());
-                    Err(PlatformError::Os("no pixel memory for the surface".into()))
-                }
-                Err(e) => Err(os_err("CreateDIBSection", e)),
-            };
-            let _ = DeleteDC(mem);
-            ReleaseDC(None, screen);
-            result
-        }
+        update_layered(self.hwnd, rect, canvas, 255)
     }
 
     /// Shows the surface without taking focus and keeps it top-most.
@@ -240,6 +173,236 @@ pub fn apps_use_light_theme() -> bool {
         )
     };
     status.is_err() || value != 0
+}
+
+/// Shows a premultiplied canvas on a layered window at `rect` (screen
+/// pixels) with an overall opacity (`alpha`, 255 is opaque). The canvas must
+/// have the size of the rectangle.
+pub fn update_layered(hwnd: HWND, rect: PxRect, canvas: &Canvas, alpha: u8) -> Result<()> {
+    let (w, h) = (canvas.width as i32, canvas.height as i32);
+    if w <= 0 || h <= 0 {
+        return Ok(());
+    }
+    // SAFETY: a memory bitmap is created, filled from the canvas, handed to
+    // the layered window and released again; every handle is freed.
+    unsafe {
+        let screen = GetDC(None);
+        let mem = CreateCompatibleDC(Some(screen));
+        let info = BITMAPINFO {
+            bmiHeader: BITMAPINFOHEADER {
+                biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
+                biWidth: w,
+                biHeight: -h,
+                biPlanes: 1,
+                biBitCount: 32,
+                biCompression: BI_RGB.0,
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let mut bits: *mut std::ffi::c_void = std::ptr::null_mut();
+        let bmp = CreateDIBSection(Some(mem), &info, DIB_RGB_COLORS, &mut bits, None, 0);
+        let result = match bmp {
+            Ok(bmp) if !bits.is_null() => {
+                std::ptr::copy_nonoverlapping(
+                    canvas.pixels.as_ptr(),
+                    bits as *mut u32,
+                    canvas.pixels.len(),
+                );
+                let old = SelectObject(mem, bmp.into());
+                let dst = POINT {
+                    x: rect.left,
+                    y: rect.top,
+                };
+                let size = SIZE { cx: w, cy: h };
+                let src = POINT { x: 0, y: 0 };
+                let blend = BLENDFUNCTION {
+                    BlendOp: AC_SRC_OVER as u8,
+                    BlendFlags: 0,
+                    SourceConstantAlpha: alpha,
+                    AlphaFormat: AC_SRC_ALPHA as u8,
+                };
+                let r = UpdateLayeredWindow(
+                    hwnd,
+                    Some(screen),
+                    Some(&dst),
+                    Some(&size),
+                    Some(mem),
+                    Some(&src),
+                    COLORREF(0),
+                    Some(&blend),
+                    ULW_ALPHA,
+                );
+                SelectObject(mem, old);
+                let _ = DeleteObject(bmp.into());
+                r.map_err(|e| os_err("UpdateLayeredWindow", e))
+            }
+            Ok(bmp) => {
+                let _ = DeleteObject(bmp.into());
+                Err(PlatformError::Os("no pixel memory for the surface".into()))
+            }
+            Err(e) => Err(os_err("CreateDIBSection", e)),
+        };
+        let _ = DeleteDC(mem);
+        ReleaseDC(None, screen);
+        result
+    }
+}
+
+/// True when GDI gives the face `name` itself, not a substitute.
+fn face_exists(name: &str) -> bool {
+    let wide: Vec<u16> = name.encode_utf16().chain(Some(0)).collect();
+    // SAFETY: a private memory DC; the font is selected, its face read back
+    // and everything released.
+    unsafe {
+        let mem = CreateCompatibleDC(None);
+        let font = CreateFontW(
+            -14,
+            0,
+            0,
+            0,
+            400,
+            0,
+            0,
+            0,
+            DEFAULT_CHARSET,
+            OUT_DEFAULT_PRECIS,
+            CLIP_DEFAULT_PRECIS,
+            ANTIALIASED_QUALITY,
+            (VARIABLE_PITCH.0 | FF_DONTCARE.0) as u32,
+            windows::core::PCWSTR(wide.as_ptr()),
+        );
+        let old = SelectObject(mem, font.into());
+        let mut buf = [0u16; 64];
+        let n = windows::Win32::Graphics::Gdi::GetTextFaceW(mem, Some(&mut buf));
+        SelectObject(mem, old);
+        let _ = DeleteObject(font.into());
+        let _ = DeleteDC(mem);
+        let n = (n.max(1) as usize - 1).min(63);
+        String::from_utf16_lossy(&buf[..n]).eq_ignore_ascii_case(name)
+    }
+}
+
+/// The face and the GDI weight for a text weight. GDI lists the named
+/// instances of `Segoe UI Variable` as faces of their own (`Segoe UI
+/// Variable Text Semibold`), and the static `Segoe UI` has its semibold as a
+/// face of its own too; asking a face for a weight it does not have makes
+/// GDI embolden the regular one, which looks bold. Read once per weight.
+fn text_face(weight: u16) -> (&'static [u16], i32) {
+    use std::sync::OnceLock;
+    static FACES: [OnceLock<(Vec<u16>, i32)>; 3] =
+        [OnceLock::new(), OnceLock::new(), OnceLock::new()];
+    let bucket = match weight {
+        0..=499 => 0,
+        500..=649 => 1,
+        _ => 2,
+    };
+    let (face, w) = FACES[bucket].get_or_init(|| {
+        let candidates: &[(&str, i32)] = match bucket {
+            0 => &[("Segoe UI Variable Text", 400), ("Segoe UI", 400)],
+            1 => &[
+                ("Segoe UI Variable Text Semibold", 600),
+                ("Segoe UI Semibold", 600),
+                ("Segoe UI", 600),
+            ],
+            _ => &[("Segoe UI Variable Text", 700), ("Segoe UI", 700)],
+        };
+        let (name, w) = candidates
+            .iter()
+            .find(|(n, _)| face_exists(n))
+            .copied()
+            .unwrap_or(candidates[candidates.len() - 1]);
+        (name.encode_utf16().chain(Some(0)).collect(), w)
+    });
+    (face.as_slice(), *w)
+}
+
+/// The face names the panel text uses for regular, semibold and bold, for
+/// the evidence notes.
+pub fn text_faces() -> [String; 3] {
+    [400u16, 600, 700].map(|w| {
+        let (face, _) = text_face(w);
+        String::from_utf16_lossy(&face[..face.len() - 1])
+    })
+}
+/// Coverage mask of one line of text in the panel font: `px` is the em size
+/// in pixels, `weight` 100 to 900. The mask is as wide as the advance and as
+/// tall as the font cell (ascent plus descent); it is not cropped to the ink,
+/// so lines of one style share their baseline. Grey-scale anti-aliasing.
+pub fn text_line(text: &str, px: i32, weight: u16) -> Mask {
+    let empty = Mask {
+        width: 0,
+        height: 0,
+        data: Vec::new(),
+    };
+    let wide: Vec<u16> = text.encode_utf16().collect();
+    if wide.is_empty() || px <= 0 {
+        return empty;
+    }
+    // SAFETY: a private memory device context and a DIB section, all released.
+    unsafe {
+        let (face, gdi_weight) = text_face(weight);
+        let mem = CreateCompatibleDC(None);
+        let font = CreateFontW(
+            -px,
+            0,
+            0,
+            0,
+            gdi_weight,
+            0,
+            0,
+            0,
+            DEFAULT_CHARSET,
+            OUT_DEFAULT_PRECIS,
+            CLIP_DEFAULT_PRECIS,
+            ANTIALIASED_QUALITY,
+            (VARIABLE_PITCH.0 | FF_DONTCARE.0) as u32,
+            windows::core::PCWSTR(face.as_ptr()),
+        );
+        let old_font = SelectObject(mem, font.into());
+        let mut extent = SIZE::default();
+        let _ = GetTextExtentPoint32W(mem, &wide, &mut extent);
+        let (w, h) = (extent.cx.max(1), extent.cy.max(1));
+        let info = BITMAPINFO {
+            bmiHeader: BITMAPINFOHEADER {
+                biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
+                biWidth: w,
+                biHeight: -h,
+                biPlanes: 1,
+                biBitCount: 32,
+                biCompression: BI_RGB.0,
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let mut bits: *mut std::ffi::c_void = std::ptr::null_mut();
+        let mask = match CreateDIBSection(Some(mem), &info, DIB_RGB_COLORS, &mut bits, None, 0) {
+            Ok(bmp) if !bits.is_null() => {
+                let old = SelectObject(mem, bmp.into());
+                SetBkMode(mem, TRANSPARENT);
+                SetTextColor(mem, COLORREF(0x00ff_ffff));
+                let _ = TextOutW(mem, 0, 0, &wide);
+                let pixels = std::slice::from_raw_parts(bits as *const u32, (w * h) as usize);
+                let data = pixels.iter().map(|p| (p & 0xff) as u8).collect();
+                SelectObject(mem, old);
+                let _ = DeleteObject(bmp.into());
+                Mask {
+                    width: w as usize,
+                    height: h as usize,
+                    data,
+                }
+            }
+            Ok(bmp) => {
+                let _ = DeleteObject(bmp.into());
+                empty.clone()
+            }
+            Err(_) => empty.clone(),
+        };
+        SelectObject(mem, old_font);
+        let _ = DeleteObject(font.into());
+        let _ = DeleteDC(mem);
+        mask
+    }
 }
 
 /// Coverage mask of a text line in the system font, bold, `px` pixels tall.
@@ -395,6 +558,21 @@ mod tests {
         let wide = text_mask("88", 40);
         assert!(wide.width > m.width);
         assert_eq!(text_mask("", 40).width, 0);
+    }
+
+    #[test]
+    fn text_line_keeps_the_font_cell_and_the_advance() {
+        let a = text_line("Ag", 14, 600);
+        let b = text_line("ii", 14, 600);
+        assert_eq!(a.height, b.height, "one style, one line cell");
+        assert!(a.height >= 16 && a.height <= 22, "{}", a.height);
+        assert!(a.width > b.width);
+        assert!(a.data.iter().any(|c| *c > 200));
+        let bold = text_line("Display mode", 12, 700);
+        let thin = text_line("Display mode", 12, 400);
+        let ink = |m: &Mask| m.data.iter().map(|c| *c as u32).sum::<u32>();
+        assert!(ink(&bold) > ink(&thin));
+        assert_eq!(text_line("", 14, 400).width, 0);
     }
 
     #[test]

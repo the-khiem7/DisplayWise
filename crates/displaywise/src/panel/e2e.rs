@@ -26,7 +26,7 @@ use crate::groups::runner::GroupRunner;
 use crate::groups::{add_group, DisplayKey, Entry, Group, RelRect, ShowState};
 use displaywise_platform::geometry::PxRect;
 use displaywise_platform::panel_host::CloseReason;
-use displaywise_platform::panel_layout::{layout, PanelItem};
+use displaywise_platform::panel_layout::{layout, surface_margin, surface_rect, PanelItem};
 use displaywise_platform::{DisplayInfo, Platform, ProjectionMode, WindowInfo};
 use std::ffi::c_void;
 use std::path::PathBuf;
@@ -484,22 +484,23 @@ impl Rig {
         self.panel.info().last_close
     }
 
-    /// Screen position of the middle of a button of the open panel.
+    /// Screen position of the middle of a control of the open panel. The
+    /// window is the body plus the shadow margin, so the body starts at the
+    /// margin inside the client area.
     fn button_center(&self, item: PanelItem, panel: HWND) -> (i32, i32) {
         let info = self.panel.info();
         let view = Model::new().view(&self.groups, false);
         let l = layout(&view, info.dpi);
         let cell = l
-            .cells
-            .iter()
-            .find(|c| c.view.item == item)
-            .unwrap_or_else(|| panic!("no button {item:?}"));
+            .cell(item)
+            .unwrap_or_else(|| panic!("no control {item:?}"));
         let mut origin = POINT::default();
         // SAFETY: valid out pointer; the panel window is open.
         let _ = unsafe { ClientToScreen(panel, &mut origin) };
+        let m = surface_margin(info.dpi);
         (
-            origin.x + (cell.rect.left + cell.rect.right) / 2,
-            origin.y + (cell.rect.top + cell.rect.bottom) / 2,
+            origin.x + m + (cell.rect.left + cell.rect.right) / 2,
+            origin.y + m + (cell.rect.top + cell.rect.bottom) / 2,
         )
     }
 
@@ -581,7 +582,8 @@ fn e2e_panel_dock_focus_and_close() {
     let panel = rig.wait_open();
     let info = rig.panel.info();
     let rect = outer_rect(panel);
-    let expected = info.rect.expect("expected rectangle");
+    let body = info.rect.expect("expected rectangle");
+    let expected = surface_rect(body, info.dpi);
     eprintln!(
         "panel {} expected {} work {}",
         rect_str(rect),
@@ -592,17 +594,18 @@ fn e2e_panel_dock_focus_and_close() {
         near(rect, expected, 1),
         "panel is not at its dock rectangle"
     );
-    assert!(inside(rect, work), "panel is outside the work area");
+    assert!(inside(body, work), "panel body is outside the work area");
     assert_eq!(
         info.display, rig.primary.name,
         "default dock is the primary display"
     );
     let view = Model::new().view(&rig.groups, false);
     let l = layout(&view, rig.primary.dpi);
+    let m = surface_margin(rig.primary.dpi);
     assert_eq!(
         client_size(panel),
-        (l.width, l.height),
-        "client size equals the layout"
+        (l.width + 2 * m, l.height + 2 * m),
+        "client size equals the layout and its shadow margin"
     );
     let style = ex_style(panel);
     assert!(style & WS_EX_TOPMOST.0 != 0 && style & WS_EX_TOOLWINDOW.0 != 0);
@@ -645,7 +648,8 @@ fn e2e_panel_dock_focus_and_close() {
     rig.panel.open();
     let panel = rig.wait_open();
     assert_eq!(rig.panel.info().display, rig.primary.name);
-    assert!(inside(outer_rect(panel), work));
+    let _ = panel;
+    assert!(inside(rig.panel.info().rect.expect("body"), work));
     rig.panel.close();
     rig.wait_closed();
     let mut missing = rig.settings.clone();
@@ -659,7 +663,8 @@ fn e2e_panel_dock_focus_and_close() {
         rig.primary.name,
         "missing display falls back"
     );
-    assert!(inside(outer_rect(panel), work));
+    let _ = panel;
+    assert!(inside(rig.panel.info().rect.expect("body"), work));
     eprintln!("PASS explicit and missing display (fallback to primary)");
 
     // another window of this process takes the foreground: the panel closes

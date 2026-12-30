@@ -265,6 +265,43 @@ impl Canvas {
         }
     }
 
+    /// Draws an arc of a ring: centre (cx, cy), `radius` to the middle of the
+    /// stroke, `width` thick, from `start` over `sweep` radians clockwise
+    /// (screen coordinates, 0 points right). A sweep of a full turn or more
+    /// draws the whole ring.
+    #[allow(clippy::too_many_arguments)]
+    pub fn arc(
+        &mut self,
+        cx: f32,
+        cy: f32,
+        radius: f32,
+        width: f32,
+        start: f32,
+        sweep: f32,
+        color: Color,
+    ) {
+        let tau = std::f32::consts::TAU;
+        let full = sweep >= tau;
+        let start = start.rem_euclid(tau);
+        let area = RectF::new(cx - radius, cy - radius, cx + radius, cy + radius).grow(width + 1.0);
+        self.paint(area, color, |x, y| {
+            let (dx, dy) = (x - cx, y - cy);
+            let d = (dx * dx + dy * dy).sqrt();
+            let ring = (0.5 - ((d - radius).abs() - width * 0.5)).clamp(0.0, 1.0);
+            if ring <= 0.0 || full {
+                return ring;
+            }
+            let a = (dy.atan2(dx) - start).rem_euclid(tau);
+            // distance in pixels to the nearer end of the arc, inside positive
+            let inside = if a <= sweep {
+                a.min(sweep - a)
+            } else {
+                -((a - sweep).min(tau - a))
+            };
+            ring * (0.5 + inside * radius).clamp(0.0, 1.0)
+        });
+    }
+
     /// Draws a coverage mask with its top left corner at (x, y).
     pub fn draw_mask(&mut self, mask: &Mask, x: i32, y: i32, color: Color) {
         for my in 0..mask.height {
@@ -404,6 +441,28 @@ mod tests {
         assert_eq!(Color::rgb(1, 2, 3).faded(0.5).a, 128);
         assert_eq!(Color::rgb(1, 2, 3).faded(2.0).a, 255);
     }
+    #[test]
+    fn arc_covers_its_sweep_only() {
+        let mut c = Canvas::new(40, 40);
+        // from the top (-90 degrees) a half turn clockwise: the right half
+        let half = std::f32::consts::PI;
+        c.arc(
+            20.0,
+            20.0,
+            10.0,
+            2.0,
+            -half / 2.0,
+            half,
+            Color::rgb(0, 0, 0),
+        );
+        assert_eq!(c.get(29, 19).unwrap().3, 255, "right side");
+        assert_eq!(c.get(9, 20).unwrap().3, 0, "left side");
+        assert_eq!(c.get(20, 20).unwrap().3, 0, "centre");
+        let mut full = Canvas::new(40, 40);
+        full.arc(20.0, 20.0, 10.0, 2.0, 0.0, 7.0, Color::rgb(0, 0, 0));
+        assert_eq!(full.get(10, 19).unwrap().3, 255);
+    }
+
     #[test]
     fn frame_has_a_border_a_soft_fill_and_cut_corners() {
         let mut c = Canvas::new(200, 120);
