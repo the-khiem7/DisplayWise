@@ -190,7 +190,7 @@ pub fn render_stack(
     }
     // the faint end of the shadow lets clicks through to the desktop
     for px in &mut canvas.pixels {
-        if (*px >> 24) < 6 {
+        if (*px >> 24) < 3 {
             *px = 0;
         }
     }
