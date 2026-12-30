@@ -58,6 +58,40 @@ fn sys_rgb(index: windows::Win32::Graphics::Gdi::SYS_COLOR_INDEX) -> (u8, u8, u8
     )
 }
 
+/// The colours the menu icons are tinted with: the menu text colour, and
+/// the grey text colour for a disabled item.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct MenuColours {
+    pub text: (u8, u8, u8),
+    pub disabled: (u8, u8, u8),
+}
+
+impl MenuColours {
+    /// The colours the system draws menu text in now (`COLOR_MENUTEXT` and
+    /// `COLOR_GRAYTEXT`). A read only.
+    pub fn system() -> MenuColours {
+        MenuColours {
+            text: sys_rgb(COLOR_MENUTEXT),
+            disabled: sys_rgb(COLOR_GRAYTEXT),
+        }
+    }
+
+    /// The tint of an item icon.
+    pub fn tint(&self, enabled: bool) -> (u8, u8, u8) {
+        if enabled {
+            self.text
+        } else {
+            self.disabled
+        }
+    }
+}
+
+/// The premultiplied BGRA pixels of an item icon, `px` square, tinted for
+/// the item's state.
+pub fn item_pixels(name: &str, px: u32, enabled: bool, colours: &MenuColours) -> Option<Vec<u8>> {
+    icons::menu_bitmap(name, px, colours.tint(enabled))
+}
+
 fn bitmap(bgra: &[u8], px: u32) -> Option<HBITMAP> {
     let info = BITMAPINFO {
         bmiHeader: BITMAPINFOHEADER {
@@ -87,17 +121,17 @@ fn bitmap(bgra: &[u8], px: u32) -> Option<HBITMAP> {
 
 /// Sets the icon of each item of a menu by its position. `items` holds the
 /// position, the icon name and whether the item is enabled (a disabled item
-/// gets its icon in the system grey text colour).
+/// gets its icon in the system grey text colour). The colours are read from
+/// the system here, when the menu is built.
 ///
 /// # Safety
 /// `hmenu` is a valid menu handle of this process.
 pub unsafe fn set_icons(hmenu: isize, items: &[(u32, &str, bool)], dpi: u32) -> MenuBitmaps {
+    let colours = MenuColours::system();
     let px = icon_px(dpi);
-    let text = sys_rgb(COLOR_MENUTEXT);
-    let grey = sys_rgb(COLOR_GRAYTEXT);
     let mut out = MenuBitmaps::default();
     for &(pos, name, enabled) in items {
-        let Some(bgra) = icons::menu_bitmap(name, px, if enabled { text } else { grey }) else {
+        let Some(bgra) = item_pixels(name, px, enabled, &colours) else {
             continue;
         };
         let Some(hbm) = bitmap(&bgra, px) else {
@@ -116,4 +150,56 @@ pub unsafe fn set_icons(hmenu: isize, items: &[(u32, &str, bool)], dpi: u32) -> 
         }
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The colour of the most opaque pixel, unpremultiplied, as RGB.
+    fn ink(bgra: &[u8]) -> (u8, u8, u8) {
+        let p = bgra
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .max_by_key(|p| p[3])
+            .expect("pixels");
+        assert_eq!(p[3], 255, "the icon has a solid stroke");
+        (p[2], p[1], p[0])
+    }
+
+    #[test]
+    fn icons_take_the_menu_text_colour_given_for_light_and_dark_menus() {
+        let light = MenuColours {
+            text: (0, 0, 0),
+            disabled: (0x6d, 0x6d, 0x6d),
+        };
+        let dark = MenuColours {
+            text: (0xff, 0xff, 0xff),
+            disabled: (0x9d, 0x9d, 0x9d),
+        };
+        for c in [light, dark] {
+            let on = item_pixels("settings", 32, true, &c).unwrap();
+            let off = item_pixels("settings", 32, false, &c).unwrap();
+            assert_eq!(ink(&on), c.text);
+            assert_eq!(ink(&off), c.disabled);
+            // only the tint differs: the same shape and coverage
+            let alpha = |v: &[u8]| {
+                v.as_chunks::<4>()
+                    .0
+                    .iter()
+                    .map(|p| p[3])
+                    .collect::<Vec<_>>()
+            };
+            assert_eq!(alpha(&on), alpha(&off));
+        }
+        assert!(item_pixels("nope", 16, true, &light).is_none());
+    }
+
+    #[test]
+    fn the_system_colours_are_read_and_used_as_given() {
+        let c = MenuColours::system();
+        assert_eq!(c.tint(true), c.text);
+        assert_eq!(c.tint(false), c.disabled);
+    }
 }
