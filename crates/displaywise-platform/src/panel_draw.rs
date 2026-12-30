@@ -474,6 +474,7 @@ pub fn render(
                 focus_radius = radius::SM;
                 let mode = ProjectionMode::ALL[i];
                 let selected = view.mode == Some(mode);
+                let disabled = cell.state == ItemState::Disabled;
                 let fill = if selected {
                     mix(
                         mix(p.accent_default, p.accent_hover, hover),
@@ -485,6 +486,8 @@ pub fn render(
                 };
                 let fg = if selected {
                     p.text_on_accent
+                } else if disabled {
+                    p.text_disabled
                 } else {
                     p.control_text
                 };

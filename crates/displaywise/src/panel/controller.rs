@@ -313,6 +313,7 @@ impl Controller {
             eprintln!("quick panel: no display found");
             return;
         };
+        self.model.displays = displays.len();
         let display = &displays[index];
         self.monitor = monitor_rect(display);
         // read-only: an auto-hide taskbar slides in over the reported work area

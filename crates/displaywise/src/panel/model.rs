@@ -163,6 +163,9 @@ pub struct Model {
     /// The display mode in use, from the read-only query; `None` when the
     /// query failed.
     pub mode: Option<ProjectionMode>,
+    /// How many displays are connected, read when the panel opens; 0 when
+    /// unknown.
+    pub displays: usize,
     /// The group the panel started that is still starting, with its
     /// progress caption.
     pub launching: Option<(u64, String)>,
@@ -182,6 +185,7 @@ impl Model {
             message: Message::default(),
             cursor: CursorView::default(),
             mode: None,
+            displays: 0,
             launching: None,
         }
     }
@@ -391,6 +395,7 @@ impl Model {
         PanelView {
             tiles,
             mode: self.mode,
+            single_display: self.displays == 1,
             groups_label: groups_heading(groups.len()),
             groups: rows,
             status: self.message.text.clone(),
@@ -741,6 +746,16 @@ mod tests {
         );
         m.recorder = RecorderState::Opened;
         assert_eq!(m.view(&[], false).tiles[2].caption, "Opened");
+    }
+
+    #[test]
+    fn one_display_marks_the_view_so_other_modes_show_disabled() {
+        let mut m = Model::new();
+        assert!(!m.view(&[], false).single_display, "unknown count");
+        m.displays = 1;
+        assert!(m.view(&[], false).single_display);
+        m.displays = 2;
+        assert!(!m.view(&[], false).single_display);
     }
 
     #[test]

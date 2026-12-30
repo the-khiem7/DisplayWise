@@ -911,6 +911,7 @@ mod tests {
                 t(PanelItem::CursorLock, "Cursor lock", "Display 1"),
             ],
             mode: Some(ProjectionMode::Extend),
+            single_display: false,
             groups_label: "App groups".into(),
             groups: vec![GroupRow {
                 id: 1,

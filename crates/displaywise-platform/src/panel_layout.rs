@@ -118,6 +118,9 @@ pub struct PanelView {
     /// The display mode in use, read with a query; `None` when unknown, and
     /// then no segment is selected.
     pub mode: Option<ProjectionMode>,
+    /// True with one display: only `PC only` can work, the other display
+    /// modes show disabled.
+    pub single_display: bool,
     /// Caption above the group list.
     pub groups_label: String,
     pub groups: Vec<GroupRow>,
@@ -327,7 +330,11 @@ pub fn layout(view: &PanelView, dpi: u32) -> Layout {
             },
             item: PanelItem::Projection(*mode),
             kind: CellKind::Segment(i),
-            state: ItemState::Normal,
+            state: if view.single_display && *mode != ProjectionMode::PcScreenOnly {
+                ItemState::Disabled
+            } else {
+                ItemState::Normal
+            },
         });
     }
     y = segmented.bottom + pad;
@@ -537,6 +544,7 @@ pub(crate) mod tests {
                 tile(PanelItem::CursorLock, ItemState::Disabled),
             ],
             mode: Some(ProjectionMode::Extend),
+            single_display: false,
             groups_label: "App groups".into(),
             groups: (0..groups)
                 .map(|i| GroupRow {
@@ -704,6 +712,27 @@ pub(crate) mod tests {
         let half = layout(&sample(2, ""), 144);
         assert_eq!(half.width, 540);
         assert!(half.height > one.height);
+    }
+
+    #[test]
+    fn with_one_display_only_pc_only_can_be_pressed() {
+        let mut v = sample(1, "");
+        v.single_display = true;
+        let l = layout(&v, 96);
+        for (i, mode) in ProjectionMode::ALL.iter().enumerate() {
+            let c = l.cell(PanelItem::Projection(*mode)).unwrap();
+            assert_eq!(
+                c.state.pressable(),
+                *mode == ProjectionMode::PcScreenOnly,
+                "segment {i}"
+            );
+        }
+        let l = layout(&sample(1, ""), 96);
+        assert!(ProjectionMode::ALL.iter().all(|m| l
+            .cell(PanelItem::Projection(*m))
+            .unwrap()
+            .state
+            .pressable()));
     }
 
     #[test]
