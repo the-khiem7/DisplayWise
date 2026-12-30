@@ -85,9 +85,41 @@ pub fn rasterize(name: &str, px: u32) -> Option<Mask> {
     })
 }
 
+/// A coverage mask tinted with an (r, g, b) colour as premultiplied BGRA
+/// bytes, top row first: the pixel layout of a 32-bit top-down DIB that a
+/// native menu draws with its alpha.
+pub fn tinted_bgra(mask: &Mask, (r, g, b): (u8, u8, u8)) -> Vec<u8> {
+    let pre = |c: u8, a: u8| ((c as u32 * a as u32 + 127) / 255) as u8;
+    mask.data
+        .iter()
+        .flat_map(|&a| [pre(b, a), pre(g, a), pre(r, a), a])
+        .collect()
+}
+
+/// An icon for a native menu item: `px` square, tinted, as [`tinted_bgra`].
+pub fn menu_bitmap(name: &str, px: u32, color: (u8, u8, u8)) -> Option<Vec<u8>> {
+    rasterize(name, px).map(|m| tinted_bgra(&m, color))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_tinted_mask_becomes_premultiplied_bgra_rows() {
+        let m = Mask {
+            width: 2,
+            height: 1,
+            data: vec![255, 128],
+        };
+        let px = tinted_bgra(&m, (200, 100, 50));
+        assert_eq!(px, vec![50, 100, 200, 255, 25, 50, 100, 128]);
+        assert_eq!(
+            menu_bitmap("settings", 20, (0, 0, 0)).unwrap().len(),
+            20 * 20 * 4
+        );
+        assert!(menu_bitmap("nope", 20, (0, 0, 0)).is_none());
+    }
 
     #[test]
     fn the_list_matches_the_icon_folder() {

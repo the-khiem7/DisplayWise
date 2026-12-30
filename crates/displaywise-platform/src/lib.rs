@@ -60,6 +60,8 @@ mod windows_drag;
 #[cfg(windows)]
 mod windows_impl;
 #[cfg(windows)]
+pub mod windows_menu;
+#[cfg(windows)]
 pub mod windows_theme;
 #[cfg(windows)]
 pub use windows_impl::WindowsPlatform;
