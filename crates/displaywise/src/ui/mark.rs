@@ -75,6 +75,20 @@ fn texture(ctx: &egui::Context, px: u32) -> TextureHandle {
     t
 }
 
+/// The size of the window icon image; eframe scales it to the small (title
+/// bar) and large (taskbar, Alt+Tab) icon sizes of the display.
+pub const WINDOW_ICON: u32 = 256;
+
+/// The settings and welcome window icon: the mark, for the title bar and the
+/// taskbar. Without it the window shows the framework's own icon.
+pub fn window_icon() -> egui::IconData {
+    egui::IconData {
+        rgba: mark_rgba(WINDOW_ICON),
+        width: WINDOW_ICON,
+        height: WINDOW_ICON,
+    }
+}
+
 /// Paints the mark into `rect` (square), sharp at the current scale.
 pub fn paint(ui: &egui::Ui, rect: Rect) {
     let px = (rect.width() * ui.ctx().pixels_per_point())
@@ -91,7 +105,41 @@ pub fn paint(ui: &egui::Ui, rect: Rect) {
 
 #[cfg(test)]
 mod tests {
-    use super::mark_rgba;
+    use super::{mark_rgba, window_icon, WINDOW_ICON};
+
+    /// The window icon and the icon in the executable have pixels at the
+    /// small, large, extra large and jumbo sizes.
+    #[test]
+    fn the_icons_have_pixels_at_16_32_48_and_256() {
+        for size in [16u32, 32, 48, 256] {
+            let px = mark_rgba(size);
+            assert_eq!(px.len(), (size * size * 4) as usize);
+            let opaque = px.chunks(4).filter(|p| p[3] == 255).count();
+            assert!(
+                opaque > (size * size / 2) as usize,
+                "the mark fills the icon at {size}"
+            );
+        }
+        let w = window_icon();
+        assert_eq!((w.width, w.height), (WINDOW_ICON, WINDOW_ICON));
+        assert!(w.rgba.chunks(4).any(|p| p[3] == 255));
+        // the .ico the build embeds as the executable resource
+        let ico = include_bytes!("../../../../assets/displaywise.ico");
+        assert_eq!(&ico[..4], &[0, 0, 1, 0], "an icon file");
+        let count = u16::from_le_bytes([ico[4], ico[5]]) as usize;
+        let mut sizes = Vec::new();
+        for i in 0..count {
+            let e = &ico[6 + 16 * i..6 + 16 * (i + 1)];
+            let side = if e[0] == 0 { 256 } else { e[0] as u32 };
+            let len = u32::from_le_bytes([e[8], e[9], e[10], e[11]]) as usize;
+            let at = u32::from_le_bytes([e[12], e[13], e[14], e[15]]) as usize;
+            assert!(len > 0 && at + len <= ico.len(), "entry {side} has data");
+            sizes.push(side);
+        }
+        for size in [16, 32, 48, 256] {
+            assert!(sizes.contains(&size), "the executable icon has {size}");
+        }
+    }
 
     fn pixel(px: &[u8], size: usize, x: usize, y: usize) -> [u8; 4] {
         let o = (y * size + x) * 4;

@@ -58,6 +58,7 @@ fn main() -> eframe::Result {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("DisplayWise Settings")
+            .with_icon(std::sync::Arc::new(ui::mark::window_icon()))
             .with_inner_size(app::SETTINGS_SIZE)
             .with_min_inner_size([size::WINDOW_MIN_WIDTH, size::WINDOW_MIN_HEIGHT - 32.0])
             .with_visible(false)
