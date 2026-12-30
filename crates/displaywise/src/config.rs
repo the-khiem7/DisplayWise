@@ -115,10 +115,12 @@ impl Default for SwitcherConfig {
 }
 
 impl SwitcherConfig {
-    /// The settings the switcher thread works with.
-    pub fn settings(&self) -> SwitcherSettings {
+    /// The settings the switcher thread works with; the drag panel takes its
+    /// light or dark look from `appearance`.
+    pub fn settings(&self, appearance: &Appearance) -> SwitcherSettings {
         SwitcherSettings {
             enabled: self.enabled,
+            mode: appearance.preferences().mode,
         }
     }
 }
@@ -313,7 +315,7 @@ mod tests {
     fn switcher_defaults_are_on() {
         let s = Config::default().switcher;
         assert!(s.enabled);
-        assert!(s.settings().enabled);
+        assert!(s.settings(&Appearance::default()).enabled);
     }
 
     #[test]
@@ -332,8 +334,18 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("config.toml");
         std::fs::write(&path, "[switcher]\nenabled = false\n").unwrap();
-        let s = Config::load_from(&path).unwrap().switcher.settings();
+        let c = Config::load_from(&path).unwrap();
+        let s = c.switcher.settings(&c.appearance);
         assert!(!s.enabled);
+        let dark = Appearance {
+            theme: ThemeChoice::Dark,
+            ..Appearance::default()
+        };
+        assert_eq!(
+            c.switcher.settings(&dark).mode,
+            displaywise_platform::theme::AppMode::Dark,
+            "the drag panel gets appearance.theme"
+        );
     }
 
     #[test]

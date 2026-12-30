@@ -88,7 +88,7 @@ pub enum PanelEvent {
 }
 
 enum Cmd {
-    Show(PanelView, PxRect, u32),
+    Show(PanelView, PxRect, u32, Preferences),
     Update(PanelView, PxRect),
     Conceal(bool),
     Hide,
@@ -200,9 +200,11 @@ impl PanelHost {
 
     /// Opens the panel with its body at `rect` (physical pixels) for a
     /// display of `dpi` and makes it the foreground window. The window is
-    /// larger by the shadow margin on every side.
-    pub fn show(&self, view: PanelView, rect: PxRect, dpi: u32) {
-        self.send(Cmd::Show(view, rect, dpi));
+    /// larger by the shadow margin on every side. `prefs` are the appearance
+    /// settings; the system values (app mode for `System`, accent, high
+    /// contrast, animations) are read when the panel opens.
+    pub fn show(&self, view: PanelView, rect: PxRect, dpi: u32, prefs: Preferences) {
+        self.send(Cmd::Show(view, rect, dpi, prefs));
     }
 
     /// Replaces the content and moves the body to `rect`, without focus.
@@ -386,11 +388,11 @@ fn thread_main(
 unsafe fn run_command(state: *mut State, shared: &Shared, cmd: Cmd, hinstance: isize) -> bool {
     match cmd {
         Cmd::Stop => return false,
-        Cmd::Show(view, rect, dpi) => {
+        Cmd::Show(view, rect, dpi, prefs) => {
             destroy(state, shared);
             let s = &mut *state;
             // read-only: app mode, accent, high contrast and animations
-            s.theme = Theme::resolve(Preferences::default(), &WindowsValues);
+            s.theme = Theme::resolve(prefs, &WindowsValues);
             s.layout = layout(&view, dpi);
             s.view = view;
             s.dpi = dpi;

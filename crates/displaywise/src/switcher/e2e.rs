@@ -527,7 +527,10 @@ impl Rig {
         let platform = displaywise_platform::current();
         let _ = platform.init_process();
         let displays = platform.displays().expect("display list");
-        let switcher = SwitcherHandle::spawn(SwitcherSettings { enabled: true });
+        let switcher = SwitcherHandle::spawn(SwitcherSettings {
+            enabled: true,
+            mode: Default::default(),
+        });
         thread::sleep(Duration::from_millis(400));
         Rig {
             displays,

@@ -10,14 +10,13 @@
 
 use super::SwitcherSettings;
 use displaywise_platform::geometry::PxRect;
-use displaywise_platform::overlay::{
-    apps_use_light_theme, draw_badge, draw_panel, draw_preview, pump_messages, Surface,
-};
+use displaywise_platform::overlay::{draw_badge, draw_panel, draw_preview, pump_messages, Surface};
 use displaywise_platform::panel_render::{PanelView, Theme};
 use displaywise_platform::switcher_panel::{
     badge_rect, drop_action, moved_enough, next_target, panel_geometry, preview_rect, DisplayArea,
     DropAction, Hit, PanelGeometry,
 };
+use displaywise_platform::windows_theme::WindowsValues;
 use displaywise_platform::{DragEvent, Platform, WindowId};
 
 /// What the controller is doing.
@@ -252,7 +251,8 @@ impl Controller {
         let Some(geom) = panel_geometry(&areas, cursor, frame) else {
             return Phase::Idle;
         };
-        let theme = Theme::for_mode(apps_use_light_theme());
+        // read-only: the Windows app mode when the setting follows it
+        let theme = Theme::for_setting(self.settings.mode, &WindowsValues);
         let numbers: Vec<u32> = areas.iter().map(|a| a.number).collect();
         let Ok(panel) = Surface::new("DisplayWise panel") else {
             return Phase::Idle;
@@ -552,7 +552,10 @@ mod tests {
     }
 
     fn on() -> SwitcherSettings {
-        SwitcherSettings { enabled: true }
+        SwitcherSettings {
+            enabled: true,
+            mode: Default::default(),
+        }
     }
 
     fn start(window: WindowId) -> DragEvent {
@@ -838,7 +841,10 @@ mod tests {
 
     #[test]
     fn disabled_switcher_ignores_drags_and_turning_off_cancels() {
-        let off = SwitcherSettings { enabled: false };
+        let off = SwitcherSettings {
+            enabled: false,
+            ..on()
+        };
         let (mut c, world) = setup(two_displays(), off);
         c.on_drag(start(5));
         assert!(!c.is_busy());

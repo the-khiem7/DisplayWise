@@ -255,7 +255,9 @@ impl Controller {
             Command::Close => self.close(),
             Command::SetOpener(opener) => self.opener = Some(opener),
             Command::Apply(settings, groups) => {
-                let display_changed = settings.display != self.settings.display;
+                // a new look is drawn by opening the panel again
+                let display_changed = settings.display != self.settings.display
+                    || settings.appearance != self.settings.appearance;
                 self.settings = settings;
                 self.groups = groups;
                 self.apply_hotkey();
@@ -321,7 +323,8 @@ impl Controller {
         let view = self.model.view(&self.groups, self.runner.is_running());
         let l = layout(&view, self.dpi);
         self.rect = dock_rect(self.work, (l.width, l.height), dock_margin(self.dpi));
-        self.host.show(view, self.rect, self.dpi);
+        self.host
+            .show(view, self.rect, self.dpi, self.settings.appearance);
         self.platform.set_toast_avoid(Some(self.rect));
         self.open = true;
         self.watching = None;

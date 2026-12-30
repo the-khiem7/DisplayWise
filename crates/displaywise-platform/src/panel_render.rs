@@ -73,6 +73,20 @@ impl Theme {
     pub fn for_theme(theme: &crate::theme::Theme) -> Theme {
         Theme::from_tokens(&theme.palette, theme.shadows(&elevation::LEVEL_3))
     }
+
+    /// The look for the `appearance.theme` setting: `System` follows the
+    /// Windows app mode in `system`, light and dark are fixed. The accent stays
+    /// the brand teal whatever `appearance.accent` says.
+    pub fn for_setting(
+        mode: crate::theme::AppMode,
+        system: &dyn crate::theme::SystemValues,
+    ) -> Theme {
+        let prefs = crate::theme::Preferences {
+            mode,
+            accent: crate::theme::AccentSource::Brand,
+        };
+        Theme::for_theme(&crate::theme::Theme::resolve(prefs, system))
+    }
 }
 
 /// What the panel shows besides its fixed shape.
@@ -611,5 +625,23 @@ mod token_tests {
         assert_eq!(p.surface, tokens::CONTRAST_DARK_SAMPLE.window);
         assert_eq!(p.accent, tokens::CONTRAST_DARK_SAMPLE.highlight);
         assert_eq!(p.shadow.a, 0);
+    }
+
+    #[test]
+    fn the_drag_panel_follows_the_theme_setting() {
+        use crate::theme::{AppMode, FixedValues};
+        for system_light in [true, false] {
+            let system = FixedValues {
+                light_mode: Some(system_light),
+                ..FixedValues::default()
+            };
+            assert_eq!(Theme::for_setting(AppMode::Light, &system), Theme::LIGHT);
+            assert_eq!(Theme::for_setting(AppMode::Dark, &system), Theme::DARK);
+            assert_eq!(
+                Theme::for_setting(AppMode::System, &system),
+                Theme::for_mode(system_light),
+                "System follows the Windows app mode"
+            );
+        }
     }
 }

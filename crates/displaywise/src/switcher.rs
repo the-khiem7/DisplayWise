@@ -19,6 +19,8 @@ use std::thread::JoinHandle;
 pub struct SwitcherSettings {
     /// Show the panel while a window is dragged.
     pub enabled: bool,
+    /// `appearance.theme`: the drag panel is light, dark or follows Windows.
+    pub mode: displaywise_platform::theme::AppMode,
 }
 
 enum Command {

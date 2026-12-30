@@ -31,6 +31,9 @@ pub struct PanelSettings {
     pub hotkey: String,
     /// Screenshot folder; empty means the default folder.
     pub screenshot_dir: String,
+    /// `appearance.theme` and `appearance.accent`; an open panel is drawn
+    /// again when they change.
+    pub appearance: displaywise_platform::theme::Preferences,
 }
 
 impl PanelSettings {
@@ -40,6 +43,7 @@ impl PanelSettings {
             display: config.panel.display.clone(),
             hotkey: config.hotkeys.quick_panel.clone(),
             screenshot_dir: config.panel.screenshot_dir.clone(),
+            appearance: config.appearance.preferences(),
         }
     }
 }
@@ -66,6 +70,32 @@ mod tests {
         assert!(s.enabled);
         assert_eq!((s.display.as_str(), s.hotkey.as_str()), ("D2", "F9"));
         assert_eq!(s.screenshot_dir, "X");
+    }
+
+    #[test]
+    fn the_panel_follows_the_theme_setting_and_windows_for_system() {
+        use crate::config::ThemeChoice;
+        use displaywise_platform::theme::{FixedValues, Theme};
+        for windows_light in [true, false] {
+            let system = FixedValues {
+                light_mode: Some(windows_light),
+                ..FixedValues::default()
+            };
+            for (choice, dark) in [
+                (ThemeChoice::Light, false),
+                (ThemeChoice::Dark, true),
+                (ThemeChoice::System, !windows_light),
+            ] {
+                let mut config = Config::default();
+                config.appearance.theme = choice;
+                let s = PanelSettings::from_config(&config);
+                assert_eq!(
+                    Theme::resolve(s.appearance, &system).dark,
+                    dark,
+                    "{choice:?} with Windows light {windows_light}"
+                );
+            }
+        }
     }
 
     #[test]

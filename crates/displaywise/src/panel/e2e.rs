@@ -546,6 +546,7 @@ fn settings() -> PanelSettings {
         display: String::new(),
         hotkey: "Ctrl+Alt+Shift+F11".to_owned(),
         screenshot_dir: String::new(),
+        appearance: Default::default(),
     }
 }
 

@@ -320,7 +320,8 @@ impl DisplayWiseApp {
 
     /// Hands the configuration to every feature and saves it.
     fn apply_config(&mut self, ctx: &egui::Context) {
-        self.switcher.apply(self.config.switcher.settings());
+        self.switcher
+            .apply(self.config.switcher.settings(&self.config.appearance));
         self.panel.apply(
             PanelSettings::from_config(&self.config),
             group_list(&self.config),

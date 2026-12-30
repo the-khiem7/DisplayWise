@@ -53,7 +53,7 @@ fn main() -> eframe::Result {
         displaywise_platform::windows_cursor::ClipGuard::new()
     };
 
-    let switcher = SwitcherHandle::spawn(config.switcher.settings());
+    let switcher = SwitcherHandle::spawn(config.switcher.settings(&config.appearance));
 
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
