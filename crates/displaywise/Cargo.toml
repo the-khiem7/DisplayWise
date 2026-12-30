@@ -19,6 +19,7 @@ tray-icon = "0.28.0"
 winresource = "0.1"
 
 [dev-dependencies]
+png = "0.18.1"
 tempfile = "3.27.0"
 
 [target."cfg(windows)".dev-dependencies]

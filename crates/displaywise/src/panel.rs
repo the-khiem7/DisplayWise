@@ -13,6 +13,8 @@ mod e2e;
 #[cfg(test)]
 mod fake;
 pub mod model;
+#[cfg(all(test, windows))]
+mod snapshot;
 
 #[cfg(windows)]
 pub use controller::PanelHandle;
