@@ -677,12 +677,14 @@ height = 600
         use displaywise_platform::theme::{AccentSource, AppMode};
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("config.toml");
-        let mut config = Config::default();
-        config.appearance = Appearance {
-            theme: ThemeChoice::Dark,
-            accent: AccentChoice::Brand,
+        let config = Config {
+            appearance: Appearance {
+                theme: ThemeChoice::Dark,
+                accent: AccentChoice::Brand,
+            },
+            first_run_seen: true,
+            ..Config::default()
         };
-        config.first_run_seen = true;
         config.save_to(&path).unwrap();
         let text = std::fs::read_to_string(&path).unwrap();
         assert!(text.contains("theme = \"dark\"") && text.contains("accent = \"brand\""));
@@ -699,9 +701,11 @@ height = 600
 
     #[test]
     fn reset_keeps_groups_and_the_first_run_flag() {
-        let mut config = Config::default();
-        config.groups = vec![sample_group(4, "Code")];
-        config.first_run_seen = true;
+        let mut config = Config {
+            groups: vec![sample_group(4, "Code")],
+            first_run_seen: true,
+            ..Config::default()
+        };
         config.switcher.enabled = false;
         config.hotkeys.quick_panel = "F9".to_owned();
         config.appearance.theme = ThemeChoice::Light;
